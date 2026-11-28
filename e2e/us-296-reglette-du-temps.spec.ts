@@ -15,7 +15,7 @@ test.use({
   permissions: ['geolocation'],
 });
 
-const MAINTENANT = new Date('2026-11-09T13:20:00Z'); // 14 h 20 à Paris
+const MAINTENANT = new Date('2026-09-15T12:20:00Z'); // 14 h 20 à Paris ; en septembre, 18 h 30 est encore dans les heures légales d'Angers (en novembre, le soleil se couche avant)
 
 async function simulerServices(page: Page): Promise<void> {
   await page.clock.setFixedTime(MAINTENANT);
@@ -25,7 +25,7 @@ async function simulerServices(page: Page): Promise<void> {
       const url = new URL(route.request().url());
       if (url.hostname === 'hubeau.eaufrance.fr' && url.pathname.endsWith('/temperature/chronique')) {
         return route.fulfill({
-          json: { data: [{ code_station: '04101000', libelle_station: 'La Maine à Angers', longitude: -0.5, latitude: 47.5, date_mesure_temp: '2026-11-09', heure_mesure_temp: '01:00:00', resultat: 11.5 }] },
+          json: { data: [{ code_station: '04101000', libelle_station: 'La Maine à Angers', longitude: -0.5, latitude: 47.5, date_mesure_temp: '2026-09-15', heure_mesure_temp: '01:00:00', resultat: 11.5 }] },
         });
       }
       if (url.hostname === 'api.open-meteo.com') {
