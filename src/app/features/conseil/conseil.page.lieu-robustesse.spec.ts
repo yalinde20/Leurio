@@ -97,7 +97,8 @@ afterEach(() => vi.useRealTimers());
 
 const boutons = (page: HTMLElement) => [...page.querySelectorAll<HTMLButtonElement>('button')];
 const boutonLieu = (page: HTMLElement) => boutons(page).find((b) => compact(b.textContent).startsWith('Lieu'))!;
-const boutonMoment = (page: HTMLElement) => boutons(page).find((b) => compact(b.textContent).startsWith('Moment'))!;
+/** La piste de la réglette du temps (US 296) : inactive tant que le lieu n'est pas connu. */
+const pisteReglette = (page: HTMLElement) => page.querySelector<HTMLElement>('.reglette [role="slider"]')!;
 async function ouvrir(env: Env) {
   boutonLieu(env.page).click();
   await env.stabiliser();
@@ -125,7 +126,7 @@ describe('ConseilPage : choix du lieu, robustesse (US 87)', () => {
     expect(texte).not.toContain(compact('10,5'));
     expect(texte).not.toContain(compact('1re catégorie hors saison'));
     expect(env.page.querySelector('app-bandeau-reglementation')).toBeNull();
-    expect(boutonMoment(env.page).disabled).toBe(true);
+    expect(pisteReglette(env.page).getAttribute('aria-disabled')).toBe('true');
   });
 
   it('given la localisation refusée et « Ma position » déjà affichée, when je rechoisis « Ma position », then le GPS est redemandé', async () => {

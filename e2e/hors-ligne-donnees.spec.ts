@@ -5,7 +5,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { estLocal } from './firebase-helpers';
 import { onboardingTermine } from './onboarding-helpers';
-import { conditionsAffichees, conseilAffiche } from './conseil-helpers';
+import { choisirMomentALaReglette, conditionsAffichees, conseilAffiche } from './conseil-helpers';
 import {
   ajouterLeurre, ajouterSpot, attendreCompte, bloquerLeReseauExterne, identifiantsUniques, leurresSurEmulateur, lierAUnEmail,
   ligneLeurre, ligneSpot, modeAvion, onglet, ouvrirOnglet, ouvrirSecondAppareil, spotsSurEmulateur,
@@ -129,11 +129,7 @@ test('critère 4 : given une sortie préparée, puis le mode avion, when l\'util
   await expect(page.getByRole('status').filter({ hasText: 'Sortie prête' })).toBeVisible();
 
   await modeAvion(page, true);
-  await page.getByRole('button', { name: /Moment/ }).first().click();
-  const feuille = page.getByRole('dialog');
-  await feuille.getByText('Demain', { exact: true }).click();
-  await feuille.getByLabel('Heure').selectOption({ label: '12 h' });
-  await feuille.getByRole('button', { name: 'Valider' }).click();
+  await choisirMomentALaReglette(page, 'Demain', 12);
   await conseilAffiche(page);
   await expect(page.getByText('Conseil moins précis')).toHaveCount(0);
 

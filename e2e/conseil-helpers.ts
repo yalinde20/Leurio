@@ -63,3 +63,15 @@ export async function ecranAffiche(page: Page, nom: string): Promise<void> {
   if (nom === 'Conseil') await ecranConseil(page);
   else await expect(page.locator('ion-toolbar ion-title:visible')).toHaveText(nom);
 }
+
+/**
+ * Choisit le moment sur la réglette du temps (US 296), comme au doigt : le bouton de jour, puis un toucher sur la piste à l'heure voulue
+ * (le curseur y saute au relâchement). `heure` est l'heure de Paris, 0 à 24 ; le conseil est recalculé au relâchement.
+ */
+export async function choisirMomentALaReglette(page: Page, jour: 'Demain' | 'Après-demain', heure: number): Promise<void> {
+  await page.getByRole('button', { name: jour, exact: true }).click();
+  const piste = page.getByRole('slider', { name: 'Moment du conseil' });
+  await expect(piste).toHaveAttribute('aria-valuetext', new RegExp(`^${jour} `));
+  const boite = (await piste.boundingBox())!;
+  await page.mouse.click(boite.x + boite.width * (heure / 24), boite.y + boite.height / 2);
+}

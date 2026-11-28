@@ -13,6 +13,7 @@ import { Conditions } from '../../core/engine/conditions';
 import especesReelles from '../../../assets/data/species.json';
 import { ConseilPage } from './conseil.page';
 import { SOURCE_TACKLE_BOX } from '../../core/data/tackle-box.service';
+import { choisirMoment, momentAffiche, revenirMaintenant } from './conseil.page.aides';
 
 const ANGERS: ResultatPosition = {
   disponible: true,
@@ -129,18 +130,8 @@ const selecteur = (env: Awaited<ReturnType<typeof afficher>>, mot: string) =>
 const dansFeuille = (env: Awaited<ReturnType<typeof afficher>>, texte: string) =>
   [...feuille(env.page).querySelectorAll<HTMLElement>('button, [role="radio"], label')].find((e) => compact(e.textContent).startsWith(compact(texte)));
 
-async function choisirDemain7h(env: Awaited<ReturnType<typeof afficher>>): Promise<void> {
-  await toucher(env, selecteur(env, 'Moment'));
-  await toucher(env, dansFeuille(env, 'Demain'));
-  const select = feuille(env.page).querySelector<HTMLSelectElement>('select');
-  const option = [...(select?.options ?? [])].find((o) => compact(o.textContent) === compact('7 h'));
-  if (!select || !option) throw new Error('select Heure introuvable');
-  select.value = option.value;
-  select.dispatchEvent(new Event('input', { bubbles: true }));
-  select.dispatchEvent(new Event('change', { bubbles: true }));
-  await env.stabiliser();
-  await toucher(env, dansFeuille(env, 'Valider'));
-}
+/** Le moment se choisit à la réglette du temps (US 296) : demain, curseur relâché sur 7 h. */
+const choisirDemain7h = (env: Awaited<ReturnType<typeof afficher>>): Promise<void> => choisirMoment(env, 'demain', 7);
 async function choisirSandre(env: Awaited<ReturnType<typeof afficher>>): Promise<void> {
   await toucher(env, selecteur(env, 'Espèce'));
   await toucher(env, dansFeuille(env, 'Sandre'));
@@ -155,7 +146,7 @@ describe('ConseilPage : moment et espèce ensemble (US 82 + US 83)', () => {
     const dernier = env.appelsMoteur.at(-1);
     expect(dernier?.moment.getTime()).toBe(DEMAIN_7H.getTime());
     expect(dernier?.especeCible).toBe('SAN');
-    expect(compact(selecteur(env, 'Moment')?.textContent)).toContain(compact('Demain 7 h'));
+    expect(momentAffiche(env.page)).toContain(compact('Demain 7 h'));
     expect(compact(selecteur(env, 'Espèce')?.textContent)).toContain('Sandre');
   });
 
@@ -166,8 +157,7 @@ describe('ConseilPage : moment et espèce ensemble (US 82 + US 83)', () => {
     expect(env.appelsMoteur.at(-1)).toMatchObject({ especeCible: 'SAN' });
     expect(env.appelsMoteur.at(-1)?.moment.getTime()).toBe(DEMAIN_7H.getTime());
 
-    await toucher(env, selecteur(env, 'Moment'));
-    await toucher(env, dansFeuille(env, 'Maintenant'));
+    await revenirMaintenant(env);
 
     const dernier = env.appelsMoteur.at(-1);
     expect(dernier?.moment.getTime()).toBe(MAINTENANT.getTime());

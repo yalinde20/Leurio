@@ -26,7 +26,7 @@ import { Conditions } from '../../core/engine/conditions';
 import { Conseil, ResultatConseil } from '../../core/engine/scorer';
 import { SaisieTempEau, saisieRecente } from '../../core/engine/temperature-eau';
 import { ConseilPage } from './conseil.page';
-import { compact, ouvrirConditions, stabiliser as stabiliserPage, temperatureAffichee, textesDesCoups } from './conseil.page.aides';
+import { choisirMoment, compact, ouvrirConditions, revenirMaintenant, stabiliser as stabiliserPage, temperatureAffichee, textesDesCoups } from './conseil.page.aides';
 import { SOURCE_TACKLE_BOX } from '../../core/data/tackle-box.service';
 
 const ANGERS: ResultatPosition = {
@@ -246,32 +246,9 @@ async function mesurer(env: Env, texte: string): Promise<void> {
 /** Les trois coups (01, puis 02 et 03 par la feuille « 2 autres coups »), en texte compact. */
 const cartesConseil = (env: Env): Promise<string[]> => textesDesCoups(env);
 
-// Choix d'un moment (contrat de la US 82).
-async function choisirDemain7h(env: Env): Promise<void> {
-  const dialogue = () => env.page.querySelector<HTMLElement>('app-moment-feuille [role="dialog"]');
-  const selecteur = boutons(env.page).find((b) => !b.closest('[role="dialog"]') && compact(b.textContent).includes('Moment'));
-  selecteur?.click();
-  await env.stabiliser();
-  const cliquable = (t: string) =>
-    [...dialogue()!.querySelectorAll<HTMLElement>('button, ion-button, [role="radio"], label')].find((e) => compact(e.textContent) === compact(t));
-  cliquable('Demain')?.click();
-  await env.stabiliser();
-  const select = [...dialogue()!.querySelectorAll<HTMLSelectElement>('select')][0];
-  const option = [...select.options].find((o) => compact(o.textContent) === compact('7 h'));
-  select.value = option!.value;
-  select.dispatchEvent(new Event('input', { bubbles: true }));
-  select.dispatchEvent(new Event('change', { bubbles: true }));
-  await env.stabiliser();
-  cliquable('Valider')?.click();
-  await env.stabiliser();
-}
-async function choisirMaintenant(env: Env): Promise<void> {
-  const selecteur = boutons(env.page).find((b) => !b.closest('[role="dialog"]') && compact(b.textContent).includes('Moment'));
-  selecteur?.click();
-  await env.stabiliser();
-  boutonDans(env.page.querySelector<HTMLElement>('app-moment-feuille [role="dialog"]')!, 'Maintenant')?.click();
-  await env.stabiliser();
-}
+// Choix d'un moment à la réglette du temps (US 296).
+const choisirDemain7h = (env: Env): Promise<void> => choisirMoment(env, 'demain', 7);
+const choisirMaintenant = (env: Env): Promise<void> => revenirMaintenant(env);
 
 const MESSAGE = 'Entre une température entre 0 et 35 °C.';
 

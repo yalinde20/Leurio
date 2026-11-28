@@ -23,7 +23,6 @@ import { dansHeuresLegales, HeuresLegales, heuresLegales } from '../../core/regu
 import { UnitesService } from '../../shared/unites.service';
 import { BandeauReglementationComponent } from './bandeau-reglementation.component';
 import { EtatSpots, LieuFeuilleComponent } from './lieu-feuille.component';
-import { MomentFeuilleComponent } from './moment-feuille.component';
 import {
   formaterCiel,
   formaterDebit,
@@ -43,14 +42,21 @@ import { FeuilleConseilComponent } from './feuille-conseil.component';
 import { ChoixEspece, EspeceFeuilleComponent } from './espece-feuille.component';
 import {
   JourMoment,
-  jourEtHeure,
-  libelleMoment,
+  libelleReglette,
   mentionMoment,
+  MINUTES_PAR_PAS,
+  minutesDuJour,
+  momentDePas,
+  momentValide,
   motDuJour,
+  pasValidesDuJour,
 } from './moment-format';
+import { RegletteTempsComponent } from './reglette-temps.component';
 
 const TOUTES = 'Toutes les espèces';
 const UNE_HEURE_MS = 3600 * 1000;
+/** Le matin d'un jour choisi, avant les heures légales d'un lieu inconnu : 7 h. */
+const MINUTES_PAR_DEFAUT = 7 * 60;
 
 /** Le lieu du conseil, avec le spot dont il vient (`null` = position GPS) : les deux vont ensemble. */
 interface Lieu {
@@ -140,7 +146,7 @@ addIcons({ bagHandleOutline, briefcaseOutline, checkmarkOutline, locationOutline
     BandeauReglementationComponent,
     FeuilleConseilComponent,
     RiviereEnCoupeComponent,
-    MomentFeuilleComponent,
+    RegletteTempsComponent,
     EspeceFeuilleComponent,
     LieuFeuilleComponent,
     RouterOutlet,
@@ -183,8 +189,9 @@ addIcons({ bagHandleOutline, briefcaseOutline, checkmarkOutline, locationOutline
       padding: calc(4px + var(--ion-safe-area-top, 0px)) 16px 0;
     }
     .titre-lieu {
-      flex: 1;
-      min-width: 0;
+      /* Le lieu garde sa place ; c'est la pastille « Espèce » qui se raccourcit quand elle est longue. */
+      flex: 1 1 0;
+      min-width: 148px;
       margin: 0;
       font-family: var(--lr-police-titre);
     }
@@ -227,14 +234,9 @@ addIcons({ bagHandleOutline, briefcaseOutline, checkmarkOutline, locationOutline
       color: var(--lr-texte);
       font-size: 24px;
     }
-    .choix {
-      flex: none;
-      display: grid;
-      grid-template-columns: 1.3fr 1fr;
-      gap: 8px;
-      padding: 2px 16px 0;
-    }
     .pastille {
+      flex: 0 1 auto;
+      min-width: 0;
       display: flex;
       align-items: center;
       gap: 6px;
@@ -258,6 +260,9 @@ addIcons({ bagHandleOutline, briefcaseOutline, checkmarkOutline, locationOutline
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    .pastille .ic {
+      color: var(--lr-texte-secondaire);
     }
     .etat {
       flex: none;
@@ -533,16 +538,12 @@ addIcons({ bagHandleOutline, briefcaseOutline, checkmarkOutline, locationOutline
               <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
             </button>
           </h1>
-          <button type="button" class="avatar" aria-label="Compte" (click)="ouvrir($event, '/compte')">
-            <ion-icon name="person-outline" aria-hidden="true"></ion-icon>
-          </button>
-        </div>
-        <div class="choix">
-          <button #selecteur type="button" class="pastille selecteur" aria-haspopup="dialog" [disabled]="!lieuPret()" (click)="ouvrirFeuille()">
-            <small>Moment</small> <span>{{ libelleSelecteur() }}</span>
-          </button>
           <button #boutonEspece type="button" class="pastille selecteur" aria-haspopup="dialog" (click)="ouvrirChoixEspece()">
             <small>Espèce</small> <span>{{ nomEspece() }}</span>
+            <svg class="ic petit" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+          <button type="button" class="avatar" aria-label="Compte" (click)="ouvrir($event, '/compte')">
+            <ion-icon name="person-outline" aria-hidden="true"></ion-icon>
           </button>
         </div>
         @switch (etat().type) {
@@ -620,6 +621,14 @@ addIcons({ bagHandleOutline, briefcaseOutline, checkmarkOutline, locationOutline
           [avisDonnes]="avisDonnes()"
           (detail)="ouvrirDetail($event)"
           (avis)="donnerAvis($event)"
+        />
+        <app-reglette-temps
+          [moment]="moment()?.date ?? null"
+          [maintenant]="horloge()"
+          [heures]="heuresJour()"
+          [actif]="lieuPret()"
+          (choisi)="appliquerMoment($event)"
+          (jourChoisi)="choisirJour($event)"
         />
       </div>
     </ion-content>
@@ -734,15 +743,6 @@ addIcons({ bagHandleOutline, briefcaseOutline, checkmarkOutline, locationOutline
         </div>
       </app-feuille-conseil>
     }
-    @if (feuilleOuverte()) {
-      <app-moment-feuille
-        [jourInitial]="jourBrouillon()"
-        [heureInitiale]="heureBrouillon()"
-        (maintenant)="choisirMaintenant()"
-        (valide)="appliquerMoment($event)"
-        (ferme)="fermerFeuille()"
-      />
-    }
     @if (lieuOuvert()) {
       <app-lieu-feuille
         [spots]="spotsEnregistres()"
@@ -813,9 +813,9 @@ export class ConseilPage implements OnInit {
     const destruction = inject(DestroyRef);
     destruction.onDestroy(() => (this.detruit = true));
     // L'état réglementaire de « Maintenant » suit l'horloge : chaque minute, et à la reprise de l'app (iOS).
-    const minuteur = setInterval(() => this.rafraichirLegal(), 60_000);
+    const minuteur = setInterval(() => this.passerLeTemps(), 60_000);
     const reprise = () => {
-      if (document.visibilityState === 'visible') this.rafraichirLegal();
+      if (document.visibilityState === 'visible') this.passerLeTemps();
     };
     document.addEventListener('visibilitychange', reprise);
     destruction.onDestroy(() => {
@@ -833,7 +833,7 @@ export class ConseilPage implements OnInit {
       this.choix.moment.set(
         gardé.date.getTime() <= maintenant.getTime()
           ? null
-          : { date: gardé.date, libelle: libelleMoment(gardé.date, maintenant), mention: mentionMoment(gardé.date, maintenant) },
+          : { date: gardé.date, libelle: libelleReglette(gardé.date, maintenant), mention: mentionMoment(gardé.date, maintenant) },
       );
     }
     // Au retour du détail, le focus revient sur le lien du coup ouvert (« 2 autres coups » pour les coups 02 et 03).
@@ -867,15 +867,14 @@ export class ConseilPage implements OnInit {
 
   protected readonly conseil = signal<EtatConseil>({ type: 'calcul' });
 
-  private readonly selecteur = viewChild<ElementRef<HTMLButtonElement>>('selecteur');
   /** Vrai dès que la position est connue : avant, un moment choisi n'aurait aucun lieu où s'appliquer. */
   protected readonly lieuPret = signal(false);
   /** Le moment choisi ; `null` = « Maintenant ». Gardé en mémoire par le store le temps de l'app, jamais sur le téléphone. */
-  private readonly moment = this.choix.moment;
-  protected readonly libelleSelecteur = computed(() => this.moment()?.libelle ?? 'Maintenant');
-  protected readonly feuilleOuverte = signal(false);
-  protected readonly jourBrouillon = signal<JourMoment>('aujourdhui');
-  protected readonly heureBrouillon = signal(0);
+  protected readonly moment = this.choix.moment;
+  /** L'heure que la réglette prend pour « Maintenant » : relue chaque minute et à chaque moment calculé. */
+  protected readonly horloge = signal(new Date());
+  /** Les heures légales du jour de la réglette (PLAN §6) ; `null` tant qu'elles ne sont pas calculées. */
+  protected readonly heuresJour = signal<HeuresLegales | null>(null);
 
   /** L'espèce visée ; `null` pour « Toutes les espèces ». Gardée en mémoire par le store le temps de l'app, jamais sur le téléphone. */
   protected readonly espece = this.choix.espece;
@@ -910,6 +909,11 @@ export class ConseilPage implements OnInit {
    * `null` hors des heures légales et tant que le moment se charge : une espèce choisie alors ne lance aucun calcul.
    */
   private relancable: ConseilRelancable | null = null;
+  /**
+   * Les heures légales du moment choisi affiché, gardées pour recomposer ses textes quand le jour passe sans recalcul.
+   * `null` sans heures légales et tant que le moment se charge.
+   */
+  private legalDuMoment: { moment: Date; heures: HeuresLegales; demain: HeuresLegales | null; legale: boolean } | null = null;
   /** Numéro du dernier calcul demandé (moment ou espèce) : un résultat plus ancien est ignoré. */
   private calcul = 0;
 
@@ -1155,14 +1159,6 @@ export class ConseilPage implements OnInit {
     void this.appliquerLieu(spot);
   }
 
-  protected ouvrirFeuille(): void {
-    const maintenant = new Date();
-    const courant = jourEtHeure(this.moment()?.date ?? maintenant, maintenant);
-    this.jourBrouillon.set(courant?.jour ?? 'aujourdhui');
-    this.heureBrouillon.set(courant?.heure ?? 0);
-    this.feuilleOuverte.set(true);
-  }
-
   /** Ouvre un écran du dock ou de l'avatar sans recharger la page (le lien garde son href pour le clic droit et les lecteurs d'écran). */
   protected ouvrir(evenement: MouseEvent, chemin: string): void {
     // Ctrl, Cmd, Maj ou Alt-clic et clic non principal : le lien garde son comportement natif (nouvel onglet ou fenêtre).
@@ -1232,26 +1228,35 @@ export class ConseilPage implements OnInit {
     void this.chargerMoment(choisi?.date ?? maintenant, choisi);
   }
 
-  /** Ferme la feuille et rend le focus au sélecteur. */
-  protected fermerFeuille(): void {
-    this.feuilleOuverte.set(false);
-    this.selecteur()?.nativeElement.focus();
-  }
-
-  protected choisirMaintenant(): void {
-    this.fermerFeuille();
-    void this.chargerMoment(new Date(), null);
-  }
-
-  /** Le moment a déjà été validé (strictement futur, dans les 48 h) par la feuille. */
-  protected appliquerMoment(date: Date): void {
+  /**
+   * Le moment choisi à la réglette ; `null` = « Maintenant ». Un moment qui n'est plus à venir à cet instant (l'horloge de la réglette
+   * a une minute de retard au plus) devient « Maintenant ».
+   */
+  protected appliquerMoment(date: Date | null): void {
     const maintenant = new Date();
-    this.fermerFeuille();
-    void this.chargerMoment(date, {
-      date,
-      libelle: libelleMoment(date, maintenant),
-      mention: mentionMoment(date, maintenant),
-    });
+    if (date === null || !momentValide(date, maintenant)) {
+      void this.chargerMoment(maintenant, null);
+      return;
+    }
+    void this.chargerMoment(date, { date, libelle: libelleReglette(date, maintenant), mention: mentionMoment(date, maintenant) });
+  }
+
+  /** « Aujourd'hui » revient à « Maintenant » ; un autre jour ouvre à son premier pas dans les heures légales (ou 7 h sans heures). */
+  protected choisirJour(jour: JourMoment): void {
+    const lieu = this.lieu;
+    if (!lieu) return;
+    if (jour === 'aujourdhui') {
+      this.appliquerMoment(null);
+      return;
+    }
+    const maintenant = new Date();
+    const heures = heuresLegales(this.astro.soleil({ latitude: lieu.latitude, longitude: lieu.longitude }, momentDePas(jour, 24, maintenant)));
+    const minutes = heures ? minutesDuJour(heures.debut) : MINUTES_PAR_DEFAUT;
+    const voulu = Math.ceil(minutes / MINUTES_PAR_PAS);
+    const valides = pasValidesDuJour(jour, maintenant);
+    const pas = valides.find((p) => p >= voulu) ?? valides.at(-1);
+    if (pas === undefined) return;
+    this.appliquerMoment(momentDePas(jour, pas, maintenant));
   }
 
   /** Au départ : lieu = position GPS, moment = maintenant. */
@@ -1277,6 +1282,8 @@ export class ConseilPage implements OnInit {
     this.conditionsOuvert.set(false);
     this.reglementationOuvert.set(false);
     this.legal.set(null);
+    this.legalDuMoment = null;
+    this.heuresJour.set(null);
     this.messageSortie.set(null);
     this.choix.sortiePrete.set(null);
     this.etat.set({ type: 'chargement' });
@@ -1314,13 +1321,18 @@ export class ConseilPage implements OnInit {
     const numero = ++this.calcul;
     const perime = () => numero !== this.calcul;
     this.relancable = null;
+    this.horloge.set(new Date());
     // Un nouveau calcul périme le top 3 : le détail ne doit plus l'ouvrir (hors heures, indisponible ou calcul en cours).
     this.detailStore.details.set([]);
     this.detailStore.pourLaBoite.set(null);
     this.fermerSaisieSansFocus();
     void this.chargerEspeces();
     this.moment.set(choisi);
+    // Les heures légales du jour sont sur la réglette tout de suite, sans attendre les conditions.
+    const heures = heuresLegales(this.astro.soleil(coordonnees, moment));
+    this.heuresJour.set(heures);
     this.legal.set(null);
+    this.legalDuMoment = null;
     this.etat.set({ type: 'chargement' });
     this.conseil.set({ type: 'calcul' });
     const releve = await this.conditions.releve({
@@ -1331,7 +1343,6 @@ export class ConseilPage implements OnInit {
       saisieTempEau: this.saisieMemoire ?? this.saisieTempEau.lire() ?? undefined,
     });
     if (perime()) return;
-    const heures = heuresLegales(this.astro.soleil(coordonnees, moment));
     const federation = await this.catalogue.federation(releve.conditions.departement);
     if (perime()) return;
     const texteHeures = heures ? formaterHeuresLegales(heures.debut, heures.fin) : 'Indisponible';
@@ -1348,6 +1359,7 @@ export class ConseilPage implements OnInit {
     const legale = !heures || this.pecheLegale(moment, heures, choisi !== null);
     const demain = heures && !legale ? this.heuresDuLendemain(moment, coordonnees) : null;
     this.legal.set(heures ? this.etatLegal(moment, heures, legale, demain, choisi !== null) : null);
+    this.legalDuMoment = heures ? { moment, heures, demain, legale } : null;
     if (heures && !legale) {
       this.conseil.set(this.horsHeures(moment, choisi, heures, demain));
       return;
@@ -1382,20 +1394,45 @@ export class ConseilPage implements OnInit {
     }
     // Avant l'ouverture du jour, c'est elle ; sinon, celle du lendemain.
     const ouverture = moment.getTime() < heures.debut.getTime() ? heures.debut : (demain?.debut ?? heures.debut);
-    return { type: 'ferme', texte: `Pêche fermée jusqu'à ${formaterHeure(ouverture)}` };
+    // Un moment choisi dit de quel jour est l'ouverture quand ce n'est pas aujourd'hui : « jusqu'à demain 7 h 03 ».
+    const jour = choisi ? motDuJour(ouverture, new Date()) : "aujourd'hui";
+    return { type: 'ferme', texte: `Pêche fermée jusqu'à ${jour === "aujourd'hui" ? '' : `${jour} `}${formaterHeure(ouverture)}` };
   }
 
   /**
-   * L'état « hors des heures légales ». Pour « Maintenant » après la fin du jour, l'écran donne les heures de demain
-   * (« Heures légales demain »), avant l'ouverture celles d'aujourd'hui ; un moment choisi garde les heures de son jour.
+   * L'état « hors des heures légales » : l'écran donne les heures de la prochaine ouverture et son jour (« Heures légales demain »).
+   * Après la fin du jour, ce sont celles du lendemain ; avant l'ouverture, celles du jour même. Pour un moment choisi, le jour
+   * se lit sur l'ouverture (« après-demain » pour demain 22 h) ; pour « Maintenant », c'est « demain » ou « aujourd'hui ».
    */
   private horsHeures(moment: Date, choisi: MomentChoisi | null, heures: HeuresLegales, demain: HeuresLegales | null): EtatConseil {
-    const duJour = formaterHeuresLegales(heures.debut, heures.fin);
-    if (choisi) return { type: 'hors heures', heures: duJour, jour: motDuJour(moment, new Date()) };
-    if (moment.getTime() >= heures.fin.getTime() && demain) {
-      return { type: 'hors heures', heures: formaterHeuresLegales(demain.debut, demain.fin), jour: 'demain' };
-    }
-    return { type: 'hors heures', heures: duJour, jour: "aujourd'hui" };
+    const apresLaFin = moment.getTime() >= heures.fin.getTime() && demain !== null;
+    const prochaines = apresLaFin ? demain : heures;
+    const jour = choisi ? motDuJour(prochaines.debut, new Date()) : apresLaFin ? 'demain' : "aujourd'hui";
+    return { type: 'hors heures', heures: formaterHeuresLegales(prochaines.debut, prochaines.fin), jour };
+  }
+
+  /** L'heure a passé : la réglette avance son « Maintenant » et l'état réglementaire est recalculé. */
+  private passerLeTemps(): void {
+    this.horloge.set(new Date());
+    this.rafraichirLegal();
+  }
+
+  /**
+   * Un moment choisi ne se recalcule pas quand l'heure passe, mais ses mots suivent le jour : après minuit, « demain 7 h 30 »
+   * devient « aujourd'hui 7 h 30 », sur la réglette comme sur la carte « Conditions ».
+   */
+  private actualiserMomentChoisi(choisi: MomentChoisi, maintenant: Date): void {
+    const libelle = libelleReglette(choisi.date, maintenant);
+    const mention = mentionMoment(choisi.date, maintenant);
+    if (libelle === choisi.libelle && mention === choisi.mention) return;
+    this.moment.set({ date: choisi.date, libelle, mention });
+    const etat = this.etat();
+    if (etat.type === 'pret') this.etat.set({ type: 'pret', carte: { ...etat.carte, prevision: `Prévisions pour ${mention}` } });
+    // Le jour de la prochaine ouverture (« jusqu'à demain 7 h 12 », « Heures légales demain ») se relit de même, avec les heures déjà calculées.
+    const l = this.legalDuMoment;
+    if (!l || this.legal() === null) return;
+    this.legal.set(this.etatLegal(l.moment, l.heures, l.legale, l.demain, true));
+    if (this.conseil().type === 'hors heures') this.conseil.set(this.horsHeures(l.moment, choisi, l.heures, l.demain));
   }
 
   /**
@@ -1405,10 +1442,17 @@ export class ConseilPage implements OnInit {
   private rafraichirLegal(): void {
     const lieu = this.lieu;
     // Pendant qu'un détail est ouvert, rien ne change sous lui : le retour sur l'écran relance ce calcul.
-    if (this.detruit || !lieu || this.enfantOuvert() || this.moment() !== null || this.etat().type !== 'pret') return;
+    if (this.detruit || !lieu || this.enfantOuvert() || this.etat().type !== 'pret') return;
     const maintenant = new Date();
+    const choisi = this.moment();
+    if (choisi !== null) {
+      this.actualiserMomentChoisi(choisi, maintenant);
+      return;
+    }
     const coordonnees = { latitude: lieu.latitude, longitude: lieu.longitude };
     const heures = heuresLegales(this.astro.soleil(coordonnees, maintenant));
+    // Passé minuit, la bande et les repères de la réglette sont ceux du nouveau jour.
+    if (heures?.debut.getTime() !== this.heuresJour()?.debut.getTime()) this.heuresJour.set(heures);
     if (!heures) return;
     const legale = dansHeuresLegales(maintenant, heures);
     const avait = this.relancable !== null;
@@ -1435,8 +1479,8 @@ export class ConseilPage implements OnInit {
   }
 
   /**
-   * Un moment choisi vaut pour toute son heure (choix « à l'heure près ») : « demain 7 h » est légal dès que
-   * l'heure 7 h – 8 h touche les heures légales (7 h 02 – 18 h 31). « Maintenant » reste exact à la minute.
+   * Un moment choisi vaut pour toute son heure (choix « à l'heure près » de l'US 82, gardé avec la réglette) : « demain 7 h » est légal
+   * dès que l'heure 7 h – 8 h touche les heures légales (7 h 02 – 18 h 31). « Maintenant » reste exact à la minute.
    */
   private pecheLegale(moment: Date, heures: HeuresLegales, heureEntiere: boolean): boolean {
     if (dansHeuresLegales(moment, heures)) return true;

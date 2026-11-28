@@ -33,7 +33,7 @@ import { WeatherProvider } from '../../core/data/weather-provider';
 import { Conditions } from '../../core/engine/conditions';
 import { Conseil, ResultatConseil } from '../../core/engine/scorer';
 import { ConseilPage } from './conseil.page';
-import { compact, ouvrirConditions, textesDesCoups } from './conseil.page.aides';
+import { choisirMoment, compact, ouvrirConditions, textesDesCoups } from './conseil.page.aides';
 import { TuilesService } from '../../core/data/tuiles.service';
 
 const ANGERS: ResultatPosition = { disponible: true, source: 'gps', latitude: 47.47, longitude: -0.55, precisionM: 10, departement: '49' };
@@ -259,39 +259,6 @@ async function toucherEtAttendre(env: Awaited<ReturnType<typeof ouvrir>>, attend
   });
 }
 
-// --- La feuille « Moment » de l'US 82 ---
-const dansLaFeuille = (page: HTMLElement): HTMLElement => {
-  const f = page.querySelector<HTMLElement>('[role="dialog"]');
-  if (!f) throw new Error('La feuille « Moment du conseil » n\'est pas ouverte');
-  return f;
-};
-const cliquable = (page: HTMLElement, texte: string): HTMLElement => {
-  const trouve = [...dansLaFeuille(page).querySelectorAll<HTMLElement>('button, ion-button, [role="radio"], label')].find((e) => compact(e.textContent) === compact(texte));
-  if (!trouve) throw new Error(`Aucun élément « ${texte} » dans la feuille`);
-  return trouve;
-};
-async function choisirMoment(env: Awaited<ReturnType<typeof ouvrir>>, jour: string, heure: number): Promise<void> {
-  const selecteur = boutons(env.page).find((b) => !b.closest('[role="dialog"]') && compact(b.textContent).includes('Moment'));
-  if (!selecteur) throw new Error('Aucun bouton « Moment »');
-  selecteur.click();
-  await env.stabiliser();
-  cliquable(env.page, jour).click();
-  await env.stabiliser();
-  const f = dansLaFeuille(env.page);
-  const select = [...f.querySelectorAll<HTMLSelectElement>('select')].find((s) => {
-    const parLabel = s.id ? f.querySelector(`label[for="${s.id}"]`) : null;
-    return compact(s.getAttribute('aria-label') ?? parLabel?.textContent ?? s.closest('label')?.textContent ?? '').startsWith('Heure');
-  });
-  const option = [...(select?.options ?? [])].find((o) => compact(o.textContent) === compact(`${heure} h`));
-  if (!select || !option) throw new Error(`Aucun select « Heure » avec « ${heure} h »`);
-  select.value = option.value;
-  select.dispatchEvent(new Event('input', { bubbles: true }));
-  select.dispatchEvent(new Event('change', { bubbles: true }));
-  await env.stabiliser();
-  cliquable(env.page, 'Valider').click();
-  await env.stabiliser();
-}
-
 const EN_LIGNE: Reseau = { enLigne: true, previsions: async () => previsions() };
 const AVION: Reseau = { enLigne: false, previsions: async () => ({ disponible: false }) };
 
@@ -362,7 +329,7 @@ describe('ConseilPage : préparer ma sortie (US 14)', () => {
     const { appelsMoteur } = await installer(fabrique, AVION, new Date('2026-11-24T20:00:00Z'));
     const env = await ouvrir();
 
-    await choisirMoment(env, 'Demain', 12); // 25/11 à 11:00Z
+    await choisirMoment(env, 'demain', 12); // 25/11 à 11:00Z
     await vi.waitFor(async () => {
       await env.stabiliser();
       expect(await textesDesCoups(env)).toHaveLength(3);
@@ -382,7 +349,7 @@ describe('ConseilPage : préparer ma sortie (US 14)', () => {
     const env = await ouvrir();
     await env.fixture.whenStable();
 
-    await choisirMoment(env, 'Après-demain', 12); // 26/11 à 11:00Z, après la fin de la sortie (08:00Z)
+    await choisirMoment(env, 'apres-demain', 12); // 26/11 à 11:00Z, après la fin de la sortie (08:00Z)
     await vi.waitFor(async () => {
       await env.stabiliser();
       expect(compact(env.page.textContent)).toContain(compact('Conseil moins précis'));
@@ -405,7 +372,7 @@ describe('ConseilPage : préparer ma sortie (US 14)', () => {
     await TestBed.inject(ConditionsCache).ecrire(RELEVE_EN_CACHE);
     const env = await ouvrir();
 
-    await choisirMoment(env, 'Après-demain', 12);
+    await choisirMoment(env, 'apres-demain', 12);
     await vi.waitFor(async () => {
       await env.stabiliser();
       expect(compact(env.page.textContent)).toContain(compact('Conseil moins précis'));

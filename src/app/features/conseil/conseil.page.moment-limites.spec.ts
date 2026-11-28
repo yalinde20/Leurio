@@ -1,6 +1,7 @@
 /*
  * US 82 : un moment choisi vaut pour toute son heure. Quand une borne des heures légales tombe dans cette heure,
- * une ligne au-dessus du top 3 le dit. Maintenant = lundi 9 novembre 2026, 14 h à Paris ; heures légales 7 h 02 – 18 h 31 chaque jour.
+ * une ligne au-dessus du top 3 le dit. Depuis l'US 296, le moment se choisit à la réglette du temps (curseur relâché sur l'heure).
+ * Maintenant = lundi 9 novembre 2026, 14 h à Paris ; heures légales 7 h 02 – 18 h 31 chaque jour.
  */
 import { TestBed } from '@angular/core/testing';
 import { provideIonicAngular } from '@ionic/angular';
@@ -11,7 +12,7 @@ import { MoteurService } from '../../core/data/moteur.service';
 import { PositionService } from '../../core/data/position.service';
 import { Conseil } from '../../core/engine/scorer';
 import { ConseilPage } from './conseil.page';
-import { ouvrirReglementation, textesDesCoups } from './conseil.page.aides';
+import { choisirMoment, ouvrirReglementation, textesDesCoups } from './conseil.page.aides';
 import { SOURCE_TACKLE_BOX } from '../../core/data/tackle-box.service';
 
 const JOUR_MS = 24 * 3600 * 1000;
@@ -72,21 +73,8 @@ async function afficher() {
   return { page: fixture.nativeElement as HTMLElement, stabiliser };
 }
 
-const bouton = (racine: ParentNode, texte: string) =>
-  [...racine.querySelectorAll<HTMLButtonElement>('button')].find((b) => compact(b.textContent) === compact(texte))!;
-
 async function choisirDemain(env: Awaited<ReturnType<typeof afficher>>, heure: number) {
-  env.page.querySelector<HTMLButtonElement>('button.selecteur')!.click();
-  await env.stabiliser();
-  const dialogue = env.page.querySelector<HTMLElement>('[role="dialog"]')!;
-  bouton(dialogue, 'Demain').click();
-  await env.stabiliser();
-  const select = dialogue.querySelector('select')!;
-  select.value = String(heure);
-  select.dispatchEvent(new Event('change', { bubbles: true }));
-  await env.stabiliser();
-  bouton(dialogue, 'Valider').click();
-  await env.stabiliser();
+  await choisirMoment(env, 'demain', heure);
 }
 
 /** Le nombre de coups : le « 01 » de la rivière et les « 02 » et « 03 » de la feuille « 2 autres coups ». */
@@ -95,14 +83,14 @@ const nbCartes = async (env: Awaited<ReturnType<typeof afficher>>) => (await tex
 afterEach(() => vi.useRealTimers());
 
 describe('ConseilPage : bornes des heures légales dans l\'heure choisie (US 82)', () => {
-  it('given demain 7 h et un début à 7 h 02, when je valide, then les 3 cartes et « Pêche légale à partir de 7 h 02 »', async () => {
+  it('given demain 7 h et un début à 7 h 02, when je relâche le curseur, then les 3 cartes et « Pêche légale à partir de 7 h 02 »', async () => {
     const env = await afficher();
     await choisirDemain(env, 7);
     expect(await nbCartes(env)).toBe(3);
     expect(compact((await ouvrirReglementation(env)).textContent)).toContain(compact('Pêche légale à partir de 7 h 02'));
   });
 
-  it('given demain 6 h et un début à 7 h 02, when je valide, then l\'avertissement de nuit sans carte ni ligne', async () => {
+  it('given demain 6 h et un début à 7 h 02, when je relâche le curseur, then l\'avertissement de nuit sans carte ni ligne', async () => {
     const env = await afficher();
     await choisirDemain(env, 6);
     expect(await nbCartes(env)).toBe(0);
@@ -110,14 +98,14 @@ describe('ConseilPage : bornes des heures légales dans l\'heure choisie (US 82)
     expect(compact((await ouvrirReglementation(env)).textContent)).not.toContain(compact('Pêche légale'));
   });
 
-  it('given demain 18 h et une fin à 18 h 31, when je valide, then les 3 cartes et « Pêche légale jusqu\'à 18 h 31 »', async () => {
+  it('given demain 18 h et une fin à 18 h 31, when je relâche le curseur, then les 3 cartes et « Pêche légale jusqu\'à 18 h 31 »', async () => {
     const env = await afficher();
     await choisirDemain(env, 18);
     expect(await nbCartes(env)).toBe(3);
     expect(compact((await ouvrirReglementation(env)).textContent)).toContain(compact("Pêche légale jusqu'à 18 h 31"));
   });
 
-  it('given demain 12 h, when je valide, then les 3 cartes sans ligne de limite', async () => {
+  it('given demain 12 h, when je relâche le curseur, then les 3 cartes sans ligne de limite', async () => {
     const env = await afficher();
     await choisirDemain(env, 12);
     expect(await nbCartes(env)).toBe(3);

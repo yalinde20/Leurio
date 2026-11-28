@@ -32,7 +32,7 @@ import { DocumentSpot, SOURCE_SPOTS } from '../../core/data/spots.service';
 import { SOURCE_TACKLE_BOX } from '../../core/data/tackle-box.service';
 import { Conditions } from '../../core/engine/conditions';
 import { Conseil, ResultatConseil } from '../../core/engine/scorer';
-import { textesDesCoups } from '../conseil/conseil.page.aides';
+import { choisirMoment, momentAffiche, textesDesCoups } from '../conseil/conseil.page.aides';
 
 const ANGERS: ResultatPosition = { disponible: true, source: 'gps', latitude: 47.47, longitude: -0.55, precisionM: 10, departement: '49' };
 const JUIN = new Date('2026-06-20T10:00:00Z');
@@ -377,7 +377,10 @@ describe('SpotsPage : ouvrir le conseil pour un spot (US 7)', () => {
     expect(sandre, 'aucune ligne « Sandre »').toBeDefined();
     sandre!.click();
     await env.stabiliser();
-    const moment = compact(boutonConseil(env, 'Moment').textContent);
+    // Le moment se choisit à la réglette du temps (US 296) : demain 12 h, un libellé qui ne bouge pas avec l'horloge.
+    await choisirMoment({ page: pageConseil(env), stabiliser: env.stabiliser }, 'demain', 12);
+    const moment = momentAffiche(pageConseil(env));
+    expect(moment).toBe(compact('Demain 12 h'));
     expect(compact(boutonConseil(env, 'Espèce').textContent)).toContain(compact('Sandre'));
 
     await env.router.navigateByUrl('/spots');
@@ -388,7 +391,7 @@ describe('SpotsPage : ouvrir le conseil pour un spot (US 7)', () => {
 
     expect(compact(boutonLieu(env).textContent)).toContain(compact('Pont de Cé'));
     expect(compact(boutonConseil(env, 'Espèce').textContent)).toContain(compact('Sandre'));
-    expect(compact(boutonConseil(env, 'Moment').textContent)).toBe(moment);
+    expect(momentAffiche(pageConseil(env))).toBe(moment);
     expect(env.appels.moteur.at(-1)).toMatchObject({ especeCible: 'SAN' });
   });
 
