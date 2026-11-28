@@ -909,6 +909,11 @@ export class ConseilPage implements OnInit {
    * `null` hors des heures légales et tant que le moment se charge : une espèce choisie alors ne lance aucun calcul.
    */
   private relancable: ConseilRelancable | null = null;
+  /**
+   * Les heures légales du moment choisi affiché, gardées pour recomposer ses textes quand le jour passe sans recalcul.
+   * `null` sans heures légales et tant que le moment se charge.
+   */
+  private legalDuMoment: { moment: Date; heures: HeuresLegales; demain: HeuresLegales | null; legale: boolean } | null = null;
   /** Numéro du dernier calcul demandé (moment ou espèce) : un résultat plus ancien est ignoré. */
   private calcul = 0;
 
@@ -1277,6 +1282,7 @@ export class ConseilPage implements OnInit {
     this.conditionsOuvert.set(false);
     this.reglementationOuvert.set(false);
     this.legal.set(null);
+    this.legalDuMoment = null;
     this.heuresJour.set(null);
     this.messageSortie.set(null);
     this.choix.sortiePrete.set(null);
@@ -1326,6 +1332,7 @@ export class ConseilPage implements OnInit {
     const heures = heuresLegales(this.astro.soleil(coordonnees, moment));
     this.heuresJour.set(heures);
     this.legal.set(null);
+    this.legalDuMoment = null;
     this.etat.set({ type: 'chargement' });
     this.conseil.set({ type: 'calcul' });
     const releve = await this.conditions.releve({
@@ -1352,6 +1359,7 @@ export class ConseilPage implements OnInit {
     const legale = !heures || this.pecheLegale(moment, heures, choisi !== null);
     const demain = heures && !legale ? this.heuresDuLendemain(moment, coordonnees) : null;
     this.legal.set(heures ? this.etatLegal(moment, heures, legale, demain, choisi !== null) : null);
+    this.legalDuMoment = heures ? { moment, heures, demain, legale } : null;
     if (heures && !legale) {
       this.conseil.set(this.horsHeures(moment, choisi, heures, demain));
       return;
@@ -1420,6 +1428,11 @@ export class ConseilPage implements OnInit {
     this.moment.set({ date: choisi.date, libelle, mention });
     const etat = this.etat();
     if (etat.type === 'pret') this.etat.set({ type: 'pret', carte: { ...etat.carte, prevision: `Prévisions pour ${mention}` } });
+    // Le jour de la prochaine ouverture (« jusqu'à demain 7 h 12 », « Heures légales demain ») se relit de même, avec les heures déjà calculées.
+    const l = this.legalDuMoment;
+    if (!l || this.legal() === null) return;
+    this.legal.set(this.etatLegal(l.moment, l.heures, l.legale, l.demain, true));
+    if (this.conseil().type === 'hors heures') this.conseil.set(this.horsHeures(l.moment, choisi, l.heures, l.demain));
   }
 
   /**

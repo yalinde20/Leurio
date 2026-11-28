@@ -244,4 +244,50 @@ describe('RegletteTempsComponent (US 296)', () => {
     expect(libelle(env)).toBe(compact('Maintenant 14 h 20'));
     expect(Number(env.piste.getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(Number(env.piste.getAttribute('aria-valuemin')));
   });
+  describe('moment choisi devenu passé (la page garde son conseil jusqu\'à ce qu\'on le recalcule)', () => {
+    const PASSE = new Date('2026-11-09T13:00:00Z'); // choisi à 14 h, passé à 14 h 20
+
+    it('given un moment passé, when j\'appuie sur Début, then « Maintenant » est choisi', () => {
+      const env = afficher({ moment: PASSE });
+
+      touche(env, 'Home');
+
+      expect(env.choisis).toEqual([null]);
+    });
+
+    it('given un moment passé, when j\'appuie sur la flèche gauche, then « Maintenant » est choisi', () => {
+      const env = afficher({ moment: PASSE });
+
+      touche(env, 'ArrowLeft');
+
+      expect(env.choisis).toEqual([null]);
+    });
+
+    it('given un moment passé, when je touche le curseur et le relâche sans bouger, then « Maintenant » est choisi', () => {
+      const env = afficher({ moment: PASSE });
+
+      pointeur(env, 'pointerdown', px(14.34));
+      pointeur(env, 'pointerup', px(14.34));
+
+      expect(env.choisis).toEqual([null]);
+    });
+
+    it('given un moment passé, when je glisse le curseur à gauche de « Maintenant », then « Maintenant » est choisi', () => {
+      const env = afficher({ moment: PASSE });
+
+      pointeur(env, 'pointerdown', px(14.34));
+      pointeur(env, 'pointermove', px(10));
+      pointeur(env, 'pointerup', px(10));
+
+      expect(env.choisis).toEqual([null]);
+    });
+
+    it('given « Maintenant » vraiment choisi, when j\'appuie sur Début, then rien n\'est refait', () => {
+      const env = afficher();
+
+      touche(env, 'Home');
+
+      expect(env.choisis).toEqual([]);
+    });
+  });
 });

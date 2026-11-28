@@ -259,4 +259,36 @@ describe('ConseilPage : moment choisi quand l\'heure passe (US 296)', () => {
     const piste = reglette(env.page).querySelector('[role="slider"]')!;
     expect(Number(piste.getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(Number(piste.getAttribute('aria-valuemin')));
   });
+  it('given un moment choisi devenu passé, when j\'appuie sur Début, then l\'écran recalcule pour « Maintenant » et la prévision du moment passé disparaît', async () => {
+    const env = await afficher(heure('16:20'), heure('16:40')); // 17 h 20, choisi 17 h 40
+    await env.avancer(30 * MINUTE); // 17 h 50 : le 17 h 40 est passé, son conseil est resté
+    const calculs = env.appelsMoteur.length;
+    expect(compact((await ouvrirConditions(ecranDe(env.fixture))).textContent)).toContain(compact("Prévisions pour aujourd'hui 17 h 40"));
+
+    reglette(env.page).querySelector('[role="slider"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+    await stabiliser(env.fixture);
+
+    expect(env.appelsMoteur.length).toBeGreaterThan(calculs);
+    expect(compact(env.page.textContent)).not.toContain(compact('Prévisions pour'));
+    expect(momentAffiche(env.page)).toBe(compact('Maintenant 17 h 50'));
+  });
+
+  it('given « Demain 21 h » choisi à 23 h 50 (hors heures), when minuit passe, then « Ce soir 21 h », la ligne d\'état et l\'avertissement disent « demain », sans recalcul', async () => {
+    const env = await afficher(new Date('2026-11-09T22:50:00Z'), new Date('2026-11-10T20:00:00Z'), 10); // demain 21 h
+    expect(momentAffiche(env.page)).toBe(compact('Demain 21 h'));
+    expect(env.etat()).toBe(compact("Pêche fermée jusqu'à après-demain 7 h 22"));
+    expect(compact(env.page.querySelector('[role="alert"]')?.textContent)).toContain(compact('Heures légales après-demain : 7 h 22 – 18 h 51'));
+    const calculs = env.appelsMoteur.length;
+    const soleils = env.appelsSoleil.length;
+
+    await env.avancer(20 * MINUTE); // 0 h 10 le 10 : le 21 h est ce soir
+
+    expect(momentAffiche(env.page)).toBe(compact('Ce soir 21 h'));
+    expect(env.etat()).toBe(compact("Pêche fermée jusqu'à demain 7 h 22"));
+    const alerte = compact(env.page.querySelector('[role="alert"]')?.textContent);
+    expect(alerte).toContain(compact('Heures légales demain : 7 h 22 – 18 h 51'));
+    expect(alerte).not.toContain(compact('après-demain'));
+    expect(env.appelsMoteur.length).toBe(calculs);
+    expect(env.appelsSoleil.length).toBe(soleils);
+  });
 });

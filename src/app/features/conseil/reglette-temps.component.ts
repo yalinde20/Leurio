@@ -285,9 +285,14 @@ export class RegletteTempsComponent {
    * n'est plus choisissable : la réglette est alors sur « Maintenant ».
    */
   private readonly courant = computed<Date | null>(() => {
-    const attente = this.enAttente();
-    const moment = attente ? attente.moment : this.moment();
+    const moment = this.momentBrut();
     return moment !== null && moment.getTime() <= this.maintenant().getTime() ? null : moment;
+  });
+
+  /** Le moment du conseil tel que l'écran le garde, même passé : c'est lui, et non l'affichage, que « Maintenant » remplace. */
+  private readonly momentBrut = computed<Date | null>(() => {
+    const attente = this.enAttente();
+    return attente ? attente.moment : this.moment();
   });
 
   /** Le moment montré : celui du doigt pendant le glissement, sinon le moment du conseil. */
@@ -445,7 +450,8 @@ export class RegletteTempsComponent {
 
   /** Rien à refaire quand le moment ne change pas. */
   private choisir(moment: Date | null): void {
-    const courant = this.courant();
+    // Comparé au moment que l'écran garde : revenir sur « Maintenant » depuis un moment passé doit recalculer le conseil.
+    const courant = this.momentBrut();
     const identique = moment === null ? courant === null : courant !== null && moment.getTime() === courant.getTime();
     if (identique) return;
     this.enAttente.set({ moment });
