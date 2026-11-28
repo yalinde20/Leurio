@@ -29,7 +29,7 @@ import { PositionService, ResultatPosition } from '../../core/data/position.serv
 import { Conditions } from '../../core/engine/conditions';
 import { Conseil, ResultatConseil } from '../../core/engine/scorer';
 import { SOURCE_TACKLE_BOX } from '../../core/data/tackle-box.service';
-import { compact, liensDesCoups, ouvrirAutresCoups, ouvrirConditions, textesDesCoups } from './conseil.page.aides';
+import { choisirMoment, compact, liensDesCoups, momentAffiche, ouvrirAutresCoups, ouvrirConditions, textesDesCoups } from './conseil.page.aides';
 
 const ANGERS: ResultatPosition = { disponible: true, source: 'gps', latitude: 47.47, longitude: -0.55, precisionM: 10, departement: '49' };
 const LEVER = new Date('2026-11-09T06:32:00Z');
@@ -197,26 +197,8 @@ function bouton(page: HTMLElement, texte: string): HTMLElement {
 const lignes = (page: HTMLElement): string[] => [...page.querySelectorAll<HTMLElement>('li')].map((l) => l.textContent!.trim());
 const detailOuvert = (page: HTMLElement): boolean => compact(page.textContent).includes(compact('Détail du conseil'));
 
-function selecteurMoment(page: HTMLElement): HTMLElement {
-  const b = boutons(page).find((e) => !e.closest('[role="dialog"]') && compact(e.textContent).includes('Moment'));
-  if (!b) throw new Error('Aucun sélecteur de moment');
-  return b;
-}
-async function choisirDemain10h(env: Env): Promise<void> {
-  selecteurMoment(env.page).click();
-  await env.stabiliser();
-  const f = env.page.querySelector<HTMLElement>('[role="dialog"]')!;
-  const dans = (t: string) => [...f.querySelectorAll<HTMLElement>('button, ion-button, [role="radio"], label')].find((e) => compact(e.textContent) === compact(t))!;
-  dans('Demain').click();
-  await env.stabiliser();
-  const select = [...f.querySelectorAll<HTMLSelectElement>('select')][0];
-  select.value = [...select.options].find((o) => compact(o.textContent) === compact('10 h'))!.value;
-  select.dispatchEvent(new Event('input', { bubbles: true }));
-  select.dispatchEvent(new Event('change', { bubbles: true }));
-  await env.stabiliser();
-  dans('Valider').click();
-  await env.stabiliser();
-}
+/** Le moment se choisit à la réglette du temps (US 296) : demain, curseur relâché sur 10 h. */
+const choisirDemain10h = (env: Env): Promise<void> => choisirMoment(env, 'demain', 10);
 
 describe('Détail d\'un conseil (US 86)', () => {
   it("critère 1 : given l'écran Conseil montre 3 coups, when je regarde chaque coup, then c'est un lien vers son détail", async () => {
@@ -329,7 +311,7 @@ describe('Détail d\'un conseil (US 86)', () => {
     const env = await ouvrirLApp();
     await choisirDemain10h(env);
     const avant = await top3(env);
-    const momentAvant = compact(selecteurMoment(env.page).textContent);
+    const momentAvant = momentAffiche(env.page);
     expect(avant).toHaveLength(3);
     expect(momentAvant).toContain(compact('Demain 10 h'));
     const moteurAvant = env.appelsMoteur.length;
@@ -341,7 +323,7 @@ describe('Détail d\'un conseil (US 86)', () => {
     await env.stabiliser();
 
     expect(detailOuvert(env.page)).toBe(false);
-    expect(compact(selecteurMoment(env.page).textContent)).toBe(momentAvant);
+    expect(momentAffiche(env.page)).toBe(momentAvant);
     expect(compact(env.page.textContent)).toContain(compact('Toutes les espèces'));
     expect(await top3(env)).toEqual(avant);
     expect(env.appelsMoteur).toHaveLength(moteurAvant);
@@ -455,19 +437,7 @@ describe('Détail d\'un conseil, revue (US 86)', () => {
     await env.stabiliser();
 
     // Demain 2 h : avant le lever du soleil (heures légales 7 h 02 – 18 h 31).
-    selecteurMoment(env.page).click();
-    await env.stabiliser();
-    const f = env.page.querySelector<HTMLElement>('[role="dialog"]')!;
-    const dans = (t: string) => [...f.querySelectorAll<HTMLElement>('button, ion-button, [role="radio"], label')].find((e) => compact(e.textContent) === compact(t))!;
-    dans('Demain').click();
-    await env.stabiliser();
-    const select = [...f.querySelectorAll<HTMLSelectElement>('select')][0];
-    select.value = [...select.options].find((o) => compact(o.textContent) === compact('2 h'))!.value;
-    select.dispatchEvent(new Event('input', { bubbles: true }));
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-    await env.stabiliser();
-    dans('Valider').click();
-    await env.stabiliser();
+    await choisirMoment(env, 'demain', 2);
     expect(compact(env.page.textContent)).toContain(compact('Hors des heures légales'));
 
     TestBed.inject(Location).forward();

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { onboardingTermine } from './onboarding-helpers';
 import { estLocal } from './firebase-helpers';
-import { conditionsAffichees, conseilAffiche, top3Affiche } from './conseil-helpers';
+import { choisirMomentALaReglette, conditionsAffichees, conseilAffiche, top3Affiche } from './conseil-helpers';
 
 // US 14 : « Préparer ma sortie » depuis le Conseil (PLAN §3, §4). Maquette : docs/maquettes/us-14-preparer-ma-sortie.html.
 // Aucun service réel : la position est simulée, Open-Meteo répond par une prévision heure par heure fabriquée ici,
@@ -72,11 +72,7 @@ test("critère 2 : given une sortie préparée puis le mode avion, when l'utilis
   await expect(page.getByRole('status').filter({ hasText: 'Sortie prête' })).toBeVisible();
 
   await reseau(page, true);
-  await page.getByRole('button', { name: /Moment/ }).first().click();
-  const feuille = page.getByRole('dialog');
-  await feuille.getByText('Demain', { exact: true }).click();
-  await feuille.getByLabel('Heure').selectOption({ label: '12 h' });
-  await feuille.getByRole('button', { name: 'Valider' }).click();
+  await choisirMomentALaReglette(page, 'Demain', 12);
 
   await expect(page.getByText('Conditions du 24/11 à 9 h')).toBeVisible();
   await conseilAffiche(page);

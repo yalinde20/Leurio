@@ -27,7 +27,7 @@ import { Conseil, ResultatConseil } from '../../core/engine/scorer';
 import especesReelles from '../../../assets/data/species.json';
 import { ConseilPage } from './conseil.page';
 import { SOURCE_TACKLE_BOX } from '../../core/data/tackle-box.service';
-import { compact, ecranDe, ouvrirReglementation, textesDesCoups } from './conseil.page.aides';
+import { choisirMoment, compact, ecranDe, ouvrirReglementation, textesDesCoups } from './conseil.page.aides';
 
 const ANGERS: ResultatPosition = {
   disponible: true,
@@ -177,7 +177,7 @@ async function fermerReglementation(page: HTMLElement): Promise<void> {
 }
 const boutons = (page: HTMLElement): HTMLElement[] => [...page.querySelectorAll<HTMLElement>('button, ion-button')];
 const feuille = (page: HTMLElement): HTMLElement => {
-  const f = page.querySelector<HTMLElement>('app-moment-feuille [role="dialog"], app-espece-feuille [role="dialog"]');
+  const f = page.querySelector<HTMLElement>('app-espece-feuille [role="dialog"]');
   if (!f) throw new Error('aucune feuille ouverte');
   return f;
 };
@@ -196,18 +196,8 @@ async function choisirEspece(env: Env, nom: string): Promise<void> {
   await toucher(env, selecteur(env, 'Espèce'));
   await toucher(env, dansFeuille(env, nom));
 }
-async function choisirDemain7h(env: Env): Promise<void> {
-  await toucher(env, selecteur(env, 'Moment'));
-  await toucher(env, dansFeuille(env, 'Demain'));
-  const select = feuille(env.page).querySelector<HTMLSelectElement>('select');
-  const option = [...(select?.options ?? [])].find((o) => compact(o.textContent) === compact('7 h'));
-  if (!select || !option) throw new Error('select Heure introuvable');
-  select.value = option.value;
-  select.dispatchEvent(new Event('input', { bubbles: true }));
-  select.dispatchEvent(new Event('change', { bubbles: true }));
-  await env.stabiliser();
-  await toucher(env, dansFeuille(env, 'Valider'));
-}
+/** Le moment se choisit à la réglette du temps (US 296) : demain, curseur relâché sur 7 h. */
+const choisirDemain7h = (env: Env): Promise<void> => choisirMoment(env, 'demain', 7);
 
 describe('ConseilPage : bandeau « Réglementation », compléments (US 84)', () => {
   it('critère 1 : given l\'écran Conseil affiché hors fermeture, when je regarde le bandeau, then il rappelle le quota « 3 carnassiers par jour et par pêcheur, dont 2 brochets au maximum », porte la mention et le lien « Voir la fédération de ton département »', async () => {

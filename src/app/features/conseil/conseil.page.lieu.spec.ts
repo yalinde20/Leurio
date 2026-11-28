@@ -251,14 +251,16 @@ describe('ConseilPage : spot enregistré comme lieu du conseil (US 87)', () => {
     expect(lignes(env.page).slice(1).every((l) => l.getAttribute('aria-checked') === 'false')).toBe(true);
   });
 
-  it('critère 1 : given la page, when elle s\'affiche, then le sélecteur « Lieu » est placé avant le sélecteur « Moment »', async () => {
+  it('critère 1 : given la page, when elle s\'affiche, then le sélecteur « Lieu » est placé avant la pastille « Espèce » dans l\'en-tête, et avant la réglette du temps', async () => {
     const { page } = await afficher();
 
     const boutons = [...page.querySelectorAll<HTMLButtonElement>('button')].map((b) => compact(b.textContent));
     const iLieu = boutons.findIndex((t) => t.startsWith(compact('Lieu')));
-    const iMoment = boutons.findIndex((t) => t.startsWith(compact('Moment')));
+    const iEspece = boutons.findIndex((t) => t.startsWith(compact('Espèce')));
+    const iReglette = boutons.findIndex((t) => t === compact('Demain'));
     expect(iLieu).toBeGreaterThan(-1);
-    expect(iLieu).toBeLessThan(iMoment);
+    expect(iLieu).toBeLessThan(iEspece);
+    expect(iEspece).toBeLessThan(iReglette);
   });
 
   it('critère 1 : given la feuille ouverte, when je touche « Annuler », then elle se ferme sans changer le lieu ni les conseils', async () => {

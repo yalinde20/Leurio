@@ -1,32 +1,21 @@
 /*
- * US 82 : choisir le moment du conseil dans les 48 h à venir. Maquette de référence : docs/maquettes/us-82-moment-du-conseil.html.
+ * US 82 : choisir le moment du conseil dans les 48 h à venir. Depuis l'US 296, le moment se choisit sur la réglette du temps
+ * (maquette : docs/maquettes/us-296-reglette-du-temps.html) et non plus dans la feuille « Moment » de l'US 82 : les comportements
+ * du conseil restent ceux de l'US 82, seul le geste change (boutons de jour puis curseur relâché sur l'heure, voir `choisirMoment`).
  *
- * Contrat du DOM que ces tests supposent (tout est rendu DANS le composant de la page ; pas d'ion-modal ni d'ion-action-sheet,
- * qui se rendent hors du composant) :
- *  - Le sélecteur : un `button` (ou `ion-button`) HORS de la feuille, dont le texte contient « Moment » suivi de la valeur
- *    affichée : « Maintenant », « Demain 7 h », « Aujourd'hui 18 h », « Après-demain 6 h » (jour avec majuscule, heure « 7 h »).
- *  - La feuille : un élément `[role="dialog"]` présent dans le DOM seulement quand elle est ouverte (absent à l'ouverture de
- *    l'écran et après « Maintenant » ou une validation réussie ; présent après un refus). Elle contient :
- *      · un `button` « Maintenant » : applique l'instant présent et ferme la feuille ;
- *      · le choix du jour : trois éléments cliquables (`button`, `[role="radio"]` ou `label` d'un radio) « Aujourd'hui »,
- *        « Demain », « Après-demain » ;
- *      · l'heure : un `select` libellé « Heure » (`aria-label`, `label[for]` ou `label` englobant) dont les `option` ont pour texte
- *        « 0 h » … « 23 h » ; le test fixe `select.value` sur l'option voulue puis émet `input` et `change` ;
- *      · des `button` « Annuler » et « Valider » ;
- *      · l'erreur : un `[role="alert"]` portant « Choisis un moment dans les 48 h à venir. » (refus de « Valider »).
- *  - Un moment valide : la feuille se ferme, le sélecteur affiche le libellé et la carte « Conditions » porte la mention
+ *  - La réglette affiche le moment (« Maintenant 14 h 20 », « Demain 7 h ») ; la carte « Conditions » porte la mention
  *    « Prévisions pour demain 7 h » (jour en minuscules : « aujourd'hui », « demain », « après-demain »). Pour « Maintenant »,
  *    la mention disparaît.
- *  - Le jour et l'heure sont ceux de Paris (Europe/Paris, comme conditions-format.ts). Un moment est « heure pile » (minutes,
- *    secondes et millisecondes à 0). Valide = strictement après l'instant présent et au plus 48 h après.
+ *  - Le jour et l'heure sont ceux de Paris (Europe/Paris, comme conditions-format.ts). Un moment est un pas de 30 min.
+ *    Valide = strictement après l'instant présent et au plus 48 h après (les refus de l'US 82 sont devenus des butées du curseur,
+ *    testées dans conseil.page.reglette.spec.ts).
  *  - Moment choisi : ConditionsService.releve({ lieu, moment }), MoteurService.conseiller(conditions, moment),
- *    AstroService.soleil(lieu, moment) reçoivent ce moment ; « Maintenant » = new Date() à l'instant du tap.
- *  - Hors heures légales pour un jour choisi : « Heures légales demain : … » (aujourd'hui / demain / après-demain).
+ *    AstroService.soleil(lieu, moment) reçoivent ce moment ; « Maintenant » = new Date() à l'instant du choix.
+ *  - Hors heures légales pour un jour choisi : « Heures légales <jour de la prochaine ouverture> : … ».
  *  - Le moment n'est pas mémorisé (état du composant, pas de localStorage) : non testable ici, voir le rapport.
  *
  * Temps : faux timers sur `Date`. Maintenant = lundi 9 novembre 2026, 14 h à Paris (13:00Z, UTC+1).
- * Demain 7 h = 2026-11-10T06:00Z ; Demain 22 h = 2026-11-10T21:00Z ; Après-demain 6 h = 2026-11-11T05:00Z (dans les 48 h) ;
- * Après-demain 23 h = 2026-11-11T22:00Z (au-delà de 48 h) ; Aujourd'hui 8 h = 2026-11-09T07:00Z (passé).
+ * Demain 7 h = 2026-11-10T06:00Z ; Demain 22 h = 2026-11-10T21:00Z ; Après-demain 6 h = 2026-11-11T05:00Z (dans les 48 h).
  * Le double AstroService donne les heures légales 7 h 02 – 18 h 31 (Paris) chaque jour.
  */
 import { TestBed } from '@angular/core/testing';
@@ -39,7 +28,7 @@ import { PositionService, ResultatPosition } from '../../core/data/position.serv
 import { Conditions } from '../../core/engine/conditions';
 import { Conseil, ResultatConseil } from '../../core/engine/scorer';
 import { ConseilPage } from './conseil.page';
-import { ouvrirConditions, temperatureAffichee, textesDesCoups } from './conseil.page.aides';
+import { allerAuJour, choisirMoment, momentAffiche, ouvrirConditions, revenirMaintenant, temperatureAffichee, textesDesCoups } from './conseil.page.aides';
 import { SOURCE_TACKLE_BOX } from '../../core/data/tackle-box.service';
 
 const ANGERS: ResultatPosition = {
@@ -212,93 +201,29 @@ afterEach(() => vi.useRealTimers());
 
 const compact = (texte: string | null | undefined): string => (texte ?? '').replace(/[\s\u00a0\u202f]/g, '');
 
-const boutons = (racine: ParentNode): HTMLElement[] => [...racine.querySelectorAll<HTMLElement>('button, ion-button')];
-const feuille = (page: HTMLElement): HTMLElement | null => page.querySelector<HTMLElement>('app-moment-feuille [role="dialog"]');
-
-/** Le sélecteur de moment : un bouton hors de la feuille dont le texte contient « Moment ». */
-function selecteur(page: HTMLElement): HTMLElement {
-  const trouve = boutons(page).find((b) => !b.closest('[role="dialog"]') && compact(b.textContent).includes('Moment'));
-  if (!trouve) throw new Error('Aucun bouton « Moment » (sélecteur de moment) hors de la feuille');
-  return trouve;
-}
-
-function dansLaFeuille(page: HTMLElement): HTMLElement {
-  const f = feuille(page);
-  if (!f) throw new Error('La feuille « Moment du conseil » ([role="dialog"]) n\'est pas ouverte');
-  return f;
-}
-
-function cliquable(page: HTMLElement, texte: string): HTMLElement {
-  const trouve = [...dansLaFeuille(page).querySelectorAll<HTMLElement>('button, ion-button, [role="radio"], label')].find(
-    (e) => compact(e.textContent) === compact(texte),
-  );
-  if (!trouve) throw new Error(`Aucun élément « ${texte} » dans la feuille`);
-  return trouve;
-}
-
-function selectHeure(page: HTMLElement): HTMLSelectElement {
-  const f = dansLaFeuille(page);
-  const trouve = [...f.querySelectorAll<HTMLSelectElement>('select')].find((s) => {
-    const parLabel = s.id ? f.querySelector(`label[for="${s.id}"]`) : null;
-    const libelle = s.getAttribute('aria-label') ?? parLabel?.textContent ?? s.closest('label')?.textContent ?? '';
-    return compact(libelle).startsWith('Heure');
-  });
-  if (!trouve) throw new Error('Aucun select libellé « Heure » dans la feuille');
-  return trouve;
-}
-
-async function ouvrir(env: Awaited<ReturnType<typeof afficher>>): Promise<void> {
-  selecteur(env.page).click();
-  await env.stabiliser();
-}
-
-async function choisir(env: Awaited<ReturnType<typeof afficher>>, jour: string, heure: number): Promise<void> {
-  cliquable(env.page, jour).click();
-  await env.stabiliser();
-  const select = selectHeure(env.page);
-  const option = [...select.options].find((o) => compact(o.textContent) === compact(`${heure} h`));
-  if (!option) throw new Error(`Aucune option « ${heure} h » dans le select Heure`);
-  select.value = option.value;
-  select.dispatchEvent(new Event('input', { bubbles: true }));
-  select.dispatchEvent(new Event('change', { bubbles: true }));
-  await env.stabiliser();
-}
-
-async function valider(env: Awaited<ReturnType<typeof afficher>>): Promise<void> {
-  cliquable(env.page, 'Valider').click();
-  await env.stabiliser();
-}
-
 /** Les coups : le « 01 » de la rivière, puis les « 02 » et « 03 » de la feuille « 2 autres coups » (texte compact). */
 const cartesConseil = (env: Awaited<ReturnType<typeof afficher>>): Promise<string[]> => textesDesCoups(env);
 
-describe('ConseilPage : moment du conseil (US 82)', () => {
-  it("critère 1 : given j'ouvre l'écran Conseil, when je regarde le sélecteur de moment, then il affiche « Maintenant »", async () => {
+describe('ConseilPage : moment du conseil (US 82, choisi à la réglette depuis l\'US 296)', () => {
+  it("critère 1 : given j'ouvre l'écran Conseil, when je regarde la réglette, then elle affiche « Maintenant »", async () => {
     const env = await afficher();
 
-    expect(compact(selecteur(env.page).textContent)).toContain(compact('Maintenant'));
-    expect(feuille(env.page)).toBeNull();
+    expect(momentAffiche(env.page)).toContain(compact('Maintenant'));
     expect(compact(env.page.textContent)).not.toContain(compact('Prévisions pour'));
     expect(env.appelsReleve.map((d) => d.getTime())).toEqual([MAINTENANT.getTime()]);
   });
 
-  it("critère 2 : given le sélecteur ouvert, when je choisis demain à 7 h, then le sélecteur affiche « Demain 7 h » et la feuille se ferme", async () => {
+  it("critère 2 : given la réglette, when je choisis demain à 7 h, then elle affiche « Demain 7 h »", async () => {
     const env = await afficher();
-    await ouvrir(env);
-    expect(compact(dansLaFeuille(env.page).textContent)).toContain(compact('Moment du conseil'));
 
-    await choisir(env, 'Demain', 7);
-    await valider(env);
+    await choisirMoment(env, 'demain', 7);
 
-    expect(compact(selecteur(env.page).textContent)).toContain(compact('Demain 7 h'));
-    expect(feuille(env.page)).toBeNull();
+    expect(momentAffiche(env.page)).toBe(compact('Demain 7 h'));
   });
 
-  it("critère 2 : given le sélecteur ouvert, when je choisis demain à 7 h, then la carte « Conditions » porte la mention « Prévisions pour demain 7 h » et les conditions de ce moment", async () => {
+  it("critère 2 : given la réglette, when je choisis demain à 7 h, then la carte « Conditions » porte la mention « Prévisions pour demain 7 h » et les conditions de ce moment", async () => {
     const env = await afficher();
-    await ouvrir(env);
-    await choisir(env, 'Demain', 7);
-    await valider(env);
+    await choisirMoment(env, 'demain', 7);
 
     await ouvrirConditions(env); // la mention du moment et le vent sont dans la feuille « Conditions »
     const texte = compact(env.page.textContent);
@@ -309,11 +234,9 @@ describe('ConseilPage : moment du conseil (US 82)', () => {
     expect(env.appelsReleve.at(-1)?.getTime()).toBe(DEMAIN_7H.getTime());
   });
 
-  it('critère 2 : given le sélecteur ouvert, when je choisis demain à 7 h, then les 3 conseils sont ceux que le moteur rend pour ce moment', async () => {
+  it('critère 2 : given la réglette, when je choisis demain à 7 h, then les 3 conseils sont ceux que le moteur rend pour ce moment', async () => {
     const env = await afficher();
-    await ouvrir(env);
-    await choisir(env, 'Demain', 7);
-    await valider(env);
+    await choisirMoment(env, 'demain', 7);
 
     const cartes = await cartesConseil(env);
     expect(cartes).toHaveLength(3);
@@ -326,97 +249,41 @@ describe('ConseilPage : moment du conseil (US 82)', () => {
     expect(env.appelsSoleil.at(-1)?.getTime()).toBe(DEMAIN_7H.getTime());
   });
 
-  it("critère 2 : given le sélecteur ouvert, when je choisis après-demain à 6 h (dans les 48 h), then le choix est accepté et la mention dit « après-demain 6 h »", async () => {
+  it("critère 2 : given la réglette, when je choisis après-demain à 6 h (dans les 48 h), then le choix est accepté et la mention dit « après-demain 6 h »", async () => {
     const env = await afficher();
-    await ouvrir(env);
-    await choisir(env, 'Après-demain', 6);
-    await valider(env);
+    await choisirMoment(env, 'apres-demain', 6);
 
-    expect(compact(selecteur(env.page).textContent)).toContain(compact('Après-demain 6 h'));
+    expect(momentAffiche(env.page)).toBe(compact('Après-demain 6 h'));
     expect(compact((await ouvrirConditions(env)).textContent)).toContain(compact('Prévisions pour après-demain 6 h'));
     expect(env.appelsReleve.at(-1)?.getTime()).toBe(APRES_DEMAIN_6H.getTime());
   });
 
-  it("critère 3 : given le sélecteur ouvert, when je choisis un moment passé (aujourd'hui 8 h), then le choix est refusé avec « Choisis un moment dans les 48 h à venir. » et « Maintenant » reste affiché", async () => {
-    const env = await afficher();
-    await ouvrir(env);
-    await choisir(env, "Aujourd'hui", 8);
-    await valider(env);
-
-    const alerte = dansLaFeuille(env.page).querySelector('[role="alert"]');
-    expect(compact(alerte?.textContent)).toBe(compact('Choisis un moment dans les 48 h à venir.'));
-    expect(compact(selecteur(env.page).textContent)).toContain(compact('Maintenant'));
-    expect(compact(selecteur(env.page).textContent)).not.toContain(compact("Aujourd'hui 8 h"));
-    expect(env.appelsReleve).toHaveLength(1);
-    expect(env.appelsMoteur).toHaveLength(1);
-    expect(compact(env.page.textContent)).not.toContain(compact('Prévisions pour'));
-  });
-
-  it("critère 3 : given le sélecteur ouvert, when je choisis un moment à plus de 48 h (après-demain 23 h), then le choix est refusé avec le même message et rien n'est recalculé", async () => {
-    const env = await afficher();
-    await ouvrir(env);
-    await choisir(env, 'Après-demain', 23);
-    await valider(env);
-
-    const alerte = dansLaFeuille(env.page).querySelector('[role="alert"]');
-    expect(compact(alerte?.textContent)).toBe(compact('Choisis un moment dans les 48 h à venir.'));
-    expect(compact(selecteur(env.page).textContent)).toContain(compact('Maintenant'));
-    expect(env.appelsReleve).toHaveLength(1);
-    expect(env.appelsMoteur).toHaveLength(1);
-    expect(env.appelsSoleil.every((d) => memeInstant(d, MAINTENANT))).toBe(true);
-  });
-
-  it("critère 3 : given un moment futur déjà choisi, when je choisis ensuite un moment refusé, then le moment précédent (« Demain 7 h ») reste affiché avec ses conditions", async () => {
-    const env = await afficher();
-    await ouvrir(env);
-    await choisir(env, 'Demain', 7);
-    await valider(env);
-    const appelsAvant = env.appelsReleve.length;
-
-    await ouvrir(env);
-    await choisir(env, "Aujourd'hui", 8);
-    await valider(env);
-
-    expect(compact(dansLaFeuille(env.page).querySelector('[role="alert"]')?.textContent)).toBe(
-      compact('Choisis un moment dans les 48 h à venir.'),
-    );
-    expect(compact(selecteur(env.page).textContent)).toContain(compact('Demain 7 h'));
-    expect(temperatureAffichee(env.page)).toBe(compact('9,2 °C'));
-    expect(env.appelsReleve).toHaveLength(appelsAvant);
-  });
-
   it("critère 4 : given j'ai choisi un moment futur hors des heures légales (demain 22 h), when l'écran se met à jour, then l'avertissement remplace les conseils", async () => {
     const env = await afficher();
-    await ouvrir(env);
-    await choisir(env, 'Demain', 22);
-    await valider(env);
+    await choisirMoment(env, 'demain', 22);
 
     const texte = compact(env.page.textContent);
     expect(texte).toContain(compact('Hors des heures légales : pas de pêche aux carnassiers la nuit.'));
-    expect(texte).toContain(compact('Heures légales demain : 7 h 02 – 18 h 31'));
+    // Après la fin de demain, la pêche rouvre après-demain : l'avertissement donne ses heures et son jour.
+    expect(texte).toContain(compact('Heures légales après-demain : 7 h 02 – 18 h 31'));
     expect(env.page.querySelector('a.coup')).toBeNull();
-    expect(compact(selecteur(env.page).textContent)).toContain(compact('Demain 22 h'));
+    expect(momentAffiche(env.page)).toBe(compact('Demain 22 h'));
     // US 295 : le soleil du moment choisi est calculé, puis celui du lendemain pour dire quand la pêche rouvre.
     expect(env.appelsSoleil.at(-2)?.getTime()).toBe(DEMAIN_22H.getTime());
     expect(env.appelsSoleil.at(-1)?.getTime()).toBe(DEMAIN_22H.getTime() + 24 * 3600 * 1000);
   });
 
-  it("critère 5 : given demain 7 h choisi, when je choisis « Maintenant », then le sélecteur, les conditions et les conseils reviennent à l'instant présent", async () => {
+  it("critère 5 : given demain 7 h choisi, when je reviens sur « Maintenant », then la réglette, les conditions et les conseils reviennent à l'instant présent", async () => {
     const env = await afficher();
-    await ouvrir(env);
-    await choisir(env, 'Demain', 7);
-    await valider(env);
+    await choisirMoment(env, 'demain', 7);
     expect(await cartesConseil(env)).toHaveLength(3);
 
-    await ouvrir(env);
-    cliquable(env.page, 'Maintenant').click();
-    await env.stabiliser();
+    await revenirMaintenant(env);
 
     await ouvrirConditions(env);
     const texte = compact(env.page.textContent);
-    expect(compact(selecteur(env.page).textContent)).toContain(compact('Maintenant'));
-    expect(compact(selecteur(env.page).textContent)).not.toContain(compact('Demain'));
-    expect(feuille(env.page)).toBeNull();
+    expect(momentAffiche(env.page)).toContain(compact('Maintenant'));
+    expect(momentAffiche(env.page)).not.toContain(compact('Demain'));
     expect(texte).not.toContain(compact('Prévisions pour'));
     expect(temperatureAffichee(env.page)).toBe(compact('11,5 °C'));
     const cartes = await cartesConseil(env);
@@ -429,31 +296,42 @@ describe('ConseilPage : moment du conseil (US 82)', () => {
     expect(env.appelsSoleil.at(-1)?.getTime()).toBe(MAINTENANT.getTime());
   });
 
-  it("critère 5 : given demain 22 h choisi (avertissement affiché), when je choisis « Maintenant », then l'avertissement disparaît et les 3 conseils reviennent", async () => {
+  it("critère 5 : given demain 22 h choisi (avertissement affiché), when je reviens sur « Maintenant », then l'avertissement disparaît et les 3 conseils reviennent", async () => {
     const env = await afficher();
-    await ouvrir(env);
-    await choisir(env, 'Demain', 22);
-    await valider(env);
+    await choisirMoment(env, 'demain', 22);
     expect(env.page.querySelector('a.coup')).toBeNull();
 
-    await ouvrir(env);
-    cliquable(env.page, 'Maintenant').click();
-    await env.stabiliser();
+    await revenirMaintenant(env);
 
     expect(compact(env.page.textContent)).not.toContain(compact('Hors des heures légales'));
     expect(await cartesConseil(env)).toHaveLength(3);
-    expect(compact(selecteur(env.page).textContent)).toContain(compact('Maintenant'));
+    expect(momentAffiche(env.page)).toContain(compact('Maintenant'));
+  });
+  it("critère 4 (maquette US 296) : given la réglette relâchée à 21 h aujourd'hui, when l'écran se met à jour, then la ligne dit « Pêche fermée jusqu'à demain 7 h 02 » et l'avertissement « Heures légales demain »", async () => {
+    const env = await afficher();
+    await choisirMoment(env, 'aujourdhui', 21);
+
+    expect(momentAffiche(env.page)).toBe(compact('Ce soir 21 h'));
+    expect(compact(env.page.querySelector('button.etat')?.textContent)).toBe(compact("Pêche fermée jusqu'à demain 7 h 02"));
+    expect(compact(env.page.textContent)).toContain(compact('Heures légales demain : 7 h 02 – 18 h 31'));
   });
 
-  it("given la feuille ouverte, when je tape « Annuler », then la feuille se ferme sans rien changer", async () => {
+  it("critère 3 : given la réglette sur aujourd'hui, when je touche « Demain », then le curseur se pose sur le premier pas dans les heures légales (7 h 30 pour une ouverture à 7 h 02)", async () => {
     const env = await afficher();
-    await ouvrir(env);
-    await choisir(env, 'Demain', 7);
-    cliquable(env.page, 'Annuler').click();
-    await env.stabiliser();
 
-    expect(feuille(env.page)).toBeNull();
-    expect(compact(selecteur(env.page).textContent)).toContain(compact('Maintenant'));
-    expect(env.appelsReleve).toHaveLength(1);
+    await allerAuJour(env, 'demain');
+
+    expect(momentAffiche(env.page)).toBe(compact('Demain 7 h 30'));
+    expect(env.appelsReleve.at(-1)?.getTime()).toBe(DEMAIN_7H.getTime() + 30 * 60 * 1000);
+  });
+
+  it("critère 3 : given demain affiché, when je touche « Aujourd'hui », then le curseur revient sur « Maintenant » et le conseil à l'instant présent", async () => {
+    const env = await afficher();
+    await allerAuJour(env, 'demain');
+
+    await allerAuJour(env, 'aujourdhui');
+
+    expect(momentAffiche(env.page)).toBe(compact('Maintenant 14 h'));
+    expect(env.appelsReleve.at(-1)?.getTime()).toBe(MAINTENANT.getTime());
   });
 });
