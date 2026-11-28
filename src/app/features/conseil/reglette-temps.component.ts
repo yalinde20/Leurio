@@ -176,26 +176,63 @@ const SEUIL_GLISSEMENT_PX = 4;
       white-space: nowrap;
       transform: translateX(-50%);
     }
-    /* Écran court (iPhone SE) : les heures légales passent sous le bas de la piste, que la zone tactile du curseur laisse libre. */
+    /*
+     * Écran court (iPhone SE, 667 px) : la réglette garde ses cibles de 48 px mais se tasse. Elle recouvre le lit de la rivière (décor de 18 px)
+     * et le bas de sa dernière zone (vide), et la piste ne fait plus que la hauteur du rond (24 px) : la zone tactile de 48 × 48 px du curseur
+     * déborde de 24 px au-dessus, sur la ligne des boutons de jour. Ceux-ci restent touchables (ils passent devant) ; le reste de la ligne
+     * laisse passer les touchers. Les deux heures légales ne sont plus dessinées (la ligne d'état dit déjà quand la pêche ferme)
+     * mais restent lues par les lecteurs d'écran.
+     */
     @media (max-height: 700px) {
       :host {
-        padding-top: 4px;
+        position: relative;
+        margin-top: -20px;
+        padding-top: 0;
         padding-bottom: 0;
+        border-top: 0;
       }
-      /* Les boutons de jour passent devant les 12 px transparents du haut de la zone tactile du curseur (le rond visible n'est pas touché). */
       .tete {
         position: relative;
         z-index: 1;
-      }
-      .piste {
-        margin-top: -12px;
-      }
-      .reperes {
-        height: 0;
         pointer-events: none;
       }
-      .reperes span {
-        top: -16px;
+      .jour {
+        pointer-events: auto;
+      }
+      .piste {
+        height: 24px;
+      }
+      .rail {
+        top: 10px;
+      }
+      .passe {
+        top: 4px;
+      }
+      .legal {
+        top: 8px;
+      }
+      .maint {
+        top: 0;
+      }
+      .curseur {
+        top: -24px;
+        align-items: flex-end;
+      }
+      .piste:focus-visible .curseur {
+        outline: none;
+      }
+      .piste:focus-visible .curseur::after {
+        outline: 3px solid var(--lr-primaire);
+        outline-offset: 2px;
+      }
+      .reperes {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
       }
     }
   `,
