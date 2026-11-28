@@ -74,7 +74,7 @@ test('US 296 critère 6 : given un téléphone de 390 px, when je mesure le curs
   expect(boite.y + boite.height, 'piste au-dessus du dock').toBeLessThanOrEqual(dock.y + 1);
 });
 
-test('US 296 critère 2 : given la réglette, when je fais glisser le curseur au doigt jusqu\'à 18 h 30, then le libellé devient « Ce soir 18 h 30 » et la température de l\'eau est recalculée au relâchement', async ({ page }) => {
+test('US 296 critère 2 : given la réglette, when je fais glisser le curseur au doigt jusqu\'à 18 h 30, then le libellé devient « Ce soir 18 h 30 » au relâchement', async ({ page }) => {
   const piste = reglette(page);
   const boite = (await piste.boundingBox())!;
   const curseur = (await piste.locator('.curseur').boundingBox())!;

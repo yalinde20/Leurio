@@ -148,7 +148,9 @@ export async function choisirMoment(ecran: Ecran, jour: JourReglette, heure: num
   piste.getBoundingClientRect = () => ({ left: 0, top: 0, right: LARGEUR_PISTE, bottom: 48, width: LARGEUR_PISTE, height: 48, x: 0, y: 0, toJSON: () => ({}) });
   piste.setPointerCapture = () => undefined;
   const x = ((heure * 60 + minute) / 1440) * LARGEUR_PISTE;
+  // Le doigt sort du seuil de glissement (un tremblement de quelques pixels ne déplace pas le curseur), puis revient sur l'heure.
   piste.dispatchEvent(evenementPointeur('pointerdown', x));
+  piste.dispatchEvent(evenementPointeur('pointermove', x + 8));
   piste.dispatchEvent(evenementPointeur('pointermove', x));
   piste.dispatchEvent(evenementPointeur('pointerup', x));
   await ecran.stabiliser();

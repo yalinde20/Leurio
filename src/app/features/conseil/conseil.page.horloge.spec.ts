@@ -17,7 +17,7 @@ import { Conseil } from '../../core/engine/scorer';
 import { ConseilPage } from './conseil.page';
 import { ConseilChoixStore } from './conseil-choix.store';
 import { ConseilDetailStore } from './conseil-detail.store';
-import { compact, stabiliser } from './conseil.page.aides';
+import { compact, ecranDe, momentAffiche, ouvrirConditions, reglette, stabiliser } from './conseil.page.aides';
 
 const ANGERS: ResultatPosition = { disponible: true, source: 'gps', latitude: 47.47, longitude: -0.55, precisionM: 10, departement: '49' };
 const SOLEIL: SoleilDuJour = { lever: new Date('2026-11-09T06:32:00Z'), coucher: new Date('2026-11-09T17:01:00Z') };
@@ -31,7 +31,8 @@ const conseil: Conseil = { typeId: 'shad', techniqueId: 'tiree', especeCode: 'SA
 const MINUTE = 60_000;
 const heure = (hhmm: string) => new Date(`2026-11-09T${hhmm}${hhmm.length === 5 ? ':00' : ''}Z`);
 
-async function afficher(maintenant: Date, choisi?: Date) {
+/** `minutesParJour` : de combien de minutes les heures légales glissent d'un jour au suivant (0 : les mêmes chaque jour). */
+async function afficher(maintenant: Date, choisi?: Date, minutesParJour = 0) {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
   vi.setSystemTime(maintenant);
   const appelsSoleil: Date[] = [];
@@ -60,7 +61,8 @@ async function afficher(maintenant: Date, choisi?: Date) {
             appelsSoleil.push(jour);
             // Les mêmes heures chaque jour civil de Paris, décalées du nombre de jours écoulés depuis le 9 novembre.
             const civil = Date.parse(jour.toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }));
-            const decalage = Math.round((civil - Date.parse('2026-11-09')) / 86_400_000) * 86_400_000;
+            const jours = Math.round((civil - Date.parse('2026-11-09')) / 86_400_000);
+            const decalage = jours * 86_400_000 + jours * minutesParJour * MINUTE;
             return { lever: new Date(SOLEIL.lever!.getTime() + decalage), coucher: new Date(SOLEIL.coucher!.getTime() + decalage) };
           },
           lune: (): LuneDuMoment => ({ phase: 'Premier croissant', fractionEclairee: 0.3 }),
@@ -220,5 +222,41 @@ describe('ConseilPage : « Maintenant » hors des heures légales, passé minuit
     await stabiliser(env.fixture);
     expect(env.page.querySelector('a.coup')).toBeNull();
     expect(compact(env.page.querySelector('[role="alert"]')?.textContent)).toContain(compact('Hors des heures légales'));
+  });
+  it('given la réglette sur « Maintenant » à 23 h 50, when minuit passe, then la bande et les repères sont ceux des heures légales du nouveau jour', async () => {
+    const env = await afficher(new Date('2026-11-09T22:50:00Z'), undefined, 10); // 23 h 50 ; les heures glissent de 10 min par jour
+    expect(compact(reglette(env.page).querySelector('.reperes')?.textContent)).toBe(compact('7 h 02' + '18 h 31'));
+    const gaucheAvant = reglette(env.page).querySelector<HTMLElement>('.legal')!.style.left;
+
+    await env.avancer(20 * MINUTE); // 0 h 10 le 10
+
+    expect(compact(reglette(env.page).querySelector('.reperes')?.textContent)).toBe(compact('7 h 12' + '18 h 41'));
+    expect(reglette(env.page).querySelector<HTMLElement>('.legal')!.style.left).not.toBe(gaucheAvant);
+  });
+});
+
+describe('ConseilPage : moment choisi quand l\'heure passe (US 296)', () => {
+  it('given « Demain 7 h 30 » choisi à 23 h 50, when minuit passe, then la réglette dit « Ce matin 7 h 30 » et la carte « Prévisions pour aujourd\'hui 7 h 30 », sans recalcul', async () => {
+    const env = await afficher(new Date('2026-11-09T22:50:00Z'), new Date('2026-11-10T06:30:00Z')); // demain 7 h 30
+    expect(momentAffiche(env.page)).toBe(compact('Demain 7 h 30'));
+    const calculs = env.appelsMoteur.length;
+    const soleils = env.appelsSoleil.length;
+
+    await env.avancer(20 * MINUTE); // 0 h 10 le 10 : le 7 h 30 est aujourd'hui
+
+    expect(momentAffiche(env.page)).toBe(compact('Ce matin 7 h 30'));
+    expect(compact((await ouvrirConditions(ecranDe(env.fixture))).textContent)).toContain(compact("Prévisions pour aujourd'hui 7 h 30"));
+    expect(env.appelsMoteur.length).toBe(calculs);
+    expect(env.appelsSoleil.length).toBe(soleils);
+  });
+
+  it('given un moment choisi devenu passé, when l\'heure passe, then le curseur est sur « Maintenant » et reste dans ses bornes', async () => {
+    const env = await afficher(heure('16:50'), heure('17:10'));
+
+    await env.avancer(45 * MINUTE); // 18 h 35 à Paris : le 18 h 10 est passé
+
+    expect(momentAffiche(env.page)).toBe(compact('Maintenant 18 h 35'));
+    const piste = reglette(env.page).querySelector('[role="slider"]')!;
+    expect(Number(piste.getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(Number(piste.getAttribute('aria-valuemin')));
   });
 });

@@ -21,6 +21,8 @@ interface Position {
 
 /** Le curseur est un cercle de 24 px dans une zone tactile de 48 px (PLAN §3) : toucher la zone le saisit sans le déplacer. */
 const DEMI_ZONE_TACTILE = 24;
+/** Un doigt qui tremble de moins de 4 px sur le curseur saisi ne le fait pas glisser. */
+const SEUIL_GLISSEMENT_PX = 4;
 
 /**
  * La réglette du temps de l'écran Conseil (US 296, PLAN §3) : une journée de 0 h à 24 h par pas de 30 min, avec les heures légales
@@ -268,8 +270,9 @@ export class RegletteTempsComponent {
 
   /** Le moment sous le doigt pendant le glissement ; `null` hors glissement. */
   private readonly glisse = signal<Position | null>(null);
-  /** Vrai tant que le doigt n'a pas bougé depuis qu'il a saisi le curseur. */
+  /** Vrai tant que le doigt n'a pas bougé de plus que le seuil depuis qu'il a saisi le curseur. */
   private curseurSaisi = false;
+  private xSaisie = 0;
 
   /**
    * Le dernier moment choisi, tant que l'écran ne l'a pas rendu : deux appuis de flèche très rapprochés partent du moment de l'appui
@@ -277,10 +280,14 @@ export class RegletteTempsComponent {
    */
   private readonly enAttente = signal<Position | null>(null);
 
-  /** Le moment du conseil, avec le choix que l'écran n'a pas encore repris. */
+  /**
+   * Le moment du conseil, avec le choix que l'écran n'a pas encore repris. Un moment devenu passé pendant que l'écran restait ouvert
+   * n'est plus choisissable : la réglette est alors sur « Maintenant ».
+   */
   private readonly courant = computed<Date | null>(() => {
     const attente = this.enAttente();
-    return attente ? attente.moment : this.moment();
+    const moment = attente ? attente.moment : this.moment();
+    return moment !== null && moment.getTime() <= this.maintenant().getTime() ? null : moment;
   });
 
   /** Le moment montré : celui du doigt pendant le glissement, sinon le moment du conseil. */
@@ -374,11 +381,13 @@ export class RegletteTempsComponent {
     (evenement.currentTarget as HTMLElement).setPointerCapture?.(evenement.pointerId);
     // Saisir le curseur ne le déplace pas ; toucher la piste ailleurs l'y envoie.
     this.curseurSaisi = this.surLeCurseur(evenement);
+    this.xSaisie = evenement.clientX;
     this.glisse.set({ moment: this.curseurSaisi ? this.affiche() : this.momentDuPas(this.pasSous(evenement)) });
   }
 
   protected glisser(evenement: PointerEvent): void {
     if (this.glisse() === null) return;
+    if (this.curseurSaisi && Math.abs(evenement.clientX - this.xSaisie) < SEUIL_GLISSEMENT_PX) return;
     this.curseurSaisi = false;
     this.glisse.set({ moment: this.momentDuPas(this.pasSous(evenement)) });
   }
@@ -406,11 +415,11 @@ export class RegletteTempsComponent {
     switch (evenement.key) {
       case 'ArrowRight':
       case 'ArrowUp':
-        suivant = this.momentDuPas(pas + 1);
+        suivant = this.momentVoisin(courant, pas, 1);
         break;
       case 'ArrowLeft':
       case 'ArrowDown':
-        suivant = this.momentDuPas(pas - 1);
+        suivant = this.momentVoisin(courant, pas, -1);
         break;
       case 'Home':
         suivant = null;
@@ -420,6 +429,18 @@ export class RegletteTempsComponent {
     }
     evenement.preventDefault();
     this.choisir(suivant);
+  }
+
+  /**
+   * Le moment du pas voisin dans le sens demandé. Le jour du passage à l'heure d'été, les pas de 2 h et 2 h 30 n'existent pas et
+   * `momentDePas` les envoie une heure plus tard : on les saute, pour qu'une flèche ne fasse jamais avancer en reculant.
+   */
+  private momentVoisin(courant: Date | null, pas: number, sens: 1 | -1): Date | null {
+    for (let p = pas + sens; p >= -1 && p <= PAS_PAR_JOUR; p += sens) {
+      const moment = this.momentDuPas(p);
+      if (courant === null || moment === null || (moment.getTime() - courant.getTime()) * sens > 0) return moment;
+    }
+    return courant;
   }
 
   /** Rien à refaire quand le moment ne change pas. */

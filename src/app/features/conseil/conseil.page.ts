@@ -1410,16 +1410,36 @@ export class ConseilPage implements OnInit {
   }
 
   /**
+   * Un moment choisi ne se recalcule pas quand l'heure passe, mais ses mots suivent le jour : après minuit, « demain 7 h 30 »
+   * devient « aujourd'hui 7 h 30 », sur la réglette comme sur la carte « Conditions ».
+   */
+  private actualiserMomentChoisi(choisi: MomentChoisi, maintenant: Date): void {
+    const libelle = libelleReglette(choisi.date, maintenant);
+    const mention = mentionMoment(choisi.date, maintenant);
+    if (libelle === choisi.libelle && mention === choisi.mention) return;
+    this.moment.set({ date: choisi.date, libelle, mention });
+    const etat = this.etat();
+    if (etat.type === 'pret') this.etat.set({ type: 'pret', carte: { ...etat.carte, prevision: `Prévisions pour ${mention}` } });
+  }
+
+  /**
    * « Maintenant » avance avec l'horloge : l'état réglementaire est recalculé chaque minute, à la reprise de l'app et au retour du détail.
    * Franchir la fin des heures légales remplace les coups par l'avertissement ; franchir l'ouverture recalcule le conseil.
    */
   private rafraichirLegal(): void {
     const lieu = this.lieu;
     // Pendant qu'un détail est ouvert, rien ne change sous lui : le retour sur l'écran relance ce calcul.
-    if (this.detruit || !lieu || this.enfantOuvert() || this.moment() !== null || this.etat().type !== 'pret') return;
+    if (this.detruit || !lieu || this.enfantOuvert() || this.etat().type !== 'pret') return;
     const maintenant = new Date();
+    const choisi = this.moment();
+    if (choisi !== null) {
+      this.actualiserMomentChoisi(choisi, maintenant);
+      return;
+    }
     const coordonnees = { latitude: lieu.latitude, longitude: lieu.longitude };
     const heures = heuresLegales(this.astro.soleil(coordonnees, maintenant));
+    // Passé minuit, la bande et les repères de la réglette sont ceux du nouveau jour.
+    if (heures?.debut.getTime() !== this.heuresJour()?.debut.getTime()) this.heuresJour.set(heures);
     if (!heures) return;
     const legale = dansHeuresLegales(maintenant, heures);
     const avait = this.relancable !== null;

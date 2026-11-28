@@ -187,4 +187,61 @@ describe('RegletteTempsComponent (US 296)', () => {
     expect(env.hote.querySelector('.passe')).toBeNull();
     expect(env.hote.querySelector('.maint')).toBeNull();
   });
+  describe("changement d'heure du 28 mars 2027 (2 h → 3 h)", () => {
+    const VEILLE = new Date('2027-03-27T20:00:00Z'); // 21 h à Paris le 27, avant le passage à l'heure d'été
+    const DEMAIN_3H = new Date('2027-03-28T01:00:00Z'); // 3 h CEST, le premier instant après 1 h 59 CET
+
+    it('given demain 3 h, when j\'appuie sur la flèche gauche, then le curseur recule à 1 h 30 sans avancer sur les pas de 2 h et 2 h 30 qui n\'existent pas', () => {
+      const env = afficher({ maintenant: VEILLE, moment: DEMAIN_3H, heures: null });
+
+      touche(env, 'ArrowLeft');
+
+      expect(env.choisis.map((m) => m?.toISOString())).toEqual(['2027-03-28T00:30:00.000Z']); // 1 h 30 CET
+    });
+
+    it('given 1 h 30, when j\'appuie sur la flèche droite, then le curseur avance à 3 h puis 3 h 30, sans boucler', () => {
+      const env = afficher({ maintenant: VEILLE, moment: new Date('2027-03-28T00:30:00Z'), heures: null });
+
+      touche(env, 'ArrowRight');
+      expect(env.choisis.at(-1)?.toISOString()).toBe('2027-03-28T01:00:00.000Z'); // 3 h CEST
+      env.fixture.componentRef.setInput('moment', env.choisis.at(-1));
+      env.fixture.detectChanges();
+      touche(env, 'ArrowRight');
+
+      expect(env.choisis.at(-1)?.toISOString()).toBe('2027-03-28T01:30:00.000Z'); // 3 h 30 CEST
+    });
+  });
+  describe('tremblement du doigt', () => {
+    it('given « Maintenant », when le doigt saisit le curseur et tremble de 2 px avant de se relâcher, then rien ne change', () => {
+      const env = afficher();
+
+      pointeur(env, 'pointerdown', px(14.34));
+      pointeur(env, 'pointermove', px(14.34) + 2);
+      expect(libelle(env)).toBe(compact('Maintenant 14 h 20'));
+      pointeur(env, 'pointermove', px(14.34) - 1);
+      pointeur(env, 'pointerup', px(14.34) + 2);
+
+      expect(env.choisis).toEqual([]);
+      expect(libelle(env)).toBe(compact('Maintenant 14 h 20'));
+    });
+
+    it('given le curseur saisi, when le doigt dépasse le seuil de glissement, then le curseur suit le doigt', () => {
+      const env = afficher();
+
+      pointeur(env, 'pointerdown', px(14.34));
+      pointeur(env, 'pointermove', px(14.34) + 2);
+      pointeur(env, 'pointermove', px(18.5));
+      expect(libelle(env)).toBe(compact('Ce soir 18 h 30'));
+      pointeur(env, 'pointerup', px(18.5));
+
+      expect(env.choisis.map((m) => m?.toISOString())).toEqual(['2026-11-09T17:30:00.000Z']);
+    });
+  });
+
+  it('given un moment du conseil déjà passé, when la réglette l\'affiche, then le curseur est sur « Maintenant », dans les bornes', () => {
+    const env = afficher({ moment: new Date('2026-11-09T13:00:00Z') }); // 14 h, passé à 14 h 20
+
+    expect(libelle(env)).toBe(compact('Maintenant 14 h 20'));
+    expect(Number(env.piste.getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(Number(env.piste.getAttribute('aria-valuemin')));
+  });
 });
