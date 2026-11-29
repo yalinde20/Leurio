@@ -306,9 +306,15 @@ const contient = (e: Element, fragment: string): boolean => texte(e).includes(co
 /** Les positions de chaque fragment dans le texte de l'écran : toutes trouvées, dans cet ordre. */
 function dansLOrdre(e: Element, fragments: string[]): void {
   const t = texte(e);
-  const positions = fragments.map((f) => t.indexOf(compact(f).toLowerCase()));
-  fragments.forEach((f, i) => expect(positions[i], `« ${f} » est affiché`).toBeGreaterThan(-1));
-  positions.forEach((p, i) => i > 0 && expect(p, `« ${fragments[i]} » vient après « ${fragments[i - 1]} »`).toBeGreaterThan(positions[i - 1]));
+  // Chaque fragment est cherché à partir de la fin du précédent : « Où le lancer » (fiche) ne doit pas passer pour l'étape « Lance ».
+  let depuis = 0;
+  let precedent = '';
+  for (const f of fragments) {
+    const position = t.indexOf(compact(f).toLowerCase(), depuis);
+    expect(position, precedent ? `« ${f} » est affiché, après « ${precedent} »` : `« ${f} » est affiché`).toBeGreaterThan(-1);
+    depuis = position + compact(f).length;
+    precedent = f;
+  }
 }
 const lignesFiche = (e: Element): HTMLElement[] => [...e.querySelectorAll<HTMLElement>('.rj')];
 function ligneFiche(e: Element, libelle: string): HTMLElement {
@@ -499,7 +505,8 @@ describe('Le combo : détail du conseil et geste pas à pas (US 297)', () => {
     expect(contient(feuille!, 'Hors ligne : la vidéo complète sera disponible avec du réseau')).toBe(true);
     expect(document.body.querySelector('iframe')).toBeNull();
     expect(document.body.querySelector('[src*="youtube" i], [src*="vimeo" i], [src*="dailymotion" i]')).toBeNull();
-    expect(contient(feuille!, 'Vidéo complète')).toBe(false);
+    // Le titre « Vidéo complète » (h3) n'existe pas : la phrase « Hors ligne : la vidéo complète… » ne le remplace pas.
+    expect([...feuille!.querySelectorAll('h3')].map((h) => compact(h.textContent))).not.toContain(compact('Vidéo complète'));
     expect(contient(feuille!, 'Charger la vidéo')).toBe(false);
   });
 
