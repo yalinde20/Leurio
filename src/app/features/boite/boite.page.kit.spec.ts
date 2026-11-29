@@ -2,7 +2,8 @@
  * US 103 : voir le kit de départ conseillé. Maquette : docs/maquettes/us-103-kit-de-depart.html.
  *
  * Contrat du DOM (neutre sur les balises autres que ceux-ci) :
- *  - Onglet Boîte : un `button` « Kit de départ conseillé », à l'état vide comme avec des leurres, distinct de « Ajouter un leurre ».
+ *  - Onglet Boîte : à l'état vide, un `button` « Kit de départ conseillé », distinct de « Ajouter un leurre » ; avec des leurres (US 298),
+ *    la ligne fixée en bas « Kit de départ · … » (un `button`) ouvre la même feuille.
  *  - Au toucher : un `[role="dialog"][aria-modal="true"]` (plein écran) avec un titre « Kit de départ conseillé » et un `button` « Fermer ».
  *    « Fermer » ou Échap ferment la feuille et rendent le focus au bouton d'ouverture.
  *  - Contenu : « Les leurres à acheter en premier, dans l’ordre. », puis « N sur T dans ta boîte » (T = taille du kit du contenu),
@@ -89,9 +90,10 @@ type Env = Awaited<ReturnType<typeof afficher>>;
 const boutons = (racine: ParentNode) => [...racine.querySelectorAll<HTMLElement>('button, ion-button')];
 const dialogue = (page: HTMLElement) => page.querySelector<HTMLElement>('[role="dialog"]');
 const bouton = (racine: ParentNode, texte: string) => boutons(racine).find((b) => compact(b.textContent) === compact(texte));
+/** Ce qui ouvre le kit hors de la feuille : « Kit de départ conseillé » (boîte vide) ou la ligne « Kit de départ · … » (US 298). */
 const boutonKit = (page: HTMLElement) => {
-  const b = boutons(page).find((x) => !x.closest('[role="dialog"]') && compact(x.textContent) === compact('Kit de départ conseillé'));
-  if (!b) throw new Error('Aucun bouton « Kit de départ conseillé » hors de la feuille');
+  const b = boutons(page).find((x) => !x.closest('[role="dialog"]') && compact(x.textContent).startsWith(compact('Kit de départ')));
+  if (!b) throw new Error('Aucun bouton « Kit de départ » hors de la feuille');
   return b;
 };
 
@@ -142,12 +144,13 @@ describe('US 103 : kit de départ conseillé', () => {
     expect(lignes(d)).toHaveLength(5);
   });
 
-  it('critère 1 : given la boîte avec des leurres, when je la regarde, then « Kit de départ conseillé » suit « Ajouter un leurre »', async () => {
+  it('critère 1 : given la boîte avec des leurres, when je la regarde, then le kit s\'ouvre par la ligne « Kit de départ · … » sous les tuiles, et il n\'y a plus de bouton « Kit de départ conseillé » en haut', async () => {
     const env = await afficher({ boite: [doc('a', 'jig')] });
-    const tous = boutons(env.page).map((b) => compact(b.textContent));
-    const i = tous.indexOf(compact('Ajouter un leurre'));
-    expect(i).toBeGreaterThanOrEqual(0);
-    expect(tous[i + 1]).toBe(compact('Kit de départ conseillé'));
+    const ligne = boutonKit(env.page);
+    expect(compact(ligne.textContent)).toBe(compact('Kit de départ · Il te manque 5 leurres'));
+    const derniereTuile = [...env.page.querySelectorAll('button.tuile')].pop()!;
+    expect(derniereTuile.compareDocumentPosition(ligne) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(boutons(env.page).filter((b) => compact(b.textContent) === compact('Kit de départ conseillé') && !b.closest('[role="dialog"]'))).toHaveLength(0);
   });
 
   it('critère 2 : given ma boîte contient un Shad et une cuillère de tailles différentes, when j\'ouvre le kit, then ces deux leurres portent « Déjà dans ta boîte » et pas les trois autres', async () => {

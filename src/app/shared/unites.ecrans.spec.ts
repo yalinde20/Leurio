@@ -11,7 +11,8 @@
  *  - src/app/features/conseil/conseil-format.ts : `formaterTaille(taille, unites = 'metriques')`, `formaterPoidsTete(plage, unites = 'metriques')`,
  *    `detailDuConseil(rang, conseil, contenu, unites = 'metriques')` et `ligneDeLaBoite(correspondance, contenu, unites = 'metriques')`.
  *  - src/app/core/regulation/sizes.ts : `libelleTailleMinimale(espece, unites = 'metriques')`.
- *  - ConseilPage (carte « Conditions », cartes du top 3) et BoitePage (liste) lisent `UnitesService`.
+ *  - ConseilPage (carte « Conditions », cartes du top 3) lit `UnitesService`. La boîte en tuiles (US 298) n'affiche plus ni taille ni poids :
+ *    ils se lisent dans le formulaire du leurre, qui reste en cm et en g.
  * Les espaces (insécables ou non) ne comptent pas dans les comparaisons.
  */
 import { TestBed } from '@angular/core/testing';
@@ -21,12 +22,11 @@ import { Animation, CatalogService, Couleur, Espece, TypeLeurre } from '../core/
 import { ConditionsService, ReleveActuel } from '../core/data/conditions.service';
 import { MoteurService } from '../core/data/moteur.service';
 import { PositionService, ResultatPosition } from '../core/data/position.service';
-import { DocumentLeurre, SOURCE_TACKLE_BOX } from '../core/data/tackle-box.service';
+import { SOURCE_TACKLE_BOX } from '../core/data/tackle-box.service';
 import { Conditions } from '../core/engine/conditions';
 import { Correspondance } from '../core/engine/matcher';
 import { Conseil, ContenuMoteur, PoidsMoteur, recommander, ResultatConseil } from '../core/engine/scorer';
 import { libelleTailleMinimale } from '../core/regulation/sizes';
-import { BoitePage } from '../features/boite/boite.page';
 import { detailDuConseil, formaterPoidsTete, formaterTaille, ligneDeLaBoite } from '../features/conseil/conseil-format';
 import { ConseilPage } from '../features/conseil/conseil.page';
 import { ecranDe, ouvrirAutresCoups, ouvrirConditions, stabiliser, temperatureAffichee } from '../features/conseil/conseil.page.aides';
@@ -259,44 +259,5 @@ describe('Unités dans le détail, la ligne de la boîte et la taille minimale (
     expect(compact(libelleTailleMinimale({ tailleMinCm: 50 }, 'metriques'))).toBe('50cm');
     expect(compact(libelleTailleMinimale({ tailleMinCm: 50 }))).toBe('50cm');
     expect(libelleTailleMinimale({ tailleMinCm: null }, 'imperiales')).toBe('pas de taille minimale nationale');
-  });
-});
-
-// ---------------------------------------------------------------------------------------------------------------------
-// BoitePage : liste des leurres
-// ---------------------------------------------------------------------------------------------------------------------
-describe('Unités dans la liste de la boîte (US 93)', () => {
-  async function afficherBoite(unites?: 'imperiales') {
-    if (unites) localStorage.setItem('leurio.unites', unites);
-    const docs: DocumentLeurre[] = [
-      { id: 'l1', enAttente: false, data: { typeId: 'shad', tailleCm: 10, poidsG: 14, couleur: 'gardon', createdAt: 1 } },
-    ];
-    const source = { uid: async () => 'u1', ecouter: (_u: string, ok: (d: DocumentLeurre[]) => void) => (ok(docs), () => undefined) };
-    await TestBed.configureTestingModule({
-      imports: [BoitePage],
-      providers: [
-        provideIonicAngular(),
-        { provide: SOURCE_TACKLE_BOX, useValue: source },
-        { provide: CatalogService, useValue: { typesDeLeurres: async () => [{ id: 'shad', nom: 'Shad' }] as TypeLeurre[], famillesDeLeurres: async () => [] } },
-      ],
-    }).compileComponents();
-    const fixture = TestBed.createComponent(BoitePage);
-    for (let i = 0; i < 4; i++) {
-      await fixture.whenStable();
-      fixture.detectChanges();
-      await new Promise((r) => setTimeout(r));
-    }
-    return compact((fixture.nativeElement as HTMLElement).textContent);
-  }
-
-  it('critère 4 : given le système impérial, when la liste de la boîte s\'affiche, then la taille et le poids du leurre sont en po et en oz (10 cm : 3,9 po, 14 g : 0,49 oz)', async () => {
-    const texte = await afficherBoite('imperiales');
-
-    expect(texte).toContain(compact('3,9 po · 0,49 oz · gardon'));
-    expect(texte).not.toContain(compact('10 cm'));
-  });
-
-  it('critère 4 : given aucun choix d\'unités, when la liste de la boîte s\'affiche, then la taille et le poids restent en cm et en g', async () => {
-    expect(await afficherBoite()).toContain(compact('10 cm · 14 g · gardon'));
   });
 });

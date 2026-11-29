@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 import { onboardingTermine } from './onboarding-helpers';
 import { ecranConseil } from './conseil-helpers';
 import {
-  ajouterLeurre, ajouterSpot, attendreCompte, bloquerLeReseauExterne, leurresSurEmulateur, ligneLeurre, ligneSpot, modeAvion, ouvrirUneFoisEnLigne,
+  ajouterLeurre, ajouterSpot, attendreCompte, bloquerLeReseauExterne, leurresSurEmulateur, tuileLeurre, phraseEnAttente, ligneSpot, modeAvion, ouvrirUneFoisEnLigne,
   onglet, ouvrirOnglet, spotsSurEmulateur, titreVisible,
 } from './hors-ligne-donnees-helpers';
 
@@ -35,7 +35,7 @@ test('critère 1 : given la boîte et les spots chargés une fois avec du résea
   await ecranConseil(rouverte);
 
   await ouvrirOnglet(rouverte, 'Boîte');
-  await expect(ligneLeurre(rouverte, 'gardon')).toHaveCount(1);
+  await expect(tuileLeurre(rouverte)).toHaveCount(1);
   await ouvrirOnglet(rouverte, 'Spots');
   await expect(ligneSpot(rouverte, 'Pont de Cé')).toHaveCount(1);
 });
@@ -70,15 +70,17 @@ test('critère 3 : given l\'appareil en mode avion, when l\'utilisateur ajoute u
 
   await modeAvion(page, true);
   await ajouterLeurre(page, 'perche');
-  await expect(ligneLeurre(page, 'perche')).toContainText('Pas encore synchronisé : il le sera au retour du réseau.');
+  await expect(tuileLeurre(page)).toHaveClass(/\bsync\b/);
+  await expect(phraseEnAttente(page)).toBeVisible();
   await page.close();
 
   const rouverte = await context.newPage();
   await rouverte.goto('/');
   await ouvrirOnglet(rouverte, 'Boîte');
-  await expect(ligneLeurre(rouverte, 'perche')).toContainText('Pas encore synchronisé : il le sera au retour du réseau.');
+  await expect(tuileLeurre(rouverte)).toHaveClass(/\bsync\b/);
+  await expect(phraseEnAttente(rouverte)).toBeVisible();
 
   await modeAvion(rouverte, false);
   await expect.poll(async () => (await leurresSurEmulateur(uid)).length, { timeout: 30_000 }).toBe(1);
-  await expect(ligneLeurre(rouverte, 'perche')).not.toContainText('Pas encore synchronisé');
+  await expect(tuileLeurre(rouverte)).not.toHaveClass(/\bsync\b/);
 });

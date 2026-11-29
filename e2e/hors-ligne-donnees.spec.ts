@@ -8,7 +8,7 @@ import { onboardingTermine } from './onboarding-helpers';
 import { choisirMomentALaReglette, conditionsAffichees, conseilAffiche } from './conseil-helpers';
 import {
   ajouterLeurre, ajouterSpot, attendreCompte, bloquerLeReseauExterne, identifiantsUniques, leurresSurEmulateur, lierAUnEmail,
-  ligneLeurre, ligneSpot, modeAvion, onglet, ouvrirOnglet, ouvrirSecondAppareil, spotsSurEmulateur,
+  tuileLeurre, phraseEnAttente, ligneSpot, modeAvion, onglet, ouvrirOnglet, ouvrirSecondAppareil, spotsSurEmulateur,
 } from './hors-ligne-donnees-helpers';
 
 test.use({
@@ -58,8 +58,8 @@ test('critère 1 : given la boîte et les spots chargés une fois avec du résea
 
   await modeAvion(page, true);
   await ouvrirOnglet(page, 'Boîte');
-  await expect(ligneLeurre(page, 'gardon')).toHaveCount(1);
-  await expect(ligneLeurre(page, 'gardon')).not.toContainText('Pas encore synchronisé');
+  await expect(tuileLeurre(page)).toHaveCount(1);
+  await expect(tuileLeurre(page)).not.toHaveClass(/\bsync\b/);
   await ouvrirOnglet(page, 'Spots');
   await expect(ligneSpot(page, 'Pont de Cé')).toHaveCount(1);
   await expect(ligneSpot(page, 'Pont de Cé')).not.toContainText('Pas encore synchronisé');
@@ -100,13 +100,14 @@ test('critère 3 : given l\'appareil en mode avion, when l\'utilisateur ajoute u
 
   await modeAvion(page, true);
   await ajouterLeurre(page, 'perche');
-  await expect(ligneLeurre(page, 'perche')).toContainText('Pas encore synchronisé : il le sera au retour du réseau.');
+  await expect(tuileLeurre(page)).toHaveClass(/\bsync\b/);
+  await expect(phraseEnAttente(page)).toBeVisible();
   expect(await leurresSurEmulateur(uid)).toHaveLength(0);
 
   await modeAvion(page, false);
   await expect.poll(async () => (await leurresSurEmulateur(uid)).length, { timeout: 30_000 }).toBe(1);
   expect((await leurresSurEmulateur(uid))[0]['couleur'].stringValue).toBe('perche');
-  await expect(ligneLeurre(page, 'perche')).not.toContainText('Pas encore synchronisé');
+  await expect(tuileLeurre(page)).not.toHaveClass(/\bsync\b/);
 });
 
 test('critère 4 : given une sortie préparée, puis le mode avion, when l\'utilisateur passe par « Conseil », « Boîte » et « Spots », then le conseil, la boîte et les spots restent accessibles', async ({ page }) => {
@@ -134,7 +135,7 @@ test('critère 4 : given une sortie préparée, puis le mode avion, when l\'util
   await expect(page.getByText('Conseil moins précis')).toHaveCount(0);
 
   await ouvrirOnglet(page, 'Boîte');
-  await expect(ligneLeurre(page, 'gardon')).toHaveCount(1);
+  await expect(tuileLeurre(page)).toHaveCount(1);
   await ouvrirOnglet(page, 'Spots');
   await expect(ligneSpot(page, 'Pont de Cé')).toHaveCount(1);
   await onglet(page, 'Conseil');

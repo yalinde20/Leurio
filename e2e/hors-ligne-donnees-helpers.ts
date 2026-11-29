@@ -2,7 +2,7 @@
 // Le mode avion est `context.setOffline(true)` : il coupe aussi les émulateurs locaux (Firestore, Auth).
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { EMULATEURS, PROJET, attendreFirebase, estLocal } from './firebase-helpers';
-import { ouvrirEcran } from './dock-helpers';
+import { ouvrirEcran, titreDe, titreVisible } from './dock-helpers';
 import { onboardingTermine } from './onboarding-helpers';
 import { ecranConseil } from './conseil-helpers';
 
@@ -10,7 +10,7 @@ import { ecranConseil } from './conseil-helpers';
 
 export const lireUid = (page: Page) => page.evaluate(() => ((window as any).leurioFirebase?.auth.currentUser?.uid ?? null) as string | null);
 export const formulaire = (page: Page) => page.locator('[role="dialog"]');
-export const titreVisible = (page: Page) => page.locator('ion-toolbar ion-title:visible');
+export { titreVisible };
 
 /** Aucun service réel : seules les adresses locales passent. */
 export async function bloquerLeReseauExterne(context: BrowserContext): Promise<void> {
@@ -33,7 +33,7 @@ export const onglet = ouvrirEcran;
 
 export async function ouvrirOnglet(page: Page, nom: 'Boîte' | 'Spots'): Promise<void> {
   await onglet(page, nom);
-  await expect(titreVisible(page)).toHaveText(nom);
+  await expect(titreVisible(page)).toHaveText(titreDe(nom));
 }
 
 async function documents(uid: string, collection: 'spots' | 'tackleBox'): Promise<Record<string, any>[]> {
@@ -68,7 +68,10 @@ export async function ajouterLeurre(page: Page, couleur: string): Promise<void> 
 }
 
 export const ligneSpot = (page: Page, nom: string) => page.locator('ul li').filter({ hasText: nom });
-export const ligneLeurre = (page: Page, couleur: string) => page.locator('ul li').filter({ hasText: couleur });
+/** Les tuiles de la boîte (US 298) : elles ne montrent plus la couleur, les tests de cette suite n'ont qu'un leurre à la fois. */
+export const tuileLeurre = (page: Page) => page.locator('button.tuile');
+/** La phrase sous les tuiles quand un leurre n'est pas encore synchronisé ; la tuile concernée porte aussi la classe `sync`. */
+export const phraseEnAttente = (page: Page) => page.getByText('Pas encore synchronisé : il le sera au retour du réseau.');
 
 export interface Identifiants {
   email: string;

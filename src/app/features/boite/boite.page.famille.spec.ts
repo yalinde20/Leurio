@@ -1,10 +1,10 @@
 /*
  * US 100 : filtrer ma boîte par famille de leurres. Maquette : docs/maquettes/us-100-filtrer-par-famille.html.
  *
- * Contrat du DOM : sous « Ajouter un leurre », un `[role="radiogroup"]` libellé « Famille » (aria-label ou aria-labelledby) contient
+ * Contrat du DOM : en haut de la boîte (US 298 : onglets soulignés), un `[role="radiogroup"]` libellé « Famille » (aria-label ou aria-labelledby) contient
  * des `[role="radio"]` (ou `input[type=radio]`) : « Toutes » puis chaque famille de lure-families.json, dans l'ordre de ce
  * fichier, libellée par son `nom`. L'option choisie porte `aria-checked="true"` (ou `checked`). Famille sans leurre : le filtre reste et le texte
- * « Aucun leurre de cette famille. » remplace la liste. Boîte vide ou contenu illisible : pas de filtre.
+ * « Aucun leurre de cette famille. » remplace les tuiles. Boîte vide ou contenu illisible : pas de filtre.
  * Doubles : SOURCE_TACKLE_BOX (aucun appel Firebase) et CatalogService.
  */
 import { TestBed } from '@angular/core/testing';
@@ -90,7 +90,7 @@ async function choisir(env: Env, nom: string) {
   option(env.page, nom).click();
   await env.stabiliser();
 }
-const noms = (page: HTMLElement) => [...page.querySelectorAll('li h3')].map((h) => h.textContent?.trim());
+const noms = (page: HTMLElement) => [...page.querySelectorAll('button.tuile .nom')].map((h) => h.textContent?.trim());
 
 describe('BoitePage : filtrer par famille (US 100)', () => {
   it('given ma boîte contient des leurres, when j\'ouvre l\'onglet « Boîte », then un filtre « Famille » propose « Toutes » et chaque famille du contenu, « Toutes » étant sélectionné', async () => {
@@ -103,14 +103,14 @@ describe('BoitePage : filtrer par famille (US 100)', () => {
     expect(noms(env.page)).toEqual(['Shad', 'Crankbait', 'Ver finesse', 'Popper']);
   });
 
-  it('given le filtre est affiché, when je choisis une famille, then seuls les leurres de cette famille sont listés', async () => {
+  it('given le filtre est affiché, when je choisis une famille, then seules les tuiles de cette famille sont affichées', async () => {
     const env = await afficher();
     await choisir(env, 'Souples');
     expect(noms(env.page)).toEqual(['Shad', 'Ver finesse']);
     expect(options(env.page).filter(coche).map(libelle)).toEqual(['Souples']);
   });
 
-  it('given je choisis une famille dont je n\'ai aucun leurre, when la liste se met à jour, then le message « Aucun leurre de cette famille. » s\'affiche et le filtre reste', async () => {
+  it('given je choisis une famille dont je n\'ai aucun leurre, when les tuiles se mettent à jour, then le message « Aucun leurre de cette famille. » s\'affiche et le filtre reste', async () => {
     const env = await afficher();
     await choisir(env, 'À jupe');
     expect(compact(env.page.textContent)).toContain(compact('Aucun leurre de cette famille.'));
@@ -118,7 +118,7 @@ describe('BoitePage : filtrer par famille (US 100)', () => {
     expect(options(env.page).length).toBe(5);
   });
 
-  it('given une famille est sélectionnée, when je choisis « Toutes », then tous mes leurres sont listés', async () => {
+  it('given une famille est sélectionnée, when je choisis « Toutes », then toutes mes tuiles sont affichées', async () => {
     const env = await afficher();
     await choisir(env, 'Durs');
     expect(noms(env.page)).toEqual(['Crankbait']);
@@ -133,13 +133,13 @@ describe('BoitePage : filtrer par famille (US 100)', () => {
     expect(compact(env.page.textContent)).toContain(compact('Ta boîte est vide.'));
   });
 
-  it('given le contenu des types est illisible, when j\'ouvre l\'onglet « Boîte », then le filtre est masqué et la liste est affichée comme avant', async () => {
+  it('given le contenu des types est illisible, when j\'ouvre l\'onglet « Boîte », then le filtre est masqué et les tuiles sont affichées comme avant', async () => {
     const env = await afficher(BOITE, false);
     expect(groupe(env.page)).toBeNull();
     expect(noms(env.page)).toEqual(['shad', 'crankbait', 'ver-finesse', 'popper']);
   });
 
-  it('given le contenu des familles est illisible, when j\'ouvre l\'onglet « Boîte », then le filtre est masqué et la liste est affichée comme avant', async () => {
+  it('given le contenu des familles est illisible, when j\'ouvre l\'onglet « Boîte », then le filtre est masqué et les tuiles sont affichées comme avant', async () => {
     const env = await afficher(BOITE, true, false);
     expect(groupe(env.page)).toBeNull();
     expect(noms(env.page)).toEqual(['Shad', 'Crankbait', 'Ver finesse', 'Popper']);

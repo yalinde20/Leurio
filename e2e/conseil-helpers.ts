@@ -1,6 +1,7 @@
 // Aides des tests e2e de l'écran Conseil « rivière en coupe » (US 295) : le coup « 01 » est dans la rivière,
 // les coups « 02 » et « 03 » dans la feuille « 2 autres coups ».
 import { expect, type Locator, type Page } from '@playwright/test';
+import { titreDe, titreVisible } from './dock-helpers';
 
 export const riviere = (page: Page): Locator => page.getByRole('region', { name: 'Rivière en coupe' });
 /** Le coup « 01 » : un lien de la rivière dont le nom commence par « 01 ». */
@@ -76,7 +77,7 @@ export const hautDeLEcran = (page: Page, nom: string): Locator => (nom === 'Cons
 /** L'écran de ce nom est affiché : le Conseil par sa rivière, les autres par le titre de leur barre. */
 export async function ecranAffiche(page: Page, nom: string): Promise<void> {
   if (nom === 'Conseil') await ecranConseil(page);
-  else await expect(page.locator('ion-toolbar ion-title:visible')).toHaveText(nom);
+  else await expect(titreVisible(page)).toHaveText(titreDe(nom));
 }
 
 /**

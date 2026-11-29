@@ -4,7 +4,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { EMULATEURS, PROJET, attendreFirebase, estLocal, photosLeurresActives } from './firebase-helpers';
 import { onboardingTermine } from './onboarding-helpers';
-import { ouvrirEcran } from './dock-helpers';
+import { ouvrirEcran, titreVisible } from './dock-helpers';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -26,7 +26,7 @@ async function ouvrirBoite(page: Page): Promise<string> {
   await expect.poll(lireUid, { timeout: 20_000 }).not.toBeNull();
   const uid = (await lireUid())!;
   await ouvrirEcran(page, 'Boîte');
-  await expect(page.locator('ion-toolbar ion-title:visible')).toHaveText('Boîte');
+  await expect(titreVisible(page)).toHaveText('Ma boîte');
   return uid;
 }
 
@@ -124,13 +124,13 @@ test('critère 1 : given le formulaire d\'un leurre ouvert, when je touche « Aj
   await expect(formulaire(page).locator('img[alt="Photo du leurre"]')).toBeVisible();
 });
 
-test('critère 2 : given j\'ai choisi une photo et enregistré le leurre, when la liste s\'affiche, then la photo apparaît en vignette et le document contient photoUrl', async ({ page }) => {
+test('critère 2 : given j\'ai choisi une photo et enregistré le leurre, when la boîte s\'affiche, then la photo apparaît dans la tuile et le document contient photoUrl', async ({ page }) => {
   const uid = await ouvrirBoite(page);
   await remplirFormulaire(page);
   await choisirPhoto(page, 'Choisir dans la galerie', grosseImage(400, 300));
   await enregistrer(page);
 
-  const vignette = page.locator('li img[alt="Photo du leurre"]');
+  const vignette = page.locator('button.tuile img[alt="Photo du leurre"]');
   await expect(vignette).toBeVisible();
   await expect.poll(() => vignette.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth), { timeout: 20_000 }).toBeGreaterThan(0);
   await expect.poll(async () => (await leurresSurEmulateur(uid)).length, { timeout: 20_000 }).toBe(1);
@@ -162,10 +162,10 @@ test('critère 5 : given un leurre a une photo, when je le supprime, then sa pho
   await enregistrer(page);
   await expect.poll(async () => (await photosSurEmulateur(uid)).length, { timeout: 30_000 }).toBe(1);
 
-  await page.locator('li button').first().click();
+  await page.locator('button.tuile').first().click();
   await formulaire(page).getByRole('button', { name: 'Supprimer', exact: true }).click();
   await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Supprimer', exact: true }).click();
-  await expect(page.locator('li')).toHaveCount(0);
+  await expect(page.locator('button.tuile')).toHaveCount(0);
 
   await expect.poll(async () => (await leurresSurEmulateur(uid)).length, { timeout: 20_000 }).toBe(0);
   await expect.poll(async () => (await photosSurEmulateur(uid)).length, { timeout: 20_000 }).toBe(0);

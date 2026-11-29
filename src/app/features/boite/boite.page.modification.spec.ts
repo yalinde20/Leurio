@@ -4,7 +4,7 @@
  * src/app/core/data/tackle-box.service.modification.spec.ts.
  *
  * Contrat du DOM ajouté par l'US 101 :
- *  - Chaque `li` de la liste contient un `button` (touchable, ≥ 48 px, chevron ›) ; le toucher ouvre le formulaire de l'US 99
+ *  - Chaque leurre est une `button.tuile` (US 298 : elle remplace la ligne `li` de l'US 99) ; le toucher ouvre le formulaire de l'US 99
  *    (`[role="dialog"]`) titré « Modifier le leurre », prérempli (Type, Taille (cm), Poids (g), Couleur, Marque (facultatif)),
  *    avec les boutons « Annuler », « Enregistrer » et « Supprimer » (ce dernier dans le dialogue). Les libellés du bouton
  *    ne contiennent pas « Ajouter un leurre ».
@@ -93,7 +93,7 @@ type Env = Awaited<ReturnType<typeof afficher>>;
 
 const boutons = (racine: ParentNode) => [...racine.querySelectorAll<HTMLElement>('button, ion-button')];
 const dialogue = (page: HTMLElement) => page.querySelector<HTMLElement>('[role="dialog"]');
-const lignes = (page: HTMLElement) => [...page.querySelectorAll<HTMLElement>('li')];
+const tuiles = (page: HTMLElement) => [...page.querySelectorAll<HTMLElement>('button.tuile')];
 const confirmation = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
 
 function formulaire(page: HTMLElement): HTMLElement {
@@ -142,10 +142,9 @@ const DEUX = () => [
   doc('vieux', 1000, { typeId: 'cuiller', tailleCm: 4, poidsG: 5, couleur: 'argent', marque: '' }),
 ];
 
-async function toucherLigne(env: Env, index: number): Promise<void> {
-  const ligne = lignes(env.page)[index];
-  const cible = ligne?.querySelector<HTMLElement>('button');
-  if (!cible) throw new Error(`La ligne ${index} n'a pas de bouton à toucher`);
+async function toucherTuile(env: Env, index: number): Promise<void> {
+  const cible = tuiles(env.page)[index];
+  if (!cible) throw new Error(`La tuile ${index} n'existe pas`);
   cible.click();
   await env.stabiliser();
 }
@@ -158,9 +157,9 @@ async function cliquer(env: Env, b: HTMLElement | undefined, nom: string): Promi
 afterEach(() => document.querySelectorAll('ion-alert').forEach((a) => a.remove()));
 
 describe('BoitePage : modifier ou supprimer un leurre (US 101)', () => {
-  it('given ma boîte contient un leurre, when je le touche dans la liste, then le formulaire s\'ouvre prérempli avec ses valeurs, avec les boutons « Enregistrer » et « Supprimer »', async () => {
+  it('given ma boîte contient un leurre, when je touche sa tuile, then le formulaire s\'ouvre prérempli avec ses valeurs, avec les boutons « Enregistrer » et « Supprimer »', async () => {
     const env = await afficher({ initiaux: DEUX() });
-    await toucherLigne(env, 0);
+    await toucherTuile(env, 0);
 
     expect(compact(formulaire(env.page).textContent)).toContain(compact('Modifier le leurre'));
     const type = controle<HTMLSelectElement>(env.page, 'Type');
@@ -176,16 +175,16 @@ describe('BoitePage : modifier ou supprimer un leurre (US 101)', () => {
 
   it('given un leurre touché, when le formulaire s\'ouvre, then c\'est celui de ce leurre et non d\'un autre', async () => {
     const env = await afficher({ initiaux: DEUX() });
-    await toucherLigne(env, 1);
+    await toucherTuile(env, 1);
     const type = controle<HTMLSelectElement>(env.page, 'Type');
     expect(type.options[type.selectedIndex].textContent!.trim()).toBe('Cuillère tournante');
     expect(controle(env.page, 'Couleur').value).toBe('argent');
     expect(controle(env.page, 'Marque (facultatif)').value).toBe('');
   });
 
-  it('given le formulaire d\'un leurre est ouvert, when je change sa taille et je touche « Enregistrer », then la liste montre la nouvelle taille, à la même place, et le document du leurre est mis à jour', async () => {
+  it('given le formulaire d\'un leurre est ouvert, when je change sa taille et je touche « Enregistrer », then sa tuile reste à la même place, le formulaire rouvert montre la nouvelle taille et le document du leurre est mis à jour', async () => {
     const env = await afficher({ initiaux: DEUX() });
-    await toucherLigne(env, 0);
+    await toucherTuile(env, 0);
     saisir(env.page, 'Taille (cm)', '12');
     await env.stabiliser();
     await cliquer(env, boutonForm(env.page, 'Enregistrer'), 'Enregistrer');
@@ -194,16 +193,17 @@ describe('BoitePage : modifier ou supprimer un leurre (US 101)', () => {
     expect(env.modifications[0].id).toBe('recent');
     expect(env.modifications[0].data).toEqual({ typeId: 'shad', tailleCm: 12, poidsG: 12, couleur: 'gardon', marque: 'Sakura' });
     expect(dialogue(env.page)).toBeNull();
-    const l = lignes(env.page);
+    const l = tuiles(env.page);
     expect(l).toHaveLength(2);
-    expect(compact(l[0].textContent)).toContain(compact('12 cm · 12 g · gardon'));
     expect(compact(l[0].textContent)).toContain(compact('Shad'));
     expect(compact(l[1].textContent)).toContain(compact('Cuillère tournante'));
+    await toucherTuile(env, 0);
+    expect(controle(env.page, 'Taille (cm)').value.replace(',', '.')).toBe('12');
   });
 
   it('given le formulaire d\'un leurre est ouvert, when je saisis une taille à 0 et je touche « Enregistrer », then rien n\'est modifié et « Entre un nombre supérieur à 0. » s\'affiche (mêmes règles que l\'ajout)', async () => {
     const env = await afficher({ initiaux: DEUX() });
-    await toucherLigne(env, 0);
+    await toucherTuile(env, 0);
     saisir(env.page, 'Taille (cm)', '0');
     await env.stabiliser();
     await cliquer(env, boutonForm(env.page, 'Enregistrer'), 'Enregistrer');
@@ -214,18 +214,19 @@ describe('BoitePage : modifier ou supprimer un leurre (US 101)', () => {
 
   it('given le formulaire d\'un leurre est ouvert, when je touche « Annuler », then il se ferme et rien n\'est modifié', async () => {
     const env = await afficher({ initiaux: DEUX() });
-    await toucherLigne(env, 0);
+    await toucherTuile(env, 0);
     saisir(env.page, 'Taille (cm)', '99');
     await env.stabiliser();
     await cliquer(env, boutonForm(env.page, 'Annuler'), 'Annuler');
     expect(dialogue(env.page)).toBeNull();
     expect(env.modifications).toEqual([]);
-    expect(compact(lignes(env.page)[0].textContent)).toContain(compact('10 cm'));
+    await toucherTuile(env, 0);
+    expect(controle(env.page, 'Taille (cm)').value.replace(',', '.')).toBe('10');
   });
 
   it('given le formulaire d\'un leurre est ouvert, when je touche « Supprimer », then une confirmation « Supprimer ce leurre ? » propose « Supprimer » et « Annuler », et rien n\'est encore supprimé', async () => {
     const env = await afficher({ initiaux: DEUX() });
-    await toucherLigne(env, 0);
+    await toucherTuile(env, 0);
     await cliquer(env, boutonForm(env.page, 'Supprimer'), 'Supprimer');
 
     expect(confirmation()).not.toBeNull();
@@ -233,78 +234,79 @@ describe('BoitePage : modifier ou supprimer un leurre (US 101)', () => {
     expect(boutonConfirmation('Supprimer')).toBeTruthy();
     expect(boutonConfirmation('Annuler')).toBeTruthy();
     expect(env.suppressions).toEqual([]);
-    expect(lignes(env.page)).toHaveLength(2);
+    expect(tuiles(env.page)).toHaveLength(2);
   });
 
-  it('given la confirmation est affichée, when je touche « Supprimer », then le leurre disparaît de la liste, son document est supprimé et le formulaire se ferme', async () => {
+  it('given la confirmation est affichée, when je touche « Supprimer », then sa tuile disparaît, son document est supprimé et le formulaire se ferme', async () => {
     const env = await afficher({ initiaux: DEUX() });
-    await toucherLigne(env, 0);
+    await toucherTuile(env, 0);
     await cliquer(env, boutonForm(env.page, 'Supprimer'), 'Supprimer');
     await cliquer(env, boutonConfirmation('Supprimer'), 'Supprimer (confirmation)');
 
     expect(env.suppressions).toEqual(['recent']);
     expect(dialogue(env.page)).toBeNull();
-    const l = lignes(env.page);
+    const l = tuiles(env.page);
     expect(l).toHaveLength(1);
     expect(compact(l[0].textContent)).toContain(compact('Cuillère tournante'));
   });
 
   it('given la confirmation est affichée sur le dernier leurre, when je touche « Supprimer », then « Ta boîte est vide. » s\'affiche', async () => {
     const env = await afficher({ initiaux: [doc('seul', 1000)] });
-    await toucherLigne(env, 0);
+    await toucherTuile(env, 0);
     await cliquer(env, boutonForm(env.page, 'Supprimer'), 'Supprimer');
     await cliquer(env, boutonConfirmation('Supprimer'), 'Supprimer (confirmation)');
     expect(env.suppressions).toEqual(['seul']);
     expect(compact(env.page.textContent)).toContain(compact('Ta boîte est vide.'));
   });
 
-  it('given la confirmation est affichée, when je touche « Annuler », then le leurre reste dans la liste, rien n\'est supprimé et le formulaire reste ouvert', async () => {
+  it('given la confirmation est affichée, when je touche « Annuler », then la tuile reste, rien n\'est supprimé et le formulaire reste ouvert', async () => {
     const env = await afficher({ initiaux: DEUX() });
-    await toucherLigne(env, 0);
+    await toucherTuile(env, 0);
     await cliquer(env, boutonForm(env.page, 'Supprimer'), 'Supprimer');
     await cliquer(env, boutonConfirmation('Annuler'), 'Annuler (confirmation)');
 
     expect(env.suppressions).toEqual([]);
     expect(confirmation()).toBeNull();
     expect(dialogue(env.page)).not.toBeNull();
-    expect(lignes(env.page)).toHaveLength(2);
-    expect(compact(lignes(env.page)[0].textContent)).toContain(compact('Shad'));
+    expect(tuiles(env.page)).toHaveLength(2);
+    expect(compact(tuiles(env.page)[0].textContent)).toContain(compact('Shad'));
   });
 
-  it('given je n\'ai pas de réseau, when je modifie un leurre, then la liste change tout de suite avec « Pas encore synchronisé : il le sera au retour du réseau. », mention qui disparaît au retour du réseau', async () => {
+  it('given je n\'ai pas de réseau, when je modifie un leurre, then sa tuile le signale tout de suite avec « Pas encore synchronisé : il le sera au retour du réseau. », mention qui disparaît au retour du réseau', async () => {
     const mention = compact('Pas encore synchronisé : il le sera au retour du réseau.');
     const env = await afficher({ initiaux: DEUX(), hors_ligne: true });
-    await toucherLigne(env, 0);
+    await toucherTuile(env, 0);
     saisir(env.page, 'Taille (cm)', '12');
     await env.stabiliser();
     await cliquer(env, boutonForm(env.page, 'Enregistrer'), 'Enregistrer');
 
-    const l = lignes(env.page);
-    expect(compact(l[0].textContent)).toContain(compact('12 cm · 12 g · gardon'));
-    expect(compact(l[0].textContent)).toContain(mention);
-    expect(compact(l[1].textContent)).not.toContain(mention);
+    const l = tuiles(env.page);
+    expect(l[0].classList.contains('sync')).toBe(true);
+    expect(compact(env.page.textContent)).toContain(mention);
+    expect(l[1].classList.contains('sync')).toBe(false);
     expect(env.modifications).toHaveLength(1);
 
     env.synchroniser();
     await env.stabiliser();
     expect(compact(env.page.textContent)).not.toContain(mention);
-    expect(compact(lignes(env.page)[0].textContent)).toContain(compact('12 cm'));
+    expect(tuiles(env.page).some((t) => t.classList.contains('sync'))).toBe(false);
+    expect(compact(tuiles(env.page)[0].textContent)).toContain(compact('Shad'));
   });
 
-  it('given je n\'ai pas de réseau, when je supprime un leurre, then il disparaît tout de suite de la liste et la suppression est envoyée à la source pour être synchronisée au retour du réseau', async () => {
+  it('given je n\'ai pas de réseau, when je supprime un leurre, then sa tuile disparaît tout de suite et la suppression est envoyée à la source pour être synchronisée au retour du réseau', async () => {
     const env = await afficher({ initiaux: DEUX(), hors_ligne: true });
-    await toucherLigne(env, 1);
+    await toucherTuile(env, 1);
     await cliquer(env, boutonForm(env.page, 'Supprimer'), 'Supprimer');
     await cliquer(env, boutonConfirmation('Supprimer'), 'Supprimer (confirmation)');
 
     expect(env.suppressions).toEqual(['vieux']);
-    expect(lignes(env.page)).toHaveLength(1);
+    expect(tuiles(env.page)).toHaveLength(1);
     expect(compact(env.page.textContent)).not.toContain(compact('Cuillère tournante'));
   });
 
   it('given l\'écriture est refusée, when j\'enregistre une modification, then le formulaire reste ouvert avec « Impossible d\'enregistrer le leurre. Réessaie. »', async () => {
     const env = await afficher({ initiaux: DEUX(), echec: 'modifier' });
-    await toucherLigne(env, 0);
+    await toucherTuile(env, 0);
     saisir(env.page, 'Taille (cm)', '12');
     await env.stabiliser();
     await cliquer(env, boutonForm(env.page, 'Enregistrer'), 'Enregistrer');
@@ -315,10 +317,10 @@ describe('BoitePage : modifier ou supprimer un leurre (US 101)', () => {
 
   it('given la suppression est refusée, when je confirme « Supprimer », then le leurre reste et « Impossible de supprimer le leurre. Réessaie. » s\'affiche', async () => {
     const env = await afficher({ initiaux: DEUX(), echec: 'supprimer' });
-    await toucherLigne(env, 0);
+    await toucherTuile(env, 0);
     await cliquer(env, boutonForm(env.page, 'Supprimer'), 'Supprimer');
     await cliquer(env, boutonConfirmation('Supprimer'), 'Supprimer (confirmation)');
-    expect(lignes(env.page)).toHaveLength(2);
+    expect(tuiles(env.page)).toHaveLength(2);
     expect(compact(document.body.textContent)).toContain(compact('Impossible de supprimer le leurre. Réessaie.'));
   });
 });

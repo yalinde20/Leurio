@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { attendreFirebase, estLocal } from './firebase-helpers';
 import { onboardingTermine } from './onboarding-helpers';
-import { ouvrirEcran } from './dock-helpers';
+import { ouvrirEcran, titreVisible } from './dock-helpers';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -33,12 +33,13 @@ async function ouvrirBoite(page: Page): Promise<void> {
   const lireUid = () => page.evaluate(() => (((window as any).leurioFirebase.auth.currentUser?.uid ?? null) as string | null));
   await expect.poll(lireUid, { timeout: 20_000 }).not.toBeNull();
   await ouvrirEcran(page, 'Boîte');
-  await expect(page.locator('ion-toolbar ion-title:visible')).toHaveText('Boîte');
+  await expect(titreVisible(page)).toHaveText('Ma boîte');
 }
 
 const feuille = (page: Page) => page.locator('[role="dialog"]');
+/** « Kit de départ conseillé » à l'état vide, la ligne « Kit de départ · … » fixée en bas quand la boîte a des leurres (US 298). */
 const ouvrirKit = async (page: Page) => {
-  await page.getByRole('button', { name: 'Kit de départ conseillé', exact: true }).click();
+  await page.getByRole('button', { name: /^Kit de départ/ }).click();
   await expect(feuille(page)).toBeVisible();
 };
 
@@ -69,6 +70,7 @@ test('critère 1 : given l\'onglet « Boîte » affiché, when je touche « Kit 
 test('critère 2 : given j\'ajoute un Shad à ma boîte, when j\'ouvre « Kit de départ conseillé », then le Shad du kit porte « Déjà dans ta boîte » et les autres non', async ({ page }) => {
   await ouvrirBoite(page);
   await ajouterLeurre(page, 'Shad');
+  await expect(page.getByRole('button', { name: /^Kit de départ/ })).toContainText('Il te manque 4 leurres');
   await ouvrirKit(page);
   const lignes = feuille(page).locator('li');
   await expect(lignes).toHaveCount(5);
