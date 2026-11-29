@@ -1,5 +1,7 @@
 /*
  * US 10 : lire la vidéo YouTube, Vimeo ou Dailymotion dans la fiche, après consentement (PLAN §7, §9 bis, §11).
+ * Migrée à l'US 297 : la fiche animation n'existe plus, la vidéo s'ouvre dans la feuille « Le geste en vidéo » du détail du conseil (bouton « Voir le geste en vidéo »).
+ * Les comportements restent ceux de l'US ; seul le chemin pour y arriver change (« la fiche » désigne cette feuille dans les titres des tests).
  * Maquette validée : docs/maquettes/us-10-video-tierce-consentement.html.
  *
  * Contrat du DOM supposé (décisions du propriétaire) :
@@ -68,6 +70,8 @@ const ANIMATION_TEST = {
   erreurAEviter: "Erreur de test : oublier d'être patient.",
   rythme: 'moyen',
   difficulte: 1,
+  etapes: [{ titre: 'Tapote', detail: 'Trois tapotements.' }, { titre: 'Attends', detail: 'Un silence.' }],
+  trajectoire: 'trajectoires/animation-test.svg',
   videos: [],
 } as unknown as Animation;
 
@@ -182,6 +186,15 @@ function bouton(page: HTMLElement, texte: string): HTMLElement {
   if (!b) throw new Error(`Aucun bouton « ${texte} »`);
   return b;
 }
+/** Le détail sans sa feuille vidéo (le titre « Le geste en vidéo » de la feuille ne doit pas faire croire que la section « Le geste » est là). */
+const detailSansFeuille = (page: HTMLElement): HTMLElement => {
+  const copie = page.querySelector<HTMLElement>('app-conseil-detail')!.cloneNode(true) as HTMLElement;
+  copie.querySelectorAll('[role="dialog"]').forEach((d) => d.remove());
+  return copie;
+};
+/** Le libellé « Le geste » de la section du détail, hors feuille. */
+const libelleLeGeste = (page: HTMLElement): HTMLElement | undefined =>
+  [...detailSansFeuille(page).querySelectorAll<HTMLElement>('.lbl')].find((e) => compact(e.textContent) === compact('Le geste'));
 const titres = (page: HTMLElement): string[] =>
   [...page.querySelectorAll<HTMLElement>('h1, h2, h3, h4, [role="heading"]')].map((h) => (h.textContent ?? '').trim());
 
@@ -192,9 +205,10 @@ async function ouvrirDetail(env: Env): Promise<void> {
   lien.click();
   await env.stabiliser();
 }
+/** US 297 : la vidéo s'ouvre dans la feuille « Le geste en vidéo » du détail (elle remplace la fiche animation de l'US 8). */
 async function ouvrirFiche(env: Env): Promise<void> {
   await ouvrirDetail(env);
-  bouton(env.page, "Voir l'animation").click();
+  bouton(env.page, 'Voir le geste en vidéo').click();
   await env.stabiliser();
 }
 
@@ -248,7 +262,8 @@ describe('Vidéo tierce après consentement dans la fiche animation (US 10)', ()
   it("critère 1 : given en ligne, une animation avec une vidéo YouTube et un pêcheur qui n'a jamais répondu, when j'ouvre la fiche, then aucun lecteur tiers n'est chargé, le message « Cette vidéo est hébergée par YouTube. La charger ? » s'affiche avec « Charger la vidéo » et « Non merci », et la boucle reste visible", async () => {
     const env = await ouvrirAvec([YOUTUBE, BOUCLE]);
 
-    expect(titres(env.page)).toEqual(expect.arrayContaining([ 'Animation tierce', 'Le geste', 'Vidéo complète']));
+    expect(titres(env.page)).toEqual(expect.arrayContaining(['Animation tierce', 'Vidéo complète']));
+    expect(libelleLeGeste(env.page), 'section « Le geste » du détail').toBeDefined();
     expect(aLeMessage(env.page, 'YouTube')).toBe(true);
     expect(() => bouton(env.page, 'Charger la vidéo')).not.toThrow();
     expect(() => bouton(env.page, 'Non merci')).not.toThrow();
@@ -308,8 +323,7 @@ describe('Vidéo tierce après consentement dans la fiche animation (US 10)', ()
 
     TestBed.inject(Location).back();
     await env.stabiliser();
-    bouton(env.page, "Voir l'animation").click();
-    await env.stabiliser();
+    await ouvrirFiche(env);
 
     expect(lecteurTiers(env.page), 'lecteur chargé sans question').toBeDefined();
     expect(aLeMessage(env.page, 'YouTube')).toBe(false);
@@ -339,8 +353,7 @@ describe('Vidéo tierce après consentement dans la fiche animation (US 10)', ()
 
     TestBed.inject(Location).back();
     await env.stabiliser();
-    bouton(env.page, "Voir l'animation").click();
-    await env.stabiliser();
+    await ouvrirFiche(env);
 
     expect(aLeMessage(env.page, 'YouTube')).toBe(false);
     expect(aLaRubrique(env.page)).toBe(false);
@@ -357,7 +370,8 @@ describe('Vidéo tierce après consentement dans la fiche animation (US 10)', ()
 
     const env = await ouvrirAvec([YOUTUBE, BOUCLE], { analytics: false, video: false });
 
-    expect(titres(env.page)).toEqual(expect.arrayContaining(['Animation tierce', 'Le geste']));
+    expect(titres(env.page)).toContain('Animation tierce');
+    expect(libelleLeGeste(env.page), 'section « Le geste » du détail').toBeDefined();
     expect(aLeMessage(env.page, 'YouTube')).toBe(false);
     expect(aLaRubrique(env.page)).toBe(false);
     sansLecteurTiers(env.page);

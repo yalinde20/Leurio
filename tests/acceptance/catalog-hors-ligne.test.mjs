@@ -22,3 +22,12 @@ test('US 293 : given ngsw-config.json, when on le lit, then /assets/pictogrammes
   const iAssets = groupes.findIndex((g) => g.resources?.files?.includes('/assets/**'));
   assert.ok(iAssets === -1 || iPictogrammes < iAssets, 'le groupe des pictogrammes doit précéder celui de /assets/**');
 });
+
+test('US 297 : given ngsw-config.json, when on le lit, then /assets/trajectoires/** est préchargé par un groupe placé avant le groupe paresseux des assets', () => {
+  const groupes = JSON.parse(readFileSync(join(ROOT, 'ngsw-config.json'), 'utf8')).assetGroups;
+  const iTrajectoires = groupes.findIndex((g) => g.resources?.files?.includes('/assets/trajectoires/**'));
+  assert.notEqual(iTrajectoires, -1, 'aucun groupe ne déclare /assets/trajectoires/**');
+  assert.equal(groupes[iTrajectoires].installMode, 'prefetch');
+  const iAssets = groupes.findIndex((g) => g.resources?.files?.includes('/assets/**'));
+  assert.ok(iAssets === -1 || iTrajectoires < iAssets, 'le groupe des trajectoires doit précéder celui de /assets/**');
+});

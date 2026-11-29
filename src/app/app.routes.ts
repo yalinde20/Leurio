@@ -16,15 +16,11 @@ export const routes: Routes = [
       {
         path: 'conseil',
         loadComponent: () => import('./features/conseil/conseil.page').then((m) => m.ConseilPage),
-        // Le détail et la fiche animation s'ouvrent dans l'écran « Conseil », qui reste vivant : son état est gardé au retour.
+        // Le détail du conseil (le combo : fiche et geste pas à pas) s'ouvre dans l'écran « Conseil », qui reste vivant : son état est gardé au retour.
         children: [
           {
             path: 'detail/:rang',
             loadComponent: () => import('./features/conseil/conseil-detail.page').then((m) => m.ConseilDetailPage),
-          },
-          {
-            path: 'detail/:rang/animation',
-            loadComponent: () => import('./features/animation/animation.page').then((m) => m.AnimationPage),
           },
         ],
       },

@@ -1,5 +1,7 @@
 /*
  * US 11 : sans réseau, la fiche animation garde ses textes et remplace la vidéo tierce par la boucle courte (PLAN §3, §4, §9 bis, §11).
+ * Migrée à l'US 297 : la fiche animation n'existe plus, la vidéo s'ouvre dans la feuille « Le geste en vidéo » du détail du conseil (bouton « Voir le geste en vidéo »).
+ * Les comportements restent ceux de l'US ; seul le chemin pour y arriver change (« la fiche » désigne cette feuille dans les titres des tests).
  * Maquette validée : docs/maquettes/us-11-boucle-sans-reseau.html. Même montage que animation.page.us10.spec.ts ; le mode avion est simulé
  * par `navigator.onLine` et les événements `offline` / `online` de `window`. Aucune plateforme n'est appelée.
  */
@@ -58,6 +60,8 @@ const ANIMATION_TEST = {
   erreurAEviter: "Erreur de test : oublier d'être patient.",
   rythme: 'moyen',
   difficulte: 1,
+  etapes: [{ titre: 'Tapote', detail: 'Trois tapotements.' }, { titre: 'Attends', detail: 'Un silence.' }],
+  trajectoire: 'trajectoires/animation-test.svg',
   videos: [],
 } as unknown as Animation;
 
@@ -172,6 +176,15 @@ function bouton(page: HTMLElement, texte: string): HTMLElement {
   if (!b) throw new Error(`Aucun bouton « ${texte} »`);
   return b;
 }
+/** Le détail sans sa feuille vidéo (le titre « Le geste en vidéo » de la feuille ne doit pas faire croire que la section « Le geste » est là). */
+const detailSansFeuille = (page: HTMLElement): HTMLElement => {
+  const copie = page.querySelector<HTMLElement>('app-conseil-detail')!.cloneNode(true) as HTMLElement;
+  copie.querySelectorAll('[role="dialog"]').forEach((d) => d.remove());
+  return copie;
+};
+/** Le libellé « Le geste » de la section du détail, hors feuille. */
+const libelleLeGeste = (page: HTMLElement): HTMLElement | undefined =>
+  [...detailSansFeuille(page).querySelectorAll<HTMLElement>('.lbl')].find((e) => compact(e.textContent) === compact('Le geste'));
 const titres = (page: HTMLElement): string[] =>
   [...page.querySelectorAll<HTMLElement>('h1, h2, h3, h4, [role="heading"]')].map((h) => (h.textContent ?? '').trim());
 
@@ -182,9 +195,10 @@ async function ouvrirDetail(env: Env): Promise<void> {
   lien.click();
   await env.stabiliser();
 }
+/** US 297 : la vidéo s'ouvre dans la feuille « Le geste en vidéo » du détail (elle remplace la fiche animation de l'US 8). */
 async function ouvrirFiche(env: Env): Promise<void> {
   await ouvrirDetail(env);
-  bouton(env.page, "Voir l'animation").click();
+  bouton(env.page, 'Voir le geste en vidéo').click();
   await env.stabiliser();
 }
 
@@ -234,8 +248,9 @@ describe('Fiche animation sans réseau (US 11)', () => {
 
     expect(contient(env.page, TEXTE_SANS_BOUCLE)).toBe(true);
     expect(iframes(env.page)).toEqual([]);
-    expect(titres(env.page)).toEqual(expect.arrayContaining(['Animation tierce', 'Le geste']));
-    expect(contient(env.page, ANIMATION_TEST.geste)).toBe(true);
+    expect(titres(env.page)).toContain('Animation tierce');
+    expect(libelleLeGeste(env.page), 'section « Le geste » du détail').toBeDefined();
+    expect(contient(env.page, ANIMATION_TEST.etapes[0].detail)).toBe(true);
     expect(contient(env.page, ANIMATION_TEST.vitesse)).toBe(true);
     expect(contient(env.page, ANIMATION_TEST.erreurAEviter)).toBe(true);
   });
@@ -264,6 +279,6 @@ describe('Fiche animation sans réseau (US 11)', () => {
 
     expect(iframes(env.page)).toEqual([]);
     expect(contient(env.page, TEXTE_HORS_LIGNE)).toBe(true);
-    expect(contient(env.page, ANIMATION_TEST.geste)).toBe(true);
+    expect(contient(env.page, ANIMATION_TEST.etapes[0].detail)).toBe(true);
   });
 });

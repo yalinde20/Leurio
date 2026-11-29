@@ -1,7 +1,7 @@
 /*
  * US 105, critère 4 : le détail d'un conseil affiche la même ligne « Dans ta boîte » / « À la place, dans ta boîte » / « Il te manque »
- * que la carte. Maquette : docs/maquettes/us-105-leurre-de-ma-boite.html (le détail montre la ligne dans la carte du leurre conseillé,
- * sous ses caractéristiques, avant « Pourquoi ce conseil »).
+ * que la carte. Maquette : docs/maquettes/us-105-leurre-de-ma-boite.html. Migré à l'US 297 : dans le combo
+ * (docs/maquettes/us-297-le-combo-detail-du-conseil.html), la ligne est sous l'identité du leurre, avant la fiche (« Profondeur »…).
  * Mêmes doubles et même parcours que conseil.page.detail.spec.ts (App + routes) ; la boîte est lue par le vrai TackleBoxService
  * sur un double de SOURCE_TACKLE_BOX.
  */
@@ -68,7 +68,16 @@ const TYPES = [
   { id: 'cuiller', nom: 'Cuillère tournante', article: 'une', zoneNage: 'fond', poidsG: [3, 10] },
 ] as unknown as TypeLeurre[];
 const ANIMATIONS = [
-  { id: 'tiree', nom: 'Tirée-relâchée', geste: 'g', vitesse: 'v', erreurAEviter: 'e' },
+  {
+    id: 'tiree',
+    nom: 'Tirée-relâchée',
+    geste: 'g',
+    vitesse: 'v',
+    rythme: 'lent',
+    erreurAEviter: 'e',
+    etapes: [{ titre: 'Lance', detail: 'Envoie le leurre.' }],
+    trajectoire: 'trajectoires/tiree-relachee.svg',
+  },
 ] as unknown as Animation[];
 const COULEURS = [{ id: 'gardon', nom: 'Gardon' }] as Couleur[];
 const ESPECES = [
@@ -192,8 +201,7 @@ async function ouvrirDetail(env: Env, rang: number): Promise<void> {
   lien.click();
   await env.stabiliser();
 }
-const detailOuvert = (page: HTMLElement): boolean =>
-  compact(page.textContent).includes(compact('Détail du conseil'));
+const detailOuvert = (page: HTMLElement): boolean => page.querySelector('app-conseil-detail') !== null;
 const LIBELLES = ['Dans ta boîte :', 'À la place, dans ta boîte :', 'Il te manque :'].map(compact);
 
 describe("Détail d'un conseil : le leurre de ma boîte (US 105)", () => {
@@ -206,17 +214,19 @@ describe("Détail d'un conseil : le leurre de ma boîte (US 105)", () => {
     expect(compact(env.page.textContent)).toContain(compact('Dans ta boîte : Shad 10 cm gardon'));
   });
 
-  it('critère 4 : given le détail du shad, when je le lis, then la ligne est sous les caractéristiques (« Où le lancer ») et avant « Pourquoi ce conseil », libellé en gras', async () => {
+  it("critère 4 : given le détail du shad, when je le lis, then la ligne est sous l'identité du leurre et avant la fiche (« Profondeur », « Où le lancer »), libellé en gras", async () => {
     const env = await ouvrirLApp();
     await ouvrirDetail(env, 1);
 
     const texte = compact(env.page.textContent);
-    const poste = texte.indexOf(compact('Où le lancer : cassures, fond'));
+    const identite = texte.indexOf(compact('8 cm · gardon'));
     const ligne = texte.indexOf(compact('Dans ta boîte : Shad 10 cm gardon'));
-    const pourquoi = texte.indexOf(compact('Pourquoi ce conseil'));
-    expect(poste).toBeGreaterThan(-1);
-    expect(ligne).toBeGreaterThan(poste);
-    expect(pourquoi).toBeGreaterThan(ligne);
+    const profondeur = texte.indexOf(compact('Profondeur'));
+    const poste = texte.indexOf(compact('Où le lancer cassures, fond'));
+    expect(identite).toBeGreaterThan(-1);
+    expect(ligne).toBeGreaterThan(identite);
+    expect(profondeur).toBeGreaterThan(ligne);
+    expect(poste).toBeGreaterThan(profondeur);
     const gras = [...env.page.querySelectorAll<HTMLElement>('b, strong')].find(
       (e) => compact(e.textContent) === compact('Dans ta boîte :'),
     );

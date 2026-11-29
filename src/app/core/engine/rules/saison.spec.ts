@@ -42,7 +42,7 @@ const animation = (id: string, rythme: Animation['rythme'], saisons?: Saison[]):
     rythme,
     erreurAEviter: 'e',
     difficulte: 1,
-    videos: [],
+    etapes: [], trajectoire: '', videos: [],
     ...(saisons === undefined ? {} : { saisons }),
     ...FICHE,
   }) as Animation;

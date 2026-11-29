@@ -1,5 +1,7 @@
 /*
  * US 9 : lire la boucle courte de l'animation dans la fiche (PLAN §9 bis, §11). Maquette : docs/maquettes/us-9-boucle-animation.html.
+ * Migrée à l'US 297 : la fiche animation n'existe plus, la vidéo s'ouvre dans la feuille « Le geste en vidéo » du détail du conseil (bouton « Voir le geste en vidéo »).
+ * Les comportements restent ceux de l'US ; seul le chemin pour y arriver change (« la fiche » désigne cette feuille dans les titres des tests).
  *
  * Décisions du propriétaire : les vrais fichiers src/assets/videos/*.mp4 n'existent pas encore ; tant qu'un fichier référencé
  * manque ou ne se charge pas, la fiche se comporte comme celle d'une animation sans vidéo (textes seuls, ni zone vidéo,
@@ -64,6 +66,8 @@ const ANIMATION_TEST = {
   erreurAEviter: "Erreur de test : oublier d'être patient.",
   rythme: 'moyen',
   difficulte: 1,
+  etapes: [{ titre: 'Tapote', detail: 'Trois tapotements.' }, { titre: 'Attends', detail: 'Un silence.' }],
+  trajectoire: 'trajectoires/animation-test.svg',
   videos: [],
 } as unknown as Animation;
 
@@ -152,6 +156,15 @@ function bouton(page: HTMLElement, texte: string): HTMLElement {
   if (!b) throw new Error(`Aucun bouton « ${texte} »`);
   return b;
 }
+/** Le détail sans sa feuille vidéo (le titre « Le geste en vidéo » de la feuille ne doit pas faire croire que la section « Le geste » est là). */
+const detailSansFeuille = (page: HTMLElement): HTMLElement => {
+  const copie = page.querySelector<HTMLElement>('app-conseil-detail')!.cloneNode(true) as HTMLElement;
+  copie.querySelectorAll('[role="dialog"]').forEach((d) => d.remove());
+  return copie;
+};
+/** Le libellé « Le geste » de la section du détail, hors feuille. */
+const libelleLeGeste = (page: HTMLElement): HTMLElement | undefined =>
+  [...detailSansFeuille(page).querySelectorAll<HTMLElement>('.lbl')].find((e) => compact(e.textContent) === compact('Le geste'));
 const titres = (page: HTMLElement): string[] =>
   [...page.querySelectorAll<HTMLElement>('h1, h2, h3, h4, [role="heading"]')].map((h) => (h.textContent ?? '').trim());
 
@@ -162,9 +175,10 @@ async function ouvrirDetail(env: Env): Promise<void> {
   lien.click();
   await env.stabiliser();
 }
+/** US 297 : la vidéo s'ouvre dans la feuille « Le geste en vidéo » du détail (elle remplace la fiche animation de l'US 8). */
 async function ouvrirFiche(env: Env): Promise<void> {
   await ouvrirDetail(env);
-  bouton(env.page, "Voir l'animation").click();
+  bouton(env.page, 'Voir le geste en vidéo').click();
   await env.stabiliser();
 }
 
@@ -206,8 +220,10 @@ describe('Boucle courte dans la fiche animation (US 9)', () => {
     expect(v!.hasAttribute('controls') || v!.controls).toBe(false);
     expect(compact(env.page.textContent)).toContain(compact('Boucle · sans son'));
     expect(compact(env.page.textContent)).not.toContain(compact(ENCADRE));
-    // les trois textes restent au-dessus de la vidéo
-    expect(titres(env.page)).toEqual(expect.arrayContaining(['Le geste', 'Vitesse', 'Erreur à éviter']));
+    // le geste, la vitesse et l'erreur à éviter restent dans le détail, derrière la feuille
+    expect(libelleLeGeste(env.page), 'section « Le geste » du détail').toBeDefined();
+    expect(compact(detailSansFeuille(env.page).textContent)).toContain(compact('Vitesse'));
+    expect(compact(detailSansFeuille(env.page).textContent)).toContain(compact('Erreur à éviter'));
 
     // Redémarrage dès la fin : attribut loop, ou à défaut une nouvelle lecture après « ended ».
     const lectures = vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length;
@@ -269,9 +285,10 @@ describe('Boucle courte dans la fiche animation (US 9)', () => {
 
 function verifierTextesSeuls(page: HTMLElement, a: Animation): void {
   const texte = compact(page.textContent);
-  // témoin positif : la fiche est bien ouverte, avec ses textes
-  expect(titres(page)).toEqual(expect.arrayContaining([a.nom, 'Le geste', 'Vitesse', 'Erreur à éviter']));
-  expect(texte).toContain(compact(a.geste));
+  // témoin positif : le détail est bien ouvert, avec ses textes (le paragraphe « geste » n'est plus affiché : les étapes le remplacent)
+  expect(titres(page)).toContain(a.nom);
+  expect(libelleLeGeste(page), 'section « Le geste » du détail').toBeDefined();
+  expect(texte).toContain(compact(a.etapes[0].detail));
   expect(texte).toContain(compact(a.vitesse));
   expect(texte).toContain(compact(a.erreurAEviter));
   expect(lecteur(page)).toBeNull();

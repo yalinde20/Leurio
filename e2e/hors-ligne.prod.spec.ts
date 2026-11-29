@@ -12,7 +12,7 @@ import { attendreFirebase, EMULATEURS, PROJET, profil } from './firebase-helpers
 import { onboardingTermine } from './onboarding-helpers';
 import { bloquerLeReseauExterne, ouvrirUneFoisEnLigne, titreVisible } from './hors-ligne-donnees-helpers';
 import { ecranConseil } from './conseil-helpers';
-import { coupUn } from './conseil-helpers';
+import { coupUn, ouvrirLaVideoDuGeste } from './conseil-helpers';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -117,12 +117,13 @@ test('US 12 critère 2 : given l\'app ouverte une fois avec du réseau, sans avo
     externes.length = 0;
     await page.goto(`${base}/`);
     await expect(carte()).toBeVisible();
-    await carte().click();
-    await page.getByRole('button', { name: "Voir l'animation" }).click();
+    await ouvrirLaVideoDuGeste(page);
 
     await expect(page.getByText('Le geste', { exact: true })).toBeVisible();
     await expect(page.getByText('Vitesse', { exact: true })).toBeVisible();
-    await expect(page.getByText('Erreur à éviter', { exact: true })).toBeVisible();
+    await expect(page.getByText('Erreur à éviter :')).toBeVisible();
+    // US 297 : la trajectoire du geste est un SVG de contenu, précaché avec le reste (assets/trajectoires).
+    await expect(page.getByRole('img', { name: /^Trajectoire/ }).locator('path').first()).toBeAttached();
     await expect(page.locator('video')).toHaveCount(1);
     await expect(page.getByText('Boucle · sans son')).toBeVisible();
     await expect

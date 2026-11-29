@@ -178,7 +178,7 @@ test('US 295 critère 0 : given un conseil dont le n°1 est un leurre de zone «
 
   await un.click();
   await expect(page).toHaveURL(/\/conseil\/detail\//);
-  await expect(page.getByText('Détail du conseil')).toBeVisible();
+  await expect(page.getByRole('button', { name: "Retour à l'écran Conseil" })).toBeVisible();
 });
 
 test('US 295 critère 1 : given un conseil dont le n°1 est un leurre de surface, when l\'écran Conseil s\'affiche, then le coup « 01 » est posé dans la zone « Surface »', async ({ page }) => {

@@ -8,7 +8,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { attendreFirebase, estLocal } from './firebase-helpers';
 import { onboardingTermine } from './onboarding-helpers';
 import { ouvrirEcran } from './dock-helpers';
-import { conseilAffiche, coupUn, ouvrirDetailDuCoup } from './conseil-helpers';
+import { conseilAffiche, coupUn, detailAffiche, ouvrirDetailDuCoup } from './conseil-helpers';
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -132,7 +132,7 @@ test("critère 4 : given le coup 01 affiche un leurre de ma boîte, when j'ouvre
 
   await coupUn(page).click();
 
-  await expect(page.getByText('Détail du conseil')).toBeVisible();
+  await detailAffiche(page);
   await expect(page.getByText(motif)).toBeVisible();
 });
 
@@ -144,7 +144,7 @@ test("critère 4 : given le coup 01 affiche « Il te manque », when j'ouvre son
 
   await coupUn(page).click();
 
-  await expect(page.getByText('Détail du conseil')).toBeVisible();
+  await detailAffiche(page);
   await expect(page.getByText(LIGNE_MANQUE)).toHaveCount(1);
 });
 

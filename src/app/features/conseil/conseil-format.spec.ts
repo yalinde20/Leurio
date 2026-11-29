@@ -1,15 +1,19 @@
-import type { Animation, Couleur, Espece, TypeLeurre } from '../../core/data/catalog.types';
+import type { Animation, Couleur, Espece, FamilleLeurre, TypeLeurre } from '../../core/data/catalog.types';
 import type { Correspondance, LeurreDeBoite, PlageTaille } from '../../core/engine/matcher';
 import type { Conseil } from '../../core/engine/scorer';
 import {
   AUCUNE_REGLE,
+  cransDeVitesse,
   detailDuConseil,
   formaterPoidsTete,
   formaterTaille,
+  identiteDuLeurre,
   libelleTaille,
+  libelleTrajectoire,
   ligneDeLaBoite,
   lireTempSaisie,
   premierePhrase,
+  profondeurDe,
 } from './conseil-format';
 
 describe('premierePhrase', () => {
@@ -93,6 +97,8 @@ describe('detailDuConseil (US 86)', () => {
       type: 'Shad',
       animationId: 'tiree',
       animation: 'Tirée-relâchée',
+      famille: null,
+      zone: 'mi-eau',
       espece: 'Sandre',
       couleur: 'Gardon',
       taille: { libelle: 'Taille', valeur: '8 cm' },
@@ -100,6 +106,20 @@ describe('detailDuConseil (US 86)', () => {
       postes: 'cassures, fond',
       pourquoi: ['Une phrase.', 'Une autre.'],
     });
+  });
+
+  it('given une famille et une zone de nage dans le contenu, when on compose le détail, then la famille du type et sa zone sont reprises (US 297)', () => {
+    const souples = { id: 'souples', nom: 'Souples', pictogramme: 'pictogrammes/souples.svg' } as FamilleLeurre;
+    const types = [{ id: 'shad', nom: 'Shad', famille: 'souples', zoneNage: 'fond' }] as unknown as TypeLeurre[];
+    const d = detailDuConseil(1, conseil, { ...contenu, types, familles: [souples, { ...souples, id: 'durs' }] });
+    expect(d.famille).toBe(souples);
+    expect(d.zone).toBe('fond');
+  });
+
+  it('given un type absent du contenu, when on compose le détail, then pas de famille et la zone du milieu (US 297)', () => {
+    const d = detailDuConseil(1, { ...conseil, typeId: 'inconnu' }, { ...contenu, familles: [] });
+    expect(d.famille).toBeNull();
+    expect(d.zone).toBe('mi-eau');
   });
 
   it('given un type sans poidsTeteG et aucune règle, when on compose le détail, then pas de poids de tête et la phrase par défaut', () => {
@@ -174,5 +194,45 @@ describe('ligneDeLaBoite', () => {
 
   it('given un type sans plage et une couleur inconnue, when il manque, then pas de plage et l’identifiant de la couleur', () => {
     expect(ligneDeLaBoite(manque('ver', null, 'rose-fluo'), contenu).texte).toBe('un ver souple finesse couleur rose-fluo');
+  });
+});
+
+describe('la fiche du combo (US 297)', () => {
+  it.each([
+    ['surface', 'Surface', 1],
+    ['mi-eau', 'Mi-eau', 2],
+    ['fond', 'Fond', 3],
+  ] as const)('given la zone de nage « %s », when on lit la profondeur, then « %s » à %i cran(s) sur 3', (zone, libelle, crans) => {
+    expect(profondeurDe(zone)).toEqual({ libelle, crans });
+  });
+
+  it.each([
+    ['lent', 1],
+    ['moyen', 2],
+    ['rapide', 3],
+  ] as const)('given le rythme « %s », when on lit la vitesse, then %i cran(s) sur 3', (rythme, crans) => {
+    expect(cransDeVitesse(rythme)).toBe(crans);
+  });
+
+  const detail = (surcharge: Record<string, unknown>) =>
+    ({ famille: { nom: 'Souples' }, taille: { libelle: 'Taille', valeur: '8 cm' }, couleur: 'Gardon', ...surcharge }) as Parameters<typeof identiteDuLeurre>[0];
+
+  it('given une famille, une taille et une couleur, when on lit l\'identité, then « Souples · 8 cm · gardon »', () => {
+    expect(identiteDuLeurre(detail({}))).toBe('Souples · 8 cm · gardon');
+  });
+
+  it('given une famille ou une taille absente, when on lit l\'identité, then elle est omise sans séparateur en trop', () => {
+    expect(identiteDuLeurre(detail({ famille: null }))).toBe('8 cm · gardon');
+    expect(identiteDuLeurre(detail({ taille: null }))).toBe('Souples · gardon');
+    expect(identiteDuLeurre(detail({ famille: null, taille: null }))).toBe('gardon');
+  });
+
+  it('given les étapes d\'une technique, when on nomme la trajectoire, then les titres suivent l\'ordre du contenu', () => {
+    expect(
+      libelleTrajectoire([
+        { titre: 'Lance', detail: 'a' },
+        { titre: 'Laisse couler', detail: 'b' },
+      ]),
+    ).toBe('Trajectoire : 1, lance ; 2, laisse couler');
   });
 });

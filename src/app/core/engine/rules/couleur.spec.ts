@@ -41,7 +41,7 @@ const animation = (id: string, rythme: Animation['rythme']): Animation =>
     rythme,
     erreurAEviter: 'e',
     difficulte: 1,
-    videos: [],
+    etapes: [], trajectoire: '', videos: [],
     ...FICHE,
   }) as Animation;
 const couleur = (id: string, classe: Couleur['classe']): Couleur => ({ id, nom: id, classe, ...FICHE });

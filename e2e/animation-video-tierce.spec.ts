@@ -1,4 +1,4 @@
-// US 10 : lire la vidéo YouTube dans la fiche, après consentement (PLAN §7, §9 bis, §11). Maquette : docs/maquettes/us-10-video-tierce-consentement.html.
+// US 10 (migrée à l'US 297 : la vidéo est dans la feuille « Le geste en vidéo » du détail du conseil) : lire la vidéo YouTube, après consentement (PLAN §7, §9 bis, §11). Maquette : docs/maquettes/us-10-video-tierce-consentement.html.
 // Contenu réel (la première animation conseillée a une vidéo YouTube), émulateurs Firebase (Auth et Firestore). Aucune plateforme réelle :
 // les requêtes vers un hôte non local sont coupées, et l'<iframe> de YouTube reçoit une page vide. On vérifie l'URL du lecteur,
 // l'absence de toute requête vers une plateforme avant le consentement, et le choix écrit dans users/{uid}.consentements.video.
@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { CLE_ONBOARDING } from './onboarding-helpers';
 import { attendreFirebase, enregistrerRequetes, EMULATEURS, estLocal, lireSurEmulateur, PROJET, profil } from './firebase-helpers';
-import { coupUn } from './conseil-helpers';
+import { ouvrirLaVideoDuGeste } from './conseil-helpers';
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -84,10 +84,9 @@ async function avecProfil(page: Page, video: Reponse): Promise<string> {
   return uid;
 }
 
+/** US 297 : la vidéo s'ouvre dans la feuille « Le geste en vidéo » du détail du conseil (elle remplace la fiche animation). */
 async function ouvrirLaFiche(page: Page): Promise<void> {
-  await coupUn(page).click();
-  await page.getByRole('button', { name: "Voir l'animation" }).click();
-  await expect(page.getByText('Le geste', { exact: true })).toBeVisible();
+  await ouvrirLaVideoDuGeste(page);
 }
 
 const consentementVideo = async (uid: string) => {

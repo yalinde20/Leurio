@@ -46,7 +46,7 @@ const animation = (id: string, rythme: Animation['rythme']): Animation =>
     rythme,
     erreurAEviter: 'e',
     difficulte: 1,
-    videos: [],
+    etapes: [], trajectoire: '', videos: [],
     ...FICHE,
   }) as Animation;
 const conditions = (

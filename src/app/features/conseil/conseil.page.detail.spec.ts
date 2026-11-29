@@ -1,18 +1,16 @@
 /*
- * US 86 : ouvrir le détail d'un conseil. Maquette de référence : docs/maquettes/us-86-detail-d-un-conseil.html (PLAN §3, §8.3).
+ * US 86, migrée à l'US 297 : ouvrir le détail d'un conseil. Maquette de référence : docs/maquettes/us-297-le-combo-detail-du-conseil.html
+ * (elle remplace docs/maquettes/us-86-detail-d-un-conseil.html ; PLAN §3, §8.3).
  *
  * Les tests passent par l'app réelle (App + routes), pour ne dépendre d'aucun composant privé : écran « Conseil » (3 cartes),
- * tap sur une carte, détail, fiche animation, retour. Aucune URL n'est imposée.
+ * tap sur une carte, détail, retour. Aucune URL n'est imposée.
  *
  * Contrat du DOM supposé (neutre sur les balises) :
- *  - Une carte de conseil (`section`, `article` ou `ion-card` le plus interne dont le texte contient « Animation : ») porte une
- *    ligne « Voir le détail » ; le tap sur cet élément (ou sur la carte) ouvre le détail.
- *  - Le détail : un titre « Détail du conseil » ; les lignes « Couleur : », « Taille : » ou « Poids : », « Poids de tête : »
- *    (seulement pour un type qui a `poidsTeteG`), « Où le lancer : » ; une liste `li` avec une phrase par entrée de `pourquoi` ;
- *    un bouton « Voir l'animation » ; un bouton de retour dont le texte est « Conseil » (le dock n'est pas affiché dans le détail).
- *  - La fiche animation : un titre avec le nom de l'animation, « Le geste », « Vitesse », « Erreur à éviter » (intitulés renommés par l'US 8), pas
- *    d'encadré « La vidéo de l'animation arrive bientôt. » (retiré, décision du propriétaire à l'US 9) et un bouton de retour « Détail ».
- *  - Le retour (bouton « Conseil » ou retour du navigateur) ne rappelle ni ConditionsService ni MoteurService.
+ *  - Le détail (`app-conseil-detail`) : « Coup 0n · espèce », le nom du type, « famille · taille ou poids · couleur », les lignes « Poids de tête »
+ *    (seulement pour un type qui a `poidsTeteG`) et « Où le lancer », une liste `ul li` avec une phrase par entrée de `pourquoi`,
+ *    un bouton « Voir le geste en vidéo » et un bouton de retour nommé « Retour à l'écran Conseil » (le dock n'est pas affiché dans le détail).
+ *    Il n'y a plus de titre « Détail du conseil », de bouton « Voir l'animation » ni de fiche animation (US 297, voir conseil-detail.page.combo.spec.ts).
+ *  - Le retour (bouton ou retour du navigateur) ne rappelle ni ConditionsService ni MoteurService.
  * Temps : faux timers sur `Date`. Maintenant = lundi 9 novembre 2026, 14 h à Paris. Demain 10 h = 2026-11-10T09:00Z.
  */
 import { Location } from '@angular/common';
@@ -69,8 +67,20 @@ const ANIMATIONS = [
     geste: 'Laisse le leurre toucher le fond puis lève la canne.',
     vitesse: 'Lente, avec une pause au fond à chaque tirée',
     erreurAEviter: 'Laisser le fil détendu pendant la descente.',
+    rythme: 'lent',
+    etapes: [{ titre: 'Lance', detail: 'Envoie le shad.' }],
+    trajectoire: 'trajectoires/tiree-relachee.svg',
   },
-  { id: 'twitching', nom: 'Twitching', geste: 'Donne de petits coups de canne secs.', vitesse: 'Rapide et saccadée', erreurAEviter: 'Trop de pauses.' },
+  {
+    id: 'twitching',
+    nom: 'Twitching',
+    geste: 'Donne de petits coups de canne secs.',
+    vitesse: 'Rapide et saccadée',
+    erreurAEviter: 'Trop de pauses.',
+    rythme: 'rapide',
+    etapes: [{ titre: 'Jette', detail: 'Lance au-delà du poste.' }],
+    trajectoire: 'trajectoires/twitching.svg',
+  },
 ] as unknown as Animation[];
 const COULEURS = [{ id: 'gardon', nom: 'Gardon' }] as Couleur[];
 const ESPECES = [
@@ -194,8 +204,15 @@ function bouton(page: HTMLElement, texte: string): HTMLElement {
   if (!b) throw new Error(`Aucun bouton « ${texte} »`);
   return b;
 }
-const lignes = (page: HTMLElement): string[] => [...page.querySelectorAll<HTMLElement>('li')].map((l) => l.textContent!.trim());
-const detailOuvert = (page: HTMLElement): boolean => compact(page.textContent).includes(compact('Détail du conseil'));
+/** Les phrases de « Pourquoi ce conseil » : la liste à puces (les étapes du geste sont dans une liste numérotée). */
+const lignes = (page: HTMLElement): string[] => [...page.querySelectorAll<HTMLElement>('ul li')].map((l) => l.textContent!.trim());
+const detailOuvert = (page: HTMLElement): boolean => page.querySelector('app-conseil-detail') !== null;
+/** Le bouton rond de retour du détail vers l'écran Conseil. */
+const retour = (page: HTMLElement): HTMLElement => {
+  const b = page.querySelector<HTMLElement>('app-conseil-detail button[aria-label="Retour à l\'écran Conseil"]');
+  if (!b) throw new Error("Aucun bouton « Retour à l'écran Conseil »");
+  return b;
+};
 
 /** Le moment se choisit à la réglette du temps (US 296) : demain, curseur relâché sur 10 h. */
 const choisirDemain10h = (env: Env): Promise<void> => choisirMoment(env, 'demain', 10);
@@ -210,18 +227,18 @@ describe('Détail d\'un conseil (US 86)', () => {
     liens.forEach((lien, i) => expect(lien.getAttribute('href')).toBe(`/conseil/detail/${i + 1}`));
   });
 
-  it("critère 1 : given l'écran Conseil, when je touche la carte n° 1 (shad), then le détail s'ouvre avec le titre « Détail du conseil », la couleur, la taille, le poids de tête et le poste où lancer", async () => {
+  it("critère 1 : given l'écran Conseil, when je touche la carte n° 1 (shad), then le détail s'ouvre avec « Coup 01 · sandre », la technique, la taille et la couleur, le poids de tête et le poste où lancer", async () => {
     const env = await ouvrirLApp();
     await ouvrirDetail(env, 1);
 
     const texte = compact(env.page.textContent);
-    expect(texte).toContain(compact('Détail du conseil'));
+    expect(detailOuvert(env.page)).toBe(true);
+    expect(texte).toContain(compact('Coup 01 · sandre'));
     expect(texte).toContain(compact('Shad'));
-    expect(texte).toContain(compact('Animation : Tirée-relâchée · espèce : sandre'));
-    expect(texte).toContain(compact('Couleur : Gardon'));
-    expect(texte).toContain(compact('Taille : 8 cm'));
-    expect(texte).toContain(compact('Poids de tête : 5 à 10 g'));
-    expect(texte).toContain(compact('Où le lancer : cassures, fond, piles de pont'));
+    expect(texte).toContain(compact('Tirée-relâchée'));
+    expect(texte).toContain(compact('8 cm · gardon'));
+    expect(texte).toContain(compact('Poids de tête 5 à 10 g'));
+    expect(texte).toContain(compact('Où le lancer cassures, fond, piles de pont'));
   });
 
   it("critère 1 : given le détail du shad, when je lis « Pourquoi ce conseil », then il y a une phrase par règle déclenchée, dans l'ordre du moteur", async () => {
@@ -237,11 +254,11 @@ describe('Détail d\'un conseil (US 86)', () => {
     await ouvrirDetail(env, 2);
 
     const texte = compact(env.page.textContent);
-    expect(texte).toContain(compact('Détail du conseil'));
+    expect(detailOuvert(env.page)).toBe(true);
     expect(texte).toContain(compact('Lipless (vibrant sans bavette)'));
-    expect(texte).toContain(compact('Poids : 10 g'));
+    expect(texte).toContain(compact('10 g · gardon'));
     expect(texte).not.toContain(compact('Poids de tête'));
-    expect(texte).toContain(compact('Où le lancer : cassures, fond, piles de pont'));
+    expect(texte).toContain(compact('Où le lancer cassures, fond, piles de pont'));
     expect(lignes(env.page).map(compact)).toEqual([compact('Par eau froide, prends un modèle plutôt léger, autour de 10 g.')]);
   });
 
@@ -250,9 +267,10 @@ describe('Détail d\'un conseil (US 86)', () => {
     await ouvrirDetail(env, 3);
 
     const texte = compact(env.page.textContent);
-    expect(texte).toContain(compact('Animation : Twitching · espèce : brochet'));
-    expect(texte).toContain(compact('Où le lancer : herbiers, bordures, bois noyés, cassures'));
-    expect(texte).toContain(compact('Taille : 11,5 cm'));
+    expect(texte).toContain(compact('Coup 03 · brochet'));
+    expect(texte).toContain(compact('Twitching'));
+    expect(texte).toContain(compact('Où le lancer herbiers, bordures, bois noyés, cassures'));
+    expect(texte).toContain(compact('11,5 cm · gardon'));
   });
 
   it("critère 1 : given un conseil dont aucune règle n'est déclenchée, when j'ouvre son détail, then la phrase par défaut remplace la liste", async () => {
@@ -264,47 +282,18 @@ describe('Détail d\'un conseil (US 86)', () => {
     ]);
   });
 
-  it("critère 1 : given le détail ouvert, when je regarde l'écran, then le dock est masqué (et revient au retour), un bouton de retour « Conseil » et un bouton « Voir l'animation » existent", async () => {
+  it("critère 1 : given le détail ouvert, when je regarde l'écran, then le dock est masqué (et revient au retour), un bouton de retour et un bouton « Voir le geste en vidéo » existent", async () => {
     const env = await ouvrirLApp();
     await ouvrirDetail(env, 1);
 
-    expect(bouton(env.page, 'Conseil')).toBeDefined();
+    expect(retour(env.page)).toBeDefined();
     expect(env.page.querySelector('nav[aria-label="Navigation"]')).toBeNull();
-    expect(bouton(env.page, "Voir l'animation")).toBeDefined();
+    expect(bouton(env.page, 'Voir le geste en vidéo')).toBeDefined();
+    expect(env.page.querySelector('app-conseil-detail button[aria-label="Retour à l\'écran Conseil"]')).not.toBeNull();
 
-    bouton(env.page, 'Conseil').click();
+    retour(env.page).click();
     await env.stabiliser();
     expect(env.page.querySelector('nav[aria-label="Navigation"]')).not.toBeNull();
-  });
-
-  it("critère 2 : given le détail du shad ouvert, when je touche « Voir l'animation », then la fiche de l'animation « Tirée-relâchée » s'ouvre avec le geste, la vitesse, l'erreur à éviter et la vidéo à venir", async () => {
-    const env = await ouvrirLApp();
-    await ouvrirDetail(env, 1);
-    bouton(env.page, "Voir l'animation").click();
-    await env.stabiliser();
-
-    const texte = compact(env.page.textContent);
-    expect(texte).toContain(compact('Tirée-relâchée'));
-    expect(texte).toContain(compact('Le geste'));
-    expect(texte).toContain(compact('Laisse le leurre toucher le fond puis lève la canne.'));
-    expect(texte).toContain(compact('Vitesse'));
-    expect(texte).toContain(compact('Lente, avec une pause au fond à chaque tirée'));
-    expect(texte).toContain(compact('Erreur à éviter'));
-    expect(texte).toContain(compact('Laisser le fil détendu pendant la descente.'));
-    expect(texte).not.toContain(compact("La vidéo de l'animation arrive bientôt."));
-    expect(detailOuvert(env.page)).toBe(false);
-  });
-
-  it("critère 2 : given la fiche animation ouverte, when je touche « ‹ Détail », then je reviens au détail du conseil", async () => {
-    const env = await ouvrirLApp();
-    await ouvrirDetail(env, 1);
-    bouton(env.page, "Voir l'animation").click();
-    await env.stabiliser();
-    bouton(env.page, 'Détail').click();
-    await env.stabiliser();
-
-    expect(detailOuvert(env.page)).toBe(true);
-    expect(compact(env.page.textContent)).toContain(compact('Poids de tête : 5 à 10 g'));
   });
 
   it("critère 3 : given le détail ouvert après avoir choisi demain 10 h, when je touche « ‹ Conseil », then l'écran Conseil montre le même moment, la même espèce et le même top 3 sans nouveau calcul", async () => {
@@ -319,7 +308,7 @@ describe('Détail d\'un conseil (US 86)', () => {
 
     await ouvrirDetail(env, 2);
     expect(detailOuvert(env.page)).toBe(true);
-    bouton(env.page, 'Conseil').click();
+    retour(env.page).click();
     await env.stabiliser();
 
     expect(detailOuvert(env.page)).toBe(false);
@@ -374,7 +363,7 @@ describe('Détail d\'un conseil, revue (US 86)', () => {
     const releveAvant = env.appelsReleve.length;
 
     await ouvrirDetail(env, 1);
-    bouton(env.page, 'Conseil').click();
+    retour(env.page).click();
     await env.stabiliser();
 
     expect(detailOuvert(env.page)).toBe(false);
@@ -388,7 +377,7 @@ describe('Détail d\'un conseil, revue (US 86)', () => {
   it("given le détail du coup 01 ouvert puis fermé, when je reviens, then le focus est sur le lien du coup 01", async () => {
     const env = await ouvrirLApp();
     await ouvrirDetail(env, 1);
-    bouton(env.page, 'Conseil').click();
+    retour(env.page).click();
     await env.stabiliser();
     await new Promise((r) => setTimeout(r, 0));
 
@@ -398,7 +387,7 @@ describe('Détail d\'un conseil, revue (US 86)', () => {
   it("given le détail du coup 02 ouvert puis fermé, when je reviens, then le focus est sur « 2 autres coups »", async () => {
     const env = await ouvrirLApp();
     await ouvrirDetail(env, 2);
-    bouton(env.page, 'Conseil').click();
+    retour(env.page).click();
     await env.stabiliser();
     await new Promise((r) => setTimeout(r, 0));
 
@@ -417,7 +406,7 @@ describe('Détail d\'un conseil, revue (US 86)', () => {
     const env = await ouvrirLApp();
     await ouvrirDetail(env, 3);
 
-    expect(compact(env.page.textContent)).toContain(compact('Animation : Twitching · espèce : brochet (espèce choisie : toutes)'));
+    expect(compact(env.page.textContent)).toContain(compact('Coup 03 · brochet (espèce choisie : toutes)'));
   });
 
   it("given une espèce choisie, when j'ouvre un détail, then « espèce choisie » n'apparaît pas", async () => {
@@ -425,7 +414,7 @@ describe('Détail d\'un conseil, revue (US 86)', () => {
     await choisirEspece(env, 'Sandre');
     await ouvrirDetail(env, 1);
 
-    expect(compact(env.page.textContent)).toContain(compact('Animation : Tirée-relâchée · espèce : sandre'));
+    expect(compact(env.page.textContent)).toContain(compact('Coup 01 · sandre'));
     expect(compact(env.page.textContent)).not.toContain(compact('espèce choisie'));
   });
 

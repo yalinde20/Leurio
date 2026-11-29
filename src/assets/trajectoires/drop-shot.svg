@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 132">
+<rect data-role="eau" width="350" height="20"/>
+<path d="M0 20H350"/>
+<path data-role="lit" d="M0 114Q90 108 180 114T350 112V132H0Z"/>
+<path d="M0 114Q90 108 180 114T350 112"/>
+<path data-role="trajet" d="M130 24V74M130 92V100"/>
+<path data-role="trajet" d="M130 106H250"/>
+<circle cx="130" cy="106" r="5"/><ellipse cx="130" cy="83" rx="12" ry="5"/><path d="M152 76q6 7 0 14M162 72q8 11 0 22"/><path d="M250 106l-8-5M250 106l-8 5"/>
+<circle data-role="repere" cx="96" cy="40" r="10"/><text data-role="numero" x="96" y="44" text-anchor="middle">1</text>
+<circle data-role="repere" cx="96" cy="100" r="10"/><text data-role="numero" x="96" y="104" text-anchor="middle">2</text>
+<circle data-role="repere" cx="176" cy="76" r="10"/><text data-role="numero" x="176" y="80" text-anchor="middle">3</text>
+<circle data-role="repere" cx="226" cy="92" r="10"/><text data-role="numero" x="226" y="96" text-anchor="middle">4</text>
+</svg>

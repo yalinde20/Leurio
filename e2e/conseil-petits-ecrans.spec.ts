@@ -2,7 +2,7 @@
 // déborde ni n'est recouvert. Pour chaque taille d'écran : aucune zone ne déborde, le coup, « 2 autres coups » et 👍/👎 sont entièrement
 // dans leur zone et se touchent par un vrai clic (sans `force`). Aucun service réel : doubles de Hub'Eau et d'Open-Meteo.
 import { test, expect, type Page } from '@playwright/test';
-import { conseilAffiche, coupUn, riviere } from './conseil-helpers';
+import { conseilAffiche, coupUn, detailAffiche, riviere } from './conseil-helpers';
 import { estLocal } from './firebase-helpers';
 import { onboardingTermine } from './onboarding-helpers';
 
@@ -127,7 +127,7 @@ for (const ecran of ECRANS) {
         await oui.click();
         await expect(riviere(page).getByText('Merci pour ton retour !')).toBeVisible();
         await coupUn(page).click();
-        await expect(page.getByText('Détail du conseil')).toBeVisible();
+        await detailAffiche(page);
       });
     }
   }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Video, VideoHebergee, VideoPropre } from '../../core/data/catalog.types';
 import { ConsentementsService } from '../../core/data/consentements.service';
@@ -30,6 +30,8 @@ export function adresseLecteur(video: VideoHebergee): string {
  * Sans réseau (US 11, `navigator.onLine` et événements `online` / `offline`), aucun <iframe>, ni titre « Vidéo complète », ni crédit, ni question :
  * la phrase « Hors ligne… » se place sous la boucle lisible, ou, sans boucle utilisable, une zone 16:9 dit « Vidéo disponible avec du réseau ».
  * Refusé : rien de plus que la boucle. Au retour du réseau, l'écran de l'US 10 reprend la place sans recharger.
+ * Quand rien n'est à lire (ni boucle lisible, ni « Vidéo complète » affichable, US 297), un message le dit : « La vidéo complète est désactivée… » avec un lien
+ * vers Compte › Consentements quand ce sont les lecteurs tiers refusés qui bloquent, sinon « Pas de vidéo pour ce geste pour le moment. ».
  * Tant que le fichier manque, ne se charge pas ou que la lecture est refusée (iOS, économie d'énergie), rien ne s'affiche :
  * ni zone vidéo, ni message. La <video> reste dans le DOM mais invisible (et sans hauteur) jusqu'à `canplay` : iOS ne lance
  * pas une vidéo en `display: none`.
@@ -156,6 +158,20 @@ export function adresseLecteur(video: VideoHebergee): string {
     .credit .auteur {
       color: var(--lr-texte);
     }
+    .vide {
+      margin: 12px 0 0;
+      font-size: 16px;
+      line-height: 1.4;
+      color: var(--lr-texte-secondaire);
+    }
+    .vide a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 48px;
+      font-weight: 600;
+      color: var(--lr-primaire);
+      text-decoration: underline;
+    }
     .etiquette {
       position: absolute;
       left: 8px;
@@ -169,6 +185,17 @@ export function adresseLecteur(video: VideoHebergee): string {
     }
   `,
   template: `
+    @switch (messageVide()) {
+      @case ('consentements') {
+        <p class="vide">
+          La vidéo complète est désactivée. Tu peux l'activer dans
+          <a href="/compte/consentements" (click)="allerAuxConsentements($event)">Compte › Consentements</a>.
+        </p>
+      }
+      @case ('aucune') {
+        <p class="vide">Pas de vidéo pour ce geste pour le moment.</p>
+      }
+    }
     @if (boucle(); as b) {
       @if (etat() !== 'ecarte') {
         <div class="zone" [class.prete]="etat() === 'prete'" aria-hidden="true">
@@ -236,6 +263,8 @@ export class VideoPlayerComponent {
   readonly videos = input<Video[] | undefined>([]);
   /** Le nom de l'animation, repris dans le titre accessible du lecteur. */
   readonly titre = input<string>();
+  /** Le pêcheur touche le lien vers Compte › Consentements : l'écran qui porte le lecteur ferme sa feuille et ouvre cette page. */
+  readonly versConsentements = output<void>();
 
   /** Annoncé aux lecteurs d'écran après le nom de l'auteur (le lien ouvre le navigateur). */
   protected readonly horsApp = " (s'ouvre hors de l'app)";
@@ -279,6 +308,22 @@ export class VideoPlayerComponent {
         (erreur) => console.warn("Les consentements n'ont pas pu être lus.", erreur),
       );
     });
+  }
+
+  /** Rien à lire : ni boucle affichée ou en attente, ni rubrique « Vidéo complète » (ni la phrase hors ligne, qui remplace la rubrique). */
+  protected readonly messageVide = computed<'consentements' | 'aucune' | null>(() => {
+    if (this.boucle() && this.etat() !== 'ecarte') return null;
+    if (!this.tierce()) return 'aucune';
+    // Consentements pas encore lus : on ne conclut pas à un refus.
+    if (!this.lu() || this.rubriqueVisible()) return null;
+    return 'consentements';
+  });
+
+  protected allerAuxConsentements(evenement: MouseEvent): void {
+    // Un clic avec Ctrl, Cmd, Maj, Alt ou un bouton autre que le principal garde le comportement du lien.
+    if (evenement.button !== 0 || evenement.ctrlKey || evenement.metaKey || evenement.shiftKey || evenement.altKey) return;
+    evenement.preventDefault();
+    this.versConsentements.emit();
   }
 
   protected repondre(accepte: boolean): void {

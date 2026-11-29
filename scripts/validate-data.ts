@@ -97,6 +97,15 @@ function doublons(nomFichier: string, entrees: Entrees, champ: string): string[]
     .map(([valeur, n]) => `${nomFichier} : doublon « ${valeur} » (${champ} présent ${n} fois)`);
 }
 
+/** Le SVG qu'un champ de contenu désigne (chemin relatif à la racine des assets) : il existe, c'est un fichier et il contient `<svg`. */
+function verifierSvg(lieu: string, champ: string, fichier: string): string[] {
+  const chemin = join(dirname(dossier), fichier);
+  if (!existsSync(chemin)) return [`${lieu} : ${champ} « ${fichier} » absent des assets`];
+  if (!statSync(chemin).isFile() || !/<svg[\s>]/.test(readFileSync(chemin, 'utf8')))
+    return [`${lieu} : ${champ} « ${fichier} » n'est pas un fichier SVG (il doit contenir <svg)`];
+  return [];
+}
+
 /** Références croisées et doublons ; les entrées doivent déjà être conformes aux schémas. */
 function verifierReferences(contenu: Record<string, Entrees>): string[] {
   const codes = (nom: string, champ: string): Set<unknown> => new Set((contenu[nom] ?? []).map((e) => e[champ]));
@@ -133,15 +142,11 @@ function verifierReferences(contenu: Record<string, Entrees>): string[] {
     for (const id of new Set((t['techniques'] as string[] | undefined) ?? []))
       if (!animations.has(id)) messages.push(`${lieu} : animation inconnue « ${id} » (absente de techniques.json)`);
   }
-  // Les pictogrammes se résolvent depuis la racine des assets, parent du dossier de données.
-  for (const f of contenu['lure-families'] ?? []) {
-    const fichier = String(f['pictogramme']);
-    const chemin = join(dirname(dossier), fichier);
-    const lieu = `lure-families.json, famille de leurres ${String(f['id'])}`;
-    if (!existsSync(chemin)) messages.push(`${lieu} : pictogramme « ${fichier} » absent des assets`);
-    else if (!statSync(chemin).isFile() || !/<svg[\s>]/.test(readFileSync(chemin, 'utf8')))
-      messages.push(`${lieu} : pictogramme « ${fichier} » n'est pas un fichier SVG (il doit contenir <svg)`);
-  }
+  // Les pictogrammes et les trajectoires se résolvent depuis la racine des assets, parent du dossier de données.
+  for (const f of contenu['lure-families'] ?? [])
+    messages.push(...verifierSvg(`lure-families.json, famille de leurres ${String(f['id'])}`, 'pictogramme', String(f['pictogramme'])));
+  for (const t of contenu['techniques'] ?? [])
+    messages.push(...verifierSvg(`techniques.json, animation ${String(t['id'])}`, 'trajectoire', String(t['trajectoire'])));
   for (const k of contenu['starter-kit'] ?? []) {
     const id = String(k['typeId']);
     if (!types.has(id))

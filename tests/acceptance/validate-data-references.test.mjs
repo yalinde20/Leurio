@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, run } from '../helpers/run.mjs';
-import { creerDossierDonnees, supprimerDossierDonnees, PICTOGRAMME } from '../helpers/dossier-donnees.mjs';
+import { creerDossierDonnees, supprimerDossierDonnees, PICTOGRAMME, TRAJECTOIRE } from '../helpers/dossier-donnees.mjs';
 
 const SCRIPT = 'scripts/validate-data.ts';
 const POIDS = ['temperature', 'saison', 'clarte', 'luminosite', 'pression', 'lune', 'penaliteDifficulte'];
@@ -22,6 +22,8 @@ const espece = (code, nom) => ({
 
 const technique = (id, nom) => ({
   id, nom, geste: 'Moulinet régulier', vitesse: 'lente', rythme: 'lent', erreurAEviter: 'Aller trop vite', difficulte: 1,
+  etapes: [{ titre: 'Lance', detail: 'Envoie le leurre vers le poste.' }, { titre: 'Mouline', detail: 'Ramène à vitesse régulière.' }],
+  trajectoire: TRAJECTOIRE,
   videos: [{ provider: 'youtube', id: 'abc123', start: 10, auteur: 'Auteur', lienAuteur: 'https://exemple.fr/a', dateVerif: DATE }],
   sources: ['https://exemple.fr/technique'], dateVerif: DATE,
 });

@@ -37,7 +37,7 @@ const animation = (rythme: Animation['rythme']): Animation => ({
   rythme,
   erreurAEviter: 'e',
   difficulte: 1,
-  videos: [],
+  etapes: [], trajectoire: '', videos: [],
   ...FICHE,
 });
 const conditions = (tempEau: number | null): Conditions => ({

@@ -72,6 +72,12 @@ export interface VideoPropre extends VideoCommune {
 
 export type Video = VideoHebergee | VideoPropre;
 
+/** Une étape du geste (US 297) : un titre court et une phrase de détail. */
+export interface EtapeGeste {
+  titre: string;
+  detail: string;
+}
+
 export interface Animation extends Fiche {
   id: string;
   nom: string;
@@ -81,6 +87,10 @@ export interface Animation extends Fiche {
   rythme: 'lent' | 'moyen' | 'rapide';
   erreurAEviter: string;
   difficulte: 1 | 2 | 3;
+  /** Les étapes du geste, dans l'ordre (US 297). */
+  etapes: EtapeGeste[];
+  /** Chemin du SVG de la trajectoire, relatif à assets/ (ex. « trajectoires/tiree-relachee.svg »), US 297. */
+  trajectoire: string;
   videos: Video[];
   /** Saisons où l'animation est favorable (PLAN §8.3). */
   saisons?: Saison[];

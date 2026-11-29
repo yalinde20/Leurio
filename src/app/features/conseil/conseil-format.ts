@@ -1,5 +1,5 @@
 import { TEMP_SAISIE_MAX_C, TEMP_SAISIE_MIN_C } from '../../core/engine/temperature-eau';
-import { Animation, Couleur, Espece, TypeLeurre } from '../../core/data/catalog.types';
+import { Animation, Couleur, EtapeGeste, Espece, FamilleLeurre, TypeLeurre } from '../../core/data/catalog.types';
 import { Correspondance, LeurreDeBoite } from '../../core/engine/matcher';
 import { Conseil } from '../../core/engine/scorer';
 import { TailleLeurre } from '../../core/engine/rules/regle';
@@ -43,7 +43,7 @@ export function formaterPoidsTete([min, max]: [number, number], unites: Unites =
 export function detailDuConseil(
   rang: number,
   conseil: Conseil,
-  contenu: { types: TypeLeurre[]; animations: Animation[]; couleurs: Couleur[]; especes: Espece[] },
+  contenu: { types: TypeLeurre[]; animations: Animation[]; couleurs: Couleur[]; especes: Espece[]; familles?: FamilleLeurre[] },
   unites: Unites = 'metriques',
 ): DetailConseil {
   const type = contenu.types.find((t) => t.id === conseil.typeId);
@@ -53,6 +53,9 @@ export function detailDuConseil(
     type: type?.nom ?? conseil.typeId,
     animationId: conseil.techniqueId,
     animation: contenu.animations.find((a) => a.id === conseil.techniqueId)?.nom ?? conseil.techniqueId,
+    famille: contenu.familles?.find((f) => f.id === type?.famille) ?? null,
+    // Sans type dans le contenu, la zone du milieu : comme la rivière en coupe de l'écran Conseil.
+    zone: type?.zoneNage ?? 'mi-eau',
     espece: espece?.nom ?? null,
     couleur: contenu.couleurs.find((c) => c.id === conseil.couleur)?.nom ?? conseil.couleur,
     taille: conseil.taille ? { libelle: libelleTaille(conseil.taille), valeur: formaterTaille(conseil.taille, unites) } : null,
@@ -60,6 +63,36 @@ export function detailDuConseil(
     postes: espece && espece.postes.length > 0 ? espece.postes.join(', ') : null,
     pourquoi: conseil.pourquoi.length > 0 ? conseil.pourquoi : [AUCUNE_REGLE],
   };
+}
+
+/** Le nombre de crans des jauges du détail (US 297) : « 2 sur 3 ». */
+export const CRANS_MAX = 3;
+
+const PROFONDEURS: Record<TypeLeurre['zoneNage'], { libelle: string; crans: number }> = {
+  surface: { libelle: 'Surface', crans: 1 },
+  'mi-eau': { libelle: 'Mi-eau', crans: 2 },
+  fond: { libelle: 'Fond', crans: 3 },
+};
+const CRANS_RYTHME: Record<Animation['rythme'], number> = { lent: 1, moyen: 2, rapide: 3 };
+
+/** La jauge « Profondeur » d'un conseil (US 297) : le texte et le nombre de crans de la zone de nage du type de leurre. */
+export function profondeurDe(zone: TypeLeurre['zoneNage']): { libelle: string; crans: number } {
+  return PROFONDEURS[zone];
+}
+
+/** Les crans de la jauge « Vitesse » (US 297) : le rythme de la technique, lent (1), moyen (2) ou rapide (3). */
+export function cransDeVitesse(rythme: Animation['rythme']): number {
+  return CRANS_RYTHME[rythme];
+}
+
+/** « Souples · 8 cm · gardon » : la famille, la taille ou le poids, puis la couleur du conseil ; ce que le contenu ne donne pas est omis. */
+export function identiteDuLeurre(detail: DetailConseil): string {
+  return [detail.famille?.nom, detail.taille?.valeur, detail.couleur.toLowerCase()].filter(Boolean).join(' · ');
+}
+
+/** Le nom accessible de la trajectoire : « Trajectoire : 1, lance ; 2, laisse couler… », les étapes dans l'ordre du contenu. */
+export function libelleTrajectoire(etapes: EtapeGeste[]): string {
+  return `Trajectoire : ${etapes.map((e, i) => `${i + 1}, ${e.titre.toLowerCase()}`).join(' ; ')}`;
 }
 
 /** La ligne « leurre de ma boîte » d'un conseil (US 105) : un libellé en gras, puis le texte. */
