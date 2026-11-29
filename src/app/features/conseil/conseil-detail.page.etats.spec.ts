@@ -9,9 +9,11 @@ import { App } from '../../app';
 import { routes } from '../../app.routes';
 import { AstroService, LuneDuMoment, SoleilDuJour } from '../../core/data/astro.service';
 import { Animation, CatalogService, Couleur, Espece, TypeLeurre } from '../../core/data/catalog.service';
+import { SOURCE_COMPTE, SourceCompte } from '../../core/data/compte.service';
 import { ConditionsService, ReleveActuel } from '../../core/data/conditions.service';
 import { MoteurService } from '../../core/data/moteur.service';
 import { PositionService, ResultatPosition } from '../../core/data/position.service';
+import { SOURCE_PROFIL } from '../../core/data/profil.service';
 import { DocumentLeurre, SOURCE_TACKLE_BOX } from '../../core/data/tackle-box.service';
 import { Conditions } from '../../core/engine/conditions';
 import { Conseil, ResultatConseil } from '../../core/engine/scorer';
@@ -34,19 +36,22 @@ const CONDITIONS: Conditions = {
 };
 const RELEVE: ReleveActuel = { conditions: CONDITIONS, pressionHpa: 1012, moinsPrecis: false };
 const TYPES = [{ id: 'shad', nom: 'Shad', article: 'un', famille: 'souples', zoneNage: 'mi-eau', tailleCm: [7, 12] }] as unknown as TypeLeurre[];
-const ANIMATIONS = [
-  {
-    id: 'tiree',
-    nom: 'Tirée-relâchée',
-    geste: 'g',
-    vitesse: 'Lente',
-    rythme: 'lent',
-    erreurAEviter: 'e',
-    etapes: [{ titre: 'Lance', detail: 'Envoie le shad.' }],
-    trajectoire: 'trajectoires/tiree-relachee.svg',
-    videos: [{ provider: 'self', fichier: 'videos/animation-video-test.mp4', boucle: true, horsLigne: true, licence: 'propre' }],
-  },
-] as unknown as Animation[];
+const BOUCLE = { provider: 'self', fichier: 'videos/animation-video-test.mp4', boucle: true, horsLigne: true, licence: 'propre' };
+const YOUTUBE = { provider: 'youtube', id: 'yt123', start: 42, auteur: 'La Minute Carna', lienAuteur: 'https://www.youtube.com/@laminutecarna' };
+const animationsAvec = (videos: unknown[]): Animation[] =>
+  [
+    {
+      id: 'tiree',
+      nom: 'Tirée-relâchée',
+      geste: 'g',
+      vitesse: 'Lente',
+      rythme: 'lent',
+      erreurAEviter: 'e',
+      etapes: [{ titre: 'Lance', detail: 'Envoie le shad.' }],
+      trajectoire: 'trajectoires/tiree-relachee.svg',
+      videos,
+    },
+  ] as unknown as Animation[];
 const conseil: Conseil = {
   typeId: 'shad',
   techniqueId: 'tiree',
@@ -62,7 +67,14 @@ const BOITE: DocumentLeurre[] = [{ id: 'a1', data: { typeId: 'shad', tailleCm: 1
 /** La boîte ne répond qu'à `libererLaBoite()` : tant que ce n'est pas fait, elle est « en lecture ». */
 let libererLaBoite: () => void;
 
-async function ouvrirLeDetail() {
+interface Options {
+  /** Les vidéos de la technique : par défaut, sa boucle courte seule. */
+  videos?: unknown[];
+  /** Consentement aux lecteurs vidéo tiers : `null` tant que le pêcheur n'a pas répondu. */
+  consentementVideo?: boolean | null;
+}
+
+async function ouvrirLeDetail({ videos = [BOUCLE], consentementVideo = true }: Options = {}) {
   const source = {
     uid: async () => 'u1',
     ecouter: (_u: string, ok: (d: DocumentLeurre[]) => void) => {
@@ -76,6 +88,16 @@ async function ouvrirLeDetail() {
       provideIonicAngular(),
       provideRouter(routes),
       { provide: SOURCE_TACKLE_BOX, useValue: source },
+      {
+        provide: SOURCE_COMPTE,
+        useValue: {
+          uidCourant: async () => 'uid-test-123',
+          connecterAnonymement: async () => 'uid-test-123',
+          profilExiste: async () => true,
+          ecrireProfil: async () => undefined,
+        } satisfies SourceCompte,
+      },
+      { provide: SOURCE_PROFIL, useValue: { mettreAJour: async () => undefined, lireConsentements: async () => ({ analytics: false, video: consentementVideo }) } },
       { provide: PositionService, useValue: { positionGps: async () => ANGERS } },
       {
         provide: CatalogService,
@@ -83,7 +105,7 @@ async function ouvrirLeDetail() {
           federation: async () => undefined,
           especes: async () => [{ code: 'SAN', nom: 'Sandre', postes: ['cassures'] }] as unknown as Espece[],
           typesDeLeurres: async () => TYPES,
-          animations: async () => ANIMATIONS,
+          animations: async () => animationsAvec(videos),
           couleurs: async () => [{ id: 'gardon', nom: 'Gardon' }] as Couleur[],
         },
       },
@@ -167,5 +189,81 @@ describe('Le combo : états (US 297)', () => {
     await env.stabiliser();
 
     expect(env.detail.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  describe('feuille sans rien à lire (US 297)', () => {
+    const MESSAGE_CONSENTEMENTS = "La vidéo complète est désactivée. Tu peux l'activer dans Compte › Consentements.";
+    const MESSAGE_AUCUNE = 'Pas de vidéo pour ce geste pour le moment.';
+
+    async function feuilleOuverte(options: Options) {
+      const env = await ouvrirLeDetail(options);
+      bouton(env.detail, 'Voir le geste en vidéo')!.click();
+      await env.stabiliser();
+      const feuille = env.detail.querySelector<HTMLElement>('[role="dialog"][aria-label="Le geste en vidéo"]')!;
+      return { ...env, feuille };
+    }
+
+    it('given les lecteurs vidéo tiers refusés et une technique sans boucle, when j\'ouvre la feuille, then elle dit que la vidéo complète est désactivée, avec un lien vers Compte › Consentements qui ferme la feuille', async () => {
+      const env = await feuilleOuverte({ videos: [YOUTUBE], consentementVideo: false });
+      const navigation = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+      expect(compact(env.feuille.textContent)).toContain(compact(MESSAGE_CONSENTEMENTS));
+      expect(env.feuille.textContent).not.toContain(MESSAGE_AUCUNE);
+      const lien = env.feuille.querySelector<HTMLAnchorElement>('a');
+      expect(compact(lien?.textContent)).toBe(compact('Compte › Consentements'));
+      expect(lien!.getAttribute('href')).toBe('/compte/consentements');
+
+      lien!.click();
+      await env.stabiliser();
+
+      expect(navigation).toHaveBeenCalledWith('/compte/consentements');
+      expect(env.detail.querySelector('[role="dialog"]')).toBeNull();
+    });
+
+    it('given une technique sans aucune vidéo, when j\'ouvre la feuille, then elle dit « Pas de vidéo pour ce geste pour le moment. », sans lien', async () => {
+      const env = await feuilleOuverte({ videos: [] });
+
+      expect(compact(env.feuille.textContent)).toContain(compact(MESSAGE_AUCUNE));
+      expect(env.feuille.textContent).not.toContain('désactivée');
+      expect(env.feuille.querySelector('a')).toBeNull();
+    });
+
+    it('given une boucle écartée (fichier absent) et aucune vidéo tierce, when j\'ouvre la feuille, then elle dit « Pas de vidéo pour ce geste pour le moment. »', async () => {
+      const env = await feuilleOuverte({ videos: [BOUCLE] });
+      expect(env.feuille.textContent).not.toContain(MESSAGE_AUCUNE);
+
+      env.feuille.querySelector('video')!.dispatchEvent(new Event('error'));
+      await env.stabiliser();
+
+      expect(compact(env.feuille.textContent)).toContain(compact(MESSAGE_AUCUNE));
+    });
+
+    it('given une boucle lisible, when j\'ouvre la feuille, then aucun message ne remplace la vidéo, même si la vidéo complète est refusée', async () => {
+      const env = await feuilleOuverte({ videos: [YOUTUBE, BOUCLE], consentementVideo: false });
+      env.feuille.querySelector('video')!.dispatchEvent(new Event('canplay'));
+      await env.stabiliser();
+
+      expect(env.feuille.querySelector('video')).not.toBeNull();
+      expect(env.feuille.textContent).not.toContain('désactivée');
+      expect(env.feuille.textContent).not.toContain('Pas de vidéo');
+      expect(env.feuille.querySelector('a')).toBeNull();
+    });
+
+    it('given la rubrique « Vidéo complète » visible, when j\'ouvre la feuille, then aucun message n\'est affiché', async () => {
+      const env = await feuilleOuverte({ videos: [YOUTUBE], consentementVideo: true });
+
+      expect(env.feuille.querySelector('iframe')).not.toBeNull();
+      expect(env.feuille.textContent).not.toContain('désactivée');
+      expect(env.feuille.textContent).not.toContain('Pas de vidéo');
+    });
+
+    it('given l\'appareil sans réseau, when j\'ouvre la feuille, then la phrase « Hors ligne… » reste affichée et aucun message ne s\'y ajoute', async () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      const env = await feuilleOuverte({ videos: [YOUTUBE, BOUCLE], consentementVideo: true });
+
+      expect(compact(env.feuille.textContent)).toContain(compact('Hors ligne : la vidéo complète sera disponible avec du réseau'));
+      expect(env.feuille.textContent).not.toContain('désactivée');
+      expect(env.feuille.textContent).not.toContain('Pas de vidéo');
+    });
   });
 });

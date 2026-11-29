@@ -454,7 +454,7 @@ type Geste = { statut: 'chargement' } | { statut: 'pret'; animation: Animation }
     </ion-footer>
     @if (videoOuverte() && animation(); as a) {
       <app-feuille-conseil titre="Le geste en vidéo" (ferme)="fermerVideo()">
-        <app-video-player [videos]="a.videos" [titre]="a.nom" />
+        <app-video-player [videos]="a.videos" [titre]="a.nom" (versConsentements)="ouvrirConsentements()" />
       </app-feuille-conseil>
     }
   `,
@@ -522,6 +522,12 @@ export class ConseilDetailPage implements OnInit {
 
   protected ouvrirVideo(): void {
     this.videoOuverte.set(true);
+  }
+
+  /** Le message de la feuille sans vidéo renvoie à Compte › Consentements : la feuille se ferme, la page Compte s'ouvre. */
+  protected ouvrirConsentements(): void {
+    this.videoOuverte.set(false);
+    void this.router.navigateByUrl('/compte/consentements');
   }
 
   protected fermerVideo(): void {
