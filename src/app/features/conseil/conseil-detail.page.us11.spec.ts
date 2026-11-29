@@ -176,6 +176,15 @@ function bouton(page: HTMLElement, texte: string): HTMLElement {
   if (!b) throw new Error(`Aucun bouton « ${texte} »`);
   return b;
 }
+/** Le détail sans sa feuille vidéo (le titre « Le geste en vidéo » de la feuille ne doit pas faire croire que la section « Le geste » est là). */
+const detailSansFeuille = (page: HTMLElement): HTMLElement => {
+  const copie = page.querySelector<HTMLElement>('app-conseil-detail')!.cloneNode(true) as HTMLElement;
+  copie.querySelectorAll('[role="dialog"]').forEach((d) => d.remove());
+  return copie;
+};
+/** Le libellé « Le geste » de la section du détail, hors feuille. */
+const libelleLeGeste = (page: HTMLElement): HTMLElement | undefined =>
+  [...detailSansFeuille(page).querySelectorAll<HTMLElement>('.lbl')].find((e) => compact(e.textContent) === compact('Le geste'));
 const titres = (page: HTMLElement): string[] =>
   [...page.querySelectorAll<HTMLElement>('h1, h2, h3, h4, [role="heading"]')].map((h) => (h.textContent ?? '').trim());
 
@@ -240,7 +249,7 @@ describe('Fiche animation sans réseau (US 11)', () => {
     expect(contient(env.page, TEXTE_SANS_BOUCLE)).toBe(true);
     expect(iframes(env.page)).toEqual([]);
     expect(titres(env.page)).toContain('Animation tierce');
-    expect(compact(env.page.textContent)).toContain(compact('Le geste'));
+    expect(libelleLeGeste(env.page), 'section « Le geste » du détail').toBeDefined();
     expect(contient(env.page, ANIMATION_TEST.etapes[0].detail)).toBe(true);
     expect(contient(env.page, ANIMATION_TEST.vitesse)).toBe(true);
     expect(contient(env.page, ANIMATION_TEST.erreurAEviter)).toBe(true);
