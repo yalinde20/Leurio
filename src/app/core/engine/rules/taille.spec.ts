@@ -38,7 +38,7 @@ const animationA = {
   rythme: 'lent',
   erreurAEviter: 'e',
   difficulte: 1,
-  videos: [],
+  etapes: [], trajectoire: '', videos: [],
   ...FICHE,
 } as Animation;
 const couleur: Couleur = { id: 'c', nom: 'c', classe: 'naturelle', ...FICHE };

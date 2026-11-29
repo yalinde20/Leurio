@@ -1531,7 +1531,7 @@ export class ConseilPage implements OnInit {
       ]);
       if (perime()) return;
       this.detailStore.details.set(
-        resultat.conseils.map((c, i) => detailDuConseil(i + 1, c, { types, animations, couleurs, especes }, unites)),
+        resultat.conseils.map((c, i) => detailDuConseil(i + 1, c, { types, animations, couleurs, especes, familles }, unites)),
       );
       this.detailStore.toutesEspeces.set(cible === null);
       this.detailStore.pourLaBoite.set({ conseils: resultat.conseils, types, couleurs });

@@ -33,7 +33,7 @@ const type = (id: string, techniques: string[]): TypeLeurre => ({
   ...FICHE,
 });
 const animation = (id: string, rythme: Animation['rythme']): Animation =>
-  ({ id, nom: id, geste: 'g', vitesse: 'v', rythme, erreurAEviter: 'e', difficulte: 1, videos: [], ...FICHE }) as Animation;
+  ({ id, nom: id, geste: 'g', vitesse: 'v', rythme, erreurAEviter: 'e', difficulte: 1, etapes: [], trajectoire: '', videos: [], ...FICHE }) as Animation;
 const conditions = (pression: number | null, saison: Saison = 'hiver'): Conditions => ({
   tempEau: 6,
   sourceTempEau: 'saisie',

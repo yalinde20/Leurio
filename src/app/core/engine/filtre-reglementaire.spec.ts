@@ -56,7 +56,7 @@ const espece = (code: string): Espece => ({
 });
 
 const animation = (id: string): Animation =>
-  ({ id, nom: id, geste: 'Geste.', vitesse: 'moyen', erreurAEviter: 'Rien.', difficulte: 1, videos: [], rythme: 'moyen', ...FICHE }) as Animation;
+  ({ id, nom: id, geste: 'Geste.', vitesse: 'moyen', erreurAEviter: 'Rien.', difficulte: 1, etapes: [], trajectoire: '', videos: [], rythme: 'moyen', ...FICHE }) as Animation;
 
 const type = (id: string, interdit: boolean): TypeLeurre => ({
   id,

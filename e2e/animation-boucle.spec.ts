@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import { onboardingTermine } from './onboarding-helpers';
-import { coupUn } from './conseil-helpers';
+import { conseilAffiche, coupUn, detailAffiche, ouvrirLaVideoDuGeste } from './conseil-helpers';
 
-// US 9 : la boucle courte (provider « self ») est lue dans la fiche animation, même hors ligne.
+// US 9 (migrée à l'US 297 : la fiche est la feuille « Le geste en vidéo » du détail du conseil) : la boucle courte (provider « self ») est lue, même hors ligne.
 // Les vrais fichiers src/assets/videos/*.mp4 n'existent pas encore (décision du propriétaire) : un petit clip de test,
 // qui reste dans e2e/fixtures et n'entre jamais dans le build, est servi à leur place par page.route.
 // Le clip est un WebM/VP9 (Chromium de Playwright ne décode pas toujours H.264), servi sous l'URL en .mp4.
@@ -40,9 +40,7 @@ async function ouvrirLaFiche(page: Page, options: { clip: boolean }): Promise<st
     return options.clip ? route.fulfill({ status: 200, contentType: 'video/webm', body: CLIP }) : route.fulfill({ status: 404, body: '' });
   });
   await page.goto('/');
-  await coupUn(page).click();
-  await page.getByRole('button', { name: "Voir l'animation" }).click();
-  await expect(page.getByText('Le geste', { exact: true })).toBeVisible();
+  await ouvrirLaVideoDuGeste(page);
   return demandes;
 }
 
@@ -68,23 +66,19 @@ test('US 9 critère 1 : given une animation avec une vidéo « self », when j\'
 });
 
 test('US 9 critère 2 : given l\'appareil en mode avion, when j\'ouvre la fiche d\'une animation avec une vidéo « self », then la boucle est lue', async ({ page, context }: { page: Page; context: BrowserContext }) => {
-  // L'app est chargée en ligne puis le réseau est coupé ; la fiche s'ouvre ensuite hors ligne.
+  // L'app est chargée en ligne puis le réseau est coupé ; le détail s'ouvre ensuite hors ligne.
   await page.clock.setFixedTime(MAINTENANT);
   await page.route('https://hubeau.eaufrance.fr/**', (route) => route.abort());
   await page.route(/open-meteo\.com/, (route) => route.abort());
   await page.route('**/assets/videos/*.mp4', (route) => route.fulfill({ status: 200, contentType: 'video/webm', body: CLIP }));
   await page.goto('/');
-  const carte = coupUn(page);
-  await carte.click();
-  await expect(page.getByText('Détail du conseil')).toBeVisible();
-  // Une première ouverture en ligne charge le code de la page (chargement différé du serveur de dev) ; on revient au détail.
-  await page.getByRole('button', { name: "Voir l'animation" }).click();
-  await expect(page.getByText('Le geste', { exact: true })).toBeVisible();
+  await coupUn(page).click();
+  await detailAffiche(page);
+  // Une première ouverture en ligne charge le code du détail (chargement différé du serveur de dev) ; on revient aux conseils.
   await page.goBack();
-  await expect(page.getByText('Détail du conseil')).toBeVisible();
+  await conseilAffiche(page);
   await context.setOffline(true);
-  await page.getByRole('button', { name: "Voir l'animation" }).click();
-  await expect(page.getByText('Le geste', { exact: true })).toBeVisible();
+  await ouvrirLaVideoDuGeste(page);
 
   await verifierLecture(page);
 });

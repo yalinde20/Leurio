@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 132">
+<rect data-role="eau" width="350" height="20"/>
+<path d="M0 20H350"/>
+<path data-role="lit" d="M0 114Q90 108 180 114T350 112V132H0Z"/>
+<path d="M0 114Q90 108 180 114T350 112"/>
+<path data-role="trajet" d="M175 24V106Q207 100 207 78Q207 100 175 106Q143 100 143 78Q143 100 175 106"/>
+<circle data-role="repere" cx="175" cy="34" r="10"/><text data-role="numero" x="175" y="38" text-anchor="middle">1</text>
+<circle data-role="repere" cx="175" cy="70" r="10"/><text data-role="numero" x="175" y="74" text-anchor="middle">2</text>
+<circle data-role="repere" cx="207" cy="78" r="10"/><text data-role="numero" x="207" y="82" text-anchor="middle">3</text>
+<circle data-role="repere" cx="143" cy="78" r="10"/><text data-role="numero" x="143" y="82" text-anchor="middle">4</text>
+</svg>

@@ -1,14 +1,16 @@
 /*
- * US 8 : ouvrir la fiche animation depuis un conseil (PLAN §2.2, §3, §5). Maquette : docs/maquettes/us-8-fiche-animation.html.
+ * US 8, migrée à l'US 297 : la fiche animation (geste, vitesse, erreur à éviter) est devenue la section « Le geste » du détail du conseil
+ * (PLAN §2.2, §3, §5). Maquettes : docs/maquettes/us-8-fiche-animation.html puis docs/maquettes/us-297-le-combo-detail-du-conseil.html.
  *
- * Les tests passent par l'app réelle (App + routes) : écran « Conseil », détail, « Voir l'animation », fiche, retour.
- * Les textes de la fiche viennent du contenu (techniques.json), jamais du code : critère 1 lit le vrai fichier,
+ * Les tests passent par l'app réelle (App + routes) : écran « Conseil », détail. Il n'y a plus de bouton « Voir l'animation » ni de page animation,
+ * et le paragraphe « geste » n'est plus affiché : les étapes le remplacent (US 297, voir conseil-detail.page.combo.spec.ts).
+ * Les textes viennent du contenu (techniques.json), jamais du code : critère 1 lit le vrai fichier,
  * critère 3 ajoute une 9e animation uniquement dans le contenu fourni au CatalogService.
  *
  * Contrat du DOM supposé (neutre sur les balises) :
- *  - fiche : nom de l'animation, titres exacts « Le geste », « Vitesse », « Erreur à éviter » suivis des textes du contenu ;
- *  - animation absente ou contenu illisible : la fiche s'ouvre quand même (bouton de retour « Détail »), avec
- *    « Cette animation n'est pas encore décrite » et sans emplacement vidéo ;
+ *  - détail : nom de l'animation, « Le geste », « Vitesse », « Erreur à éviter » suivis des textes du contenu ;
+ *  - animation absente ou contenu illisible : le détail s'ouvre quand même avec « Cette animation n'est pas encore décrite »,
+ *    et son bouton « Voir le geste en vidéo » est grisé ;
  *  - rechargement ou lien direct sans conseil en mémoire : retour à /conseil.
  * Temps : faux timers sur `Date`. Maintenant = lundi 9 novembre 2026, 14 h à Paris.
  */
@@ -73,6 +75,11 @@ const ANIMATION_TEST = {
   erreurAEviter: "Erreur de test : oublier d'être patient.",
   rythme: 'moyen',
   difficulte: 1,
+  etapes: [
+    { titre: 'Tapote', detail: 'Trois tapotements.' },
+    { titre: 'Attends', detail: 'Un silence.' },
+  ],
+  trajectoire: 'trajectoires/animation-test.svg',
   videos: [],
 } as unknown as Animation;
 
@@ -163,7 +170,7 @@ function bouton(page: HTMLElement, texte: string): HTMLElement {
 }
 const titres = (page: HTMLElement): string[] =>
   [...page.querySelectorAll<HTMLElement>('h1, h2, h3, h4, [role="heading"]')].map((h) => (h.textContent ?? '').trim());
-const detailOuvert = (page: HTMLElement): boolean => compact(page.textContent).includes(compact('Détail du conseil'));
+const detailOuvert = (page: HTMLElement): boolean => page.querySelector('app-conseil-detail') !== null;
 
 /** US 295 : le détail du coup 01 s'ouvre par son lien, posé dans la rivière en coupe. */
 async function ouvrirDetail(env: Env): Promise<void> {
@@ -172,82 +179,65 @@ async function ouvrirDetail(env: Env): Promise<void> {
   lien.click();
   await env.stabiliser();
 }
-async function ouvrirFiche(env: Env): Promise<void> {
-  await ouvrirDetail(env);
-  bouton(env.page, "Voir l'animation").click();
-  await env.stabiliser();
-}
 
-describe("Fiche animation depuis un conseil (US 8)", () => {
-  it("critère 1 : given le détail d'un conseil à animation « tirée-relâchée », when je touche « Voir l'animation », then la fiche s'ouvre avec le nom et les sections « Le geste », « Vitesse », « Erreur à éviter » remplies avec les textes du contenu", async () => {
+describe("Fiche animation dans le détail d'un conseil (US 8, US 297)", () => {
+  it("critère 1 : given un conseil à animation « tirée-relâchée », when j'ouvre son détail, then il montre le nom, « Le geste » avec ses étapes, « Vitesse » et « Erreur à éviter » remplis avec les textes du contenu", async () => {
     const env = await ouvrirLApp({ techniqueId: 'tiree-relachee', animations: TECHNIQUES });
-    await ouvrirFiche(env);
+    await ouvrirDetail(env);
 
     const texte = compact(env.page.textContent);
-    expect(detailOuvert(env.page)).toBe(false);
+    expect(detailOuvert(env.page)).toBe(true);
     expect(titres(env.page)).toContain(TIREE_RELACHEE.nom);
-    expect(titres(env.page)).toEqual(expect.arrayContaining(['Le geste', 'Vitesse', 'Erreur à éviter']));
-    expect(titres(env.page)).not.toContain('La vitesse');
-    expect(titres(env.page)).not.toContain("L'erreur à éviter");
-    expect(texte).toContain(compact(TIREE_RELACHEE.geste));
+    expect(texte).toContain(compact('Le geste'));
+    TIREE_RELACHEE.etapes.forEach((e) => {
+      expect(texte).toContain(compact(e.titre));
+      expect(texte).toContain(compact(e.detail));
+    });
+    expect(texte).toContain(compact('Vitesse'));
     expect(texte).toContain(compact(TIREE_RELACHEE.vitesse));
+    expect(texte).toContain(compact('Erreur à éviter'));
     expect(texte).toContain(compact(TIREE_RELACHEE.erreurAEviter));
   });
 
-  it("critère 2 : given la fiche animation ouverte, when je touche le bouton de retour, then je reviens au détail du conseil d'où je viens", async () => {
-    const env = await ouvrirLApp({ techniqueId: 'tiree-relachee', animations: TECHNIQUES });
-    await ouvrirFiche(env);
-    expect(detailOuvert(env.page)).toBe(false);
-
-    bouton(env.page, 'Détail').click();
-    await env.stabiliser();
-
-    expect(detailOuvert(env.page)).toBe(true);
-    expect(compact(env.page.textContent)).toContain(compact("Voir l'animation"));
-  });
-
-  it("critère 3 : given une 9e animation ajoutée seulement au contenu, when un conseil la propose et je touche « Voir l'animation », then sa fiche montre ses textes sans changement de code", async () => {
+  it("critère 3 : given une 9e animation ajoutée seulement au contenu, when un conseil la propose et j'ouvre son détail, then il montre ses textes sans changement de code", async () => {
     const env = await ouvrirLApp({ techniqueId: 'animation-test', animations: [...TECHNIQUES, ANIMATION_TEST] });
-    await ouvrirFiche(env);
+    await ouvrirDetail(env);
 
     const texte = compact(env.page.textContent);
     expect(titres(env.page)).toContain(ANIMATION_TEST.nom);
-    expect(titres(env.page)).toEqual(expect.arrayContaining(['Le geste', 'Vitesse', 'Erreur à éviter']));
-    expect(texte).toContain(compact(ANIMATION_TEST.geste));
+    expect(texte).toContain(compact('Le geste'));
+    ANIMATION_TEST.etapes.forEach((e) => expect(texte).toContain(compact(`${e.titre}${e.detail}`)));
     expect(texte).toContain(compact(ANIMATION_TEST.vitesse));
     expect(texte).toContain(compact(ANIMATION_TEST.erreurAEviter));
     expect(texte).not.toContain(compact("Cette animation n'est pas encore décrite"));
   });
 
-  it("critère 4 : given un conseil dont l'animation est absente du contenu, when je touche « Voir l'animation », then la fiche s'ouvre avec « Cette animation n'est pas encore décrite », un retour « Détail » et sans emplacement vidéo", async () => {
+  it("critère 4 : given un conseil dont l'animation est absente du contenu, when j'ouvre son détail, then il montre « Cette animation n'est pas encore décrite », sans emplacement vidéo, et son bouton vidéo est grisé", async () => {
     const env = await ouvrirLApp({ techniqueId: 'animation-inconnue', animations: TECHNIQUES });
-    await ouvrirFiche(env);
+    await ouvrirDetail(env);
 
     expect(env.router.url).not.toBe('/conseil');
-    expect(detailOuvert(env.page)).toBe(false);
+    expect(detailOuvert(env.page)).toBe(true);
     expect(compact(env.page.textContent)).toContain(compact("Cette animation n'est pas encore décrite"));
     expect(compact(env.page.textContent)).not.toContain(compact("La vidéo de l'animation arrive bientôt"));
-    expect(bouton(env.page, 'Détail')).toBeDefined();
-
-    bouton(env.page, 'Détail').click();
-    await env.stabiliser();
-    expect(detailOuvert(env.page)).toBe(true);
+    expect(compact(env.page.textContent)).not.toContain(compact('Erreur à éviter'));
+    expect((bouton(env.page, 'Voir le geste en vidéo') as HTMLButtonElement).disabled).toBe(true);
+    expect(env.page.querySelector('video')).toBeNull();
   });
 
-  it("critère 4 : given un contenu d'animations illisible, when je touche « Voir l'animation », then la fiche s'ouvre avec « Cette animation n'est pas encore décrite » au lieu d'une erreur ou d'une page vide", async () => {
+  it("critère 4 : given un contenu d'animations illisible, when j'ouvre le détail, then il montre « Cette animation n'est pas encore décrite » au lieu d'une erreur ou d'une page vide", async () => {
     const env = await ouvrirLApp({ techniqueId: 'tiree-relachee', animations: 'illisible' });
-    await ouvrirDetail(env);
     contenuIllisible = true;
-    bouton(env.page, "Voir l'animation").click();
-    await env.stabiliser();
+    await ouvrirDetail(env);
 
     expect(env.router.url).not.toBe('/conseil');
     expect(compact(env.page.textContent)).toContain(compact("Cette animation n'est pas encore décrite"));
-    expect(bouton(env.page, 'Détail')).toBeDefined();
+    expect(compact(env.page.textContent)).toContain(compact('Profondeur'));
+    expect((bouton(env.page, 'Voir le geste en vidéo') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("given un lien direct vers une fiche sans conseil en mémoire, when la page s'ouvre, then on est renvoyé à l'écran Conseil", async () => {
-    const env = await ouvrirLApp({ techniqueId: 'tiree-relachee', animations: TECHNIQUES }, '/conseil/detail/1/animation');
+  it("given un lien direct vers un détail sans conseil en mémoire, when la page s'ouvre, then on est renvoyé à l'écran Conseil", async () => {
+    const env = await ouvrirLApp({ techniqueId: 'tiree-relachee', animations: TECHNIQUES }, '/conseil/detail/1');
     await new Promise((r) => setTimeout(r, 50));
     await env.stabiliser();
 
@@ -256,7 +246,7 @@ describe("Fiche animation depuis un conseil (US 8)", () => {
   });
 });
 
-describe('Fiche animation hors ligne (US 8)', () => {
+describe('Fiche animation hors ligne (US 8, US 297)', () => {
   it("critère 5 : given l'appareil hors ligne, when j'ouvre une fiche animation, then le geste, la vitesse et l'erreur à éviter s'affichent depuis le contenu embarqué, sans autre requête réseau", async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     window.dispatchEvent(new Event('offline'));
@@ -273,6 +263,8 @@ describe('Fiche animation hors ligne (US 8)', () => {
       // US 295 : la rivière en coupe lit les familles de leurres et leurs pictogrammes (aussi des fichiers embarqués).
       'assets/data/lure-families.json': famillesReelles,
       ...Object.fromEntries(famillesReelles.map((f) => [`assets/${f.pictogramme}`, '<svg viewBox="0 0 64 64"><path d="M0 0"/></svg>'])),
+      // US 297 : la trajectoire du geste est un SVG embarqué, lu par le même service.
+      ...Object.fromEntries(TECHNIQUES.map((t) => [`assets/${t.trajectoire}`, '<svg viewBox="0 0 350 132"><path d="M0 0"/></svg>'])),
     };
     const requetes: string[] = [];
     const top3: ResultatConseil = { conseils: [conseil('tiree-relachee')], explications: [] };
@@ -298,14 +290,17 @@ describe('Fiche animation hors ligne (US 8)', () => {
       ],
     }).compileComponents();
     const env = await demarrer(top3);
-    await ouvrirFiche(env);
+    await ouvrirDetail(env);
 
     const texte = compact(env.page.textContent);
     expect(navigator.onLine).toBe(false);
-    expect(titres(env.page)).toEqual(expect.arrayContaining(['Le geste', 'Vitesse', 'Erreur à éviter']));
-    expect(texte).toContain(compact(TIREE_RELACHEE.geste));
+    expect(texte).toContain(compact('Le geste'));
+    expect(texte).toContain(compact('Vitesse'));
+    expect(texte).toContain(compact('Erreur à éviter'));
+    TIREE_RELACHEE.etapes.forEach((e) => expect(texte).toContain(compact(e.detail)));
     expect(texte).toContain(compact(TIREE_RELACHEE.vitesse));
     expect(texte).toContain(compact(TIREE_RELACHEE.erreurAEviter));
+    expect(requetes).toContain(`assets/${TIREE_RELACHEE.trajectoire}`);
     expect(requetes.every((u) => u in fichiers)).toBe(true);
   });
 });

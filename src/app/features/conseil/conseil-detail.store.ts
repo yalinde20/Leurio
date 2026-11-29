@@ -1,5 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { Couleur, TypeLeurre } from '../../core/data/catalog.types';
+import { Couleur, FamilleLeurre, TypeLeurre } from '../../core/data/catalog.types';
 import { TackleBoxService } from '../../core/data/tackle-box.service';
 import { trouverDansLaBoite } from '../../core/engine/matcher';
 import { Conseil } from '../../core/engine/scorer';
@@ -12,6 +12,10 @@ export interface DetailConseil {
   type: string;
   animationId: string;
   animation: string;
+  /** Famille du type de leurre (pictogramme et nom), `null` si le contenu ne la donne pas. */
+  famille: FamilleLeurre | null;
+  /** Zone de nage du type de leurre, lue dans le contenu (profondeur du détail, US 297). */
+  zone: TypeLeurre['zoneNage'];
   /** Nom de l'espèce du conseil, `null` si la fiche est introuvable dans le contenu. */
   espece: string | null;
   couleur: string;
@@ -50,4 +54,7 @@ export class ConseilDetailStore {
     if (contenu === null || leurres === null || this.boite.erreur()) return [];
     return trouverDansLaBoite(contenu.conseils, leurres, contenu.types).map((c) => ligneDeLaBoite(c, contenu, this.unites.choix()));
   });
+
+  /** Vrai tant que la boîte n'est pas lue (hors erreur) : la ligne « Dans ta boîte » ou « Il te manque » va arriver. */
+  readonly boiteEnLecture = computed(() => this.pourLaBoite() !== null && this.boite.leurres() === null && !this.boite.erreur());
 }

@@ -7,6 +7,12 @@
     "rythme": "moyen",
     "erreurAEviter": "Mouliner trop vite : le leurre remonte et passe au-dessus des poissons.",
     "difficulte": 1,
+    "etapes": [
+      { "titre": "Lance", "detail": "Envoie le leurre au-delà du poste que tu vises." },
+      { "titre": "Laisse couler", "detail": "Laisse le leurre descendre jusqu'à la profondeur voulue, fil tendu." },
+      { "titre": "Mouline", "detail": "Ramène à vitesse régulière, sans coup de canne : le leurre nage seul." }
+    ],
+    "trajectoire": "trajectoires/lineaire.svg",
     "videos": [
       {
         "provider": "youtube",
@@ -37,6 +43,13 @@
     "rythme": "lent",
     "erreurAEviter": "Laisser le fil détendu pendant la descente : tu ne sens pas la touche, qui vient souvent à la chute.",
     "difficulte": 1,
+    "etapes": [
+      { "titre": "Lance", "detail": "Envoie le shad vers le large, au-delà du poste que tu vises." },
+      { "titre": "Laisse couler", "detail": "Garde le fil tendu jusqu'à ce que le leurre touche le fond." },
+      { "titre": "Tire", "detail": "Lève la canne d'un coup souple pour décoller le leurre." },
+      { "titre": "Relâche", "detail": "Redescends la canne en reprenant le mou, puis recommence." }
+    ],
+    "trajectoire": "trajectoires/tiree-relachee.svg",
     "videos": [
       {
         "provider": "youtube",
@@ -67,6 +80,13 @@
     "rythme": "lent",
     "erreurAEviter": "Animer trop fort ou trop haut : en verticale, la pause compte autant que le mouvement.",
     "difficulte": 2,
+    "etapes": [
+      { "titre": "Place-toi", "detail": "Mets-toi à la verticale du poste : en bateau, en float-tube ou depuis un ponton." },
+      { "titre": "Laisse descendre", "detail": "Descends le leurre jusqu'au fond, fil tendu." },
+      { "titre": "Décolle", "detail": "Soulève-le de 10 à 30 cm par petits mouvements de canne." },
+      { "titre": "Fais une pause", "detail": "Arrête-toi un instant : la pause compte autant que le mouvement." }
+    ],
+    "trajectoire": "trajectoires/verticale.svg",
     "videos": [
       {
         "provider": "youtube",
@@ -97,6 +117,12 @@
     "rythme": "moyen",
     "erreurAEviter": "Ne pas faire de vraie pause, ou laisser le fil se détendre pendant l'arrêt : tu rates la touche à la reprise.",
     "difficulte": 1,
+    "etapes": [
+      { "titre": "Mouline", "detail": "Ramène le leurre en quelques tours de moulinet." },
+      { "titre": "Arrête-toi", "detail": "Stoppe une ou deux secondes, sans laisser le fil se détendre." },
+      { "titre": "Reprends", "detail": "Mouline à nouveau : l'attaque vient souvent à la reprise." }
+    ],
+    "trajectoire": "trajectoires/stop-and-go.svg",
     "videos": [
       {
         "provider": "youtube",
@@ -126,6 +152,13 @@
     "rythme": "rapide",
     "erreurAEviter": "Tirer avec toute la canne au lieu de la pointe : le leurre avance tout droit au lieu de zigzaguer.",
     "difficulte": 2,
+    "etapes": [
+      { "titre": "Baisse la canne", "detail": "Garde la canne basse, pointe vers l'eau." },
+      { "titre": "Donne un coup sec", "detail": "Un petit coup du bout de la canne, pas de tout le bras." },
+      { "titre": "Reprends le mou", "detail": "Mouline juste de quoi retendre le fil entre deux coups." },
+      { "titre": "Fais une pause", "detail": "Laisse le leurre immobile un instant, puis recommence." }
+    ],
+    "trajectoire": "trajectoires/twitching.svg",
     "videos": [
       {
         "provider": "youtube",
@@ -156,6 +189,13 @@
     "rythme": "rapide",
     "erreurAEviter": "Garder le fil tendu : sans un peu de mou, le leurre ne zigzague pas.",
     "difficulte": 1,
+    "etapes": [
+      { "titre": "Baisse la canne", "detail": "Pointe-la vers l'eau." },
+      { "titre": "Donne un petit coup", "detail": "Fais de petits coups réguliers avec la canne." },
+      { "titre": "Laisse du mou", "detail": "Détends un peu le fil entre deux coups : c'est ce qui fait zigzaguer le leurre." },
+      { "titre": "Recommence", "detail": "Enchaîne les coups au même rythme : le leurre zigzague en surface." }
+    ],
+    "trajectoire": "trajectoires/walking-the-dog.svg",
     "videos": [
       {
         "provider": "youtube",
@@ -186,6 +226,13 @@
     "rythme": "lent",
     "erreurAEviter": "Soulever le plomb à chaque mouvement : c'est le leurre qui doit bouger, pas le plomb.",
     "difficulte": 2,
+    "etapes": [
+      { "titre": "Pose le plomb", "detail": "Laisse-le au fond : le leurre est fixé plus haut sur le fil." },
+      { "titre": "Tends le fil", "detail": "Garde le fil tendu entre la canne et le plomb." },
+      { "titre": "Fais vibrer", "detail": "Fais vibrer la pointe de la canne, sans bouger le plomb." },
+      { "titre": "Avance un peu", "detail": "Déplace le montage de quelques centimètres, puis recommence." }
+    ],
+    "trajectoire": "trajectoires/drop-shot.svg",
     "videos": [
       {
         "provider": "youtube",
@@ -216,6 +263,13 @@
     "rythme": "lent",
     "erreurAEviter": "Ramener trop vite : le leurre décolle et ne touche plus le fond.",
     "difficulte": 1,
+    "etapes": [
+      { "titre": "Pose au fond", "detail": "Laisse le leurre sur le fond." },
+      { "titre": "Tire sur le côté", "detail": "Ramène-le en tirant doucement la canne sur le côté, comme pour le traîner." },
+      { "titre": "Reprends le mou", "detail": "Ramène la canne vers toi en reprenant le mou." },
+      { "titre": "Fais une pause", "detail": "Marque une courte pause, puis recommence." }
+    ],
+    "trajectoire": "trajectoires/gratte.svg",
     "videos": [
       {
         "provider": "youtube",

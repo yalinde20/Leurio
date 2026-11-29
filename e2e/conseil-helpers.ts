@@ -23,11 +23,26 @@ export async function tousLesCoups(page: Page): Promise<Locator[]> {
   return [coupUn(page), feuille.getByRole('link', { name: /^02\b/ }), feuille.getByRole('link', { name: /^03\b/ })];
 }
 
+/** Le détail du conseil (le combo, US 297) n'a plus de titre : il se reconnaît à son bouton rond de retour vers l'écran Conseil. */
+export const retourDuDetail = (page: Page): Locator => page.getByRole('button', { name: "Retour à l'écran Conseil" });
+/** Le détail d'un conseil est affiché. */
+export const detailAffiche = (page: Page): Promise<void> => expect(retourDuDetail(page)).toBeVisible();
+
 /** Ouvre le détail du coup de ce rang (1, 2 ou 3). */
 export async function ouvrirDetailDuCoup(page: Page, rang = 1): Promise<void> {
   if (rang === 1) await coupUn(page).click();
   else await (await ouvrirAutresCoups(page)).getByRole('link', { name: new RegExp(`^0${rang}\\b`) }).click();
-  await expect(page.getByText('Détail du conseil')).toBeVisible();
+  await detailAffiche(page);
+}
+
+/** Ouvre le détail du coup 01 puis la feuille « Le geste en vidéo » (US 297 : elle remplace la fiche animation). */
+export async function ouvrirLaVideoDuGeste(page: Page): Promise<Locator> {
+  await coupUn(page).click();
+  await detailAffiche(page);
+  await page.getByRole('button', { name: 'Voir le geste en vidéo' }).click();
+  const feuille = page.getByRole('dialog', { name: 'Le geste en vidéo' });
+  await expect(feuille).toBeVisible();
+  return feuille;
 }
 
 /** Ouvre la feuille « Conditions » par la ligne météo. */

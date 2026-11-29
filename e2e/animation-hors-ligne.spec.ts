@@ -1,4 +1,4 @@
-// US 11 : sans réseau, la boucle courte remplace la vidéo tierce dans la fiche (PLAN §3, §4, §9 bis, §11).
+// US 11 (migrée à l'US 297 : la fiche est la feuille « Le geste en vidéo » du détail du conseil) : sans réseau, la boucle courte remplace la vidéo tierce (PLAN §3, §4, §9 bis, §11).
 // Maquette : docs/maquettes/us-11-boucle-sans-reseau.html. Même montage que animation-video-tierce.spec.ts : contenu réel, émulateurs Firebase,
 // requêtes vers un hôte non local coupées, faux lecteur YouTube. Le mode avion est `context.setOffline(true)`, activé APRÈS l'affichage des conseils
 // et AVANT l'ouverture de la fiche ; le retour du réseau est `setOffline(false)` (événement `online` du navigateur), sans recharger la page.
@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { CLE_ONBOARDING } from './onboarding-helpers';
 import { attendreFirebase, enregistrerRequetes, EMULATEURS, estLocal, PROJET, profil } from './firebase-helpers';
-import { coupUn } from './conseil-helpers';
+import { coupUn, ouvrirLaVideoDuGeste } from './conseil-helpers';
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -100,22 +100,17 @@ async function conseilsPuisModeAvion(page: Page, video: Reponse): Promise<void> 
       }, uid),
     )
     .toBe(video);
-  // Les écrans sont chargés à la demande : on visite la fiche une fois avec du réseau (puis on revient aux conseils) pour que son code soit déjà là, comme pour un pêcheur qui a utilisé l'app.
+  // Les écrans sont chargés à la demande : on visite le détail une fois avec du réseau (puis on revient aux conseils) pour que son code soit déjà là, comme pour un pêcheur qui a utilisé l'app.
   await ouvrirLaFiche(page);
-  // On attend chaque écran avant le retour suivant : deux retours enchaînés peuvent se marcher dessus dans le routeur, surtout quand la
-  // fiche s'affiche vite (consentements lus dès le démarrage depuis l'US 19).
-  await page.goBack();
-  await expect(page.getByRole('button', { name: "Voir l'animation" })).toBeVisible();
   await page.goBack();
   await expect(carte).toBeVisible();
   await page.context().setOffline(true);
   await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
 }
 
+/** US 297 : la vidéo s'ouvre dans la feuille « Le geste en vidéo » du détail du conseil (elle remplace la fiche animation). */
 async function ouvrirLaFiche(page: Page): Promise<void> {
-  await coupUn(page).click();
-  await page.getByRole('button', { name: "Voir l'animation" }).click();
-  await expect(page.getByText('Le geste', { exact: true })).toBeVisible();
+  await ouvrirLaVideoDuGeste(page);
 }
 
 const retourDuReseau = async (page: Page) => {
@@ -149,7 +144,7 @@ test("US 11 critère 2 : given une animation sans boucle utilisable et le mode a
   await expect(page.locator('iframe')).toHaveCount(0);
   await expect(page.getByText('Le geste', { exact: true })).toBeVisible();
   await expect(page.getByText('Vitesse', { exact: true })).toBeVisible();
-  await expect(page.getByText('Erreur à éviter', { exact: true })).toBeVisible();
+  await expect(page.getByText('Erreur à éviter :')).toBeVisible();
   expect(versPlateformes(urls)).toEqual([]);
 });
 

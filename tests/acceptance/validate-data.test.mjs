@@ -4,7 +4,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, run, readPackageJson } from '../helpers/run.mjs';
 import { readWorkflowText, parseSteps, simulate } from '../helpers/workflow.mjs';
-import { creerDossierDonnees, supprimerDossierDonnees, PICTOGRAMME } from '../helpers/dossier-donnees.mjs';
+import { creerDossierDonnees, supprimerDossierDonnees, PICTOGRAMME, TRAJECTOIRE } from '../helpers/dossier-donnees.mjs';
 
 const SCRIPT = 'scripts/validate-data.ts';
 const FICHIERS = ['species', 'lure-types', 'techniques', 'starter-kit', 'federations', 'engine-weights', 'couleurs', 'lure-families'];
@@ -28,6 +28,8 @@ const base = () => ({
   'techniques.json': [{
     id: 'ramener-lent', nom: 'Ramener lent', geste: 'Moulinet régulier', vitesse: 'lente', rythme: 'lent',
     erreurAEviter: 'Aller trop vite', difficulte: 1,
+    etapes: [{ titre: 'Lance', detail: 'Envoie le leurre vers le poste.' }, { titre: 'Mouline', detail: 'Ramène à vitesse régulière.' }],
+    trajectoire: TRAJECTOIRE,
     videos: [
       { provider: 'youtube', id: 'abc123', start: 10, auteur: 'Auteur', lienAuteur: 'https://exemple.fr/a', dateVerif: '2026-10-28' },
       { provider: 'self', fichier: 'videos/ramener-lent.mp4', boucle: true, horsLigne: false, licence: 'CC-BY' },
@@ -168,7 +170,7 @@ for (const zone of ['surface', 'mi-eau', 'fond']) {
 
 // ---------- critère 5 : animation ----------
 
-for (const champ of ['geste', 'vitesse', 'erreurAEviter', 'difficulte', 'videos', 'sources', 'dateVerif']) {
+for (const champ of ['geste', 'vitesse', 'erreurAEviter', 'difficulte', 'etapes', 'trajectoire', 'videos', 'sources', 'dateVerif']) {
   test(`critère 5 : given une animation sans ${champ}, when on valide, then l'échec nomme techniques.json, ramener-lent et ${champ}`, () => {
     refuse((d) => sans(d['techniques.json'][0], champ), [champ, 'ramener-lent'], { fichier: 'techniques.json' });
   });

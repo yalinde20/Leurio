@@ -12,6 +12,8 @@
       "rythme",
       "erreurAEviter",
       "difficulte",
+      "etapes",
+      "trajectoire",
       "videos",
       "sources",
       "dateVerif"
@@ -49,6 +51,34 @@
         "type": "integer",
         "minimum": 1,
         "maximum": 3
+      },
+      "etapes": {
+        "type": "array",
+        "minItems": 1,
+        "description": "Les étapes du geste, dans l'ordre : une phrase courte pour le titre, une phrase pour le détail (PLAN §3).",
+        "items": {
+          "type": "object",
+          "required": [
+            "titre",
+            "detail"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "titre": {
+              "type": "string",
+              "minLength": 1
+            },
+            "detail": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "trajectoire": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9/_-]*\\.svg$",
+        "description": "Chemin du SVG de la trajectoire du leurre, relatif à src/assets/ (ex. trajectoires/tiree-relachee.svg). Format du fichier : formes à plat et textes (path, circle, ellipse, line, rect, polyline, polygon, text), viewBox 350×132, sans couleur ni style (l'app colore selon l'attribut data-role : eau, lit, trajet, repere, numero ou legende)."
       },
       "videos": {
         "type": "array",

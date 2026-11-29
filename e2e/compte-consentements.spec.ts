@@ -8,7 +8,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import { CLE_ONBOARDING } from './onboarding-helpers';
 import { ouvrirEcran } from './dock-helpers';
 import { attendreFirebase, enregistrerRequetes, EMULATEURS, estLocal, lireSurEmulateur, PROJET, profil } from './firebase-helpers';
-import { coupUn, ecranAffiche } from './conseil-helpers';
+import { ecranAffiche, ouvrirLaVideoDuGeste } from './conseil-helpers';
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -139,16 +139,14 @@ test('critère 3 : given « Mesure d’audience (Analytics) » est désactivé, 
   expect((await consentements(uid)).video).toBe(false);
 });
 
-test('critère 4 : given « Lecteurs vidéo tiers » est désactivé, when j\'ouvre une fiche animation, then aucun lecteur ni aucune requête YouTube, Vimeo ou Dailymotion n\'est chargé', async ({ page }) => {
+test('critère 4 : given « Lecteurs vidéo tiers » est désactivé, when j\'ouvre la vidéo du geste, then aucun lecteur ni aucune requête YouTube, Vimeo ou Dailymotion n\'est chargé', async ({ page }) => {
   const urls = enregistrerRequetes(page);
   await avecProfil(page, false, false);
   await ouvrirConsentements(page);
   await expect(interrupteur(page, VIDEO)).not.toBeChecked();
 
   await ouvrirEcran(page, 'Conseil');
-  const carte = coupUn(page);
-  await carte.click();
-  await page.getByRole('button', { name: "Voir l'animation" }).click();
+  await ouvrirLaVideoDuGeste(page);
   await expect(page.getByText('Le geste', { exact: true })).toBeVisible();
 
   expect(versDomaines(urls, DOMAINES_VIDEO)).toEqual([]);

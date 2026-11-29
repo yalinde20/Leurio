@@ -28,7 +28,7 @@ const sandre: Espece = {
 };
 
 const animation = (id: string, rythme: 'lent' | 'moyen' | 'rapide', difficulte: 1 | 2 | 3): Animation =>
-  ({ id, nom: id, geste: 'Geste.', vitesse: rythme, erreurAEviter: 'Rien.', difficulte, videos: [], rythme, ...FICHE }) as Animation;
+  ({ id, nom: id, geste: 'Geste.', vitesse: rythme, erreurAEviter: 'Rien.', difficulte, etapes: [], trajectoire: '', videos: [], rythme, ...FICHE }) as Animation;
 
 const type = (techniques: string[]): TypeLeurre => ({
   id: 'shad',
