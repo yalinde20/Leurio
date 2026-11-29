@@ -4,10 +4,10 @@
  *
  * Contrat du DOM (neutre sur les balises autres que ceux-ci) :
  *  - Chargement (premier instantané pas encore arrivé) : « Chargement de ta boîte… ». Boîte vide : « Ta boîte est vide. » et un
- *    `button` (ou `ion-button`) « Ajouter un leurre ». Sinon, ce bouton reste en haut de la liste.
- *  - La liste : des `li` (un par leurre, le plus récent d'abord) qui portent le nom du type (CatalogService.typesDeLeurres(), par `id`),
- *    la ligne « 10 cm · 12 g · gardon », la marque si elle existe, et « Pas encore synchronisé : il le sera au retour du réseau. »
- *    seulement si `enAttente`.
+ *    `button` (ou `ion-button`) « Ajouter un leurre ». Sinon, ce bouton (« Ajouter », d'`aria-label` « Ajouter un leurre ») reste en haut.
+ *  - La boîte : des `button.tuile` (un par leurre, le plus récent d'abord) qui portent le nom du type (CatalogService.typesDeLeurres(), par
+ *    `id`) ; la taille, le poids, la couleur et la marque se lisent dans le formulaire (US 298). « Pas encore synchronisé : il le sera au
+ *    retour du réseau. » et la classe `sync` seulement si `enAttente`.
  *  - Au toucher du bouton : un élément `[role="dialog"]` (dans la page, plein écran, comme les feuilles des US 83/87) contenant un titre
  *    « Ajouter un leurre », un `button` « Annuler » et un `button` « Enregistrer ». Contrôles trouvés par leur libellé (`aria-label`,
  *    `label[for]` ou `label` englobant) : « Type » (`select` : une `option` par type du contenu, dans l'ordre, plus éventuellement une
@@ -91,7 +91,7 @@ const boutons = (racine: ParentNode) => [...racine.querySelectorAll<HTMLElement>
 const dialogue = (page: HTMLElement) => page.querySelector<HTMLElement>('[role="dialog"]');
 const bouton = (racine: ParentNode, texte: string) => boutons(racine).find((b) => compact(b.textContent) === compact(texte));
 const boutonAjout = (page: HTMLElement) => {
-  const b = boutons(page).find((x) => !x.closest('[role="dialog"]') && compact(x.textContent) === compact('Ajouter un leurre'));
+  const b = boutons(page).find((x) => !x.closest('[role="dialog"]') && compact(x.getAttribute('aria-label') ?? x.textContent) === compact('Ajouter un leurre'));
   if (!b) throw new Error('Aucun bouton « Ajouter un leurre » hors du formulaire');
   return b;
 };
@@ -155,7 +155,7 @@ const doc = (id: string, createdAt: number, extra: Record<string, unknown> = {},
   enAttente,
   data: { typeId: 'shad', tailleCm: 10, poidsG: 12, couleur: 'gardon', marque: '', createdAt, ...extra },
 });
-const lignes = (page: HTMLElement) => [...page.querySelectorAll<HTMLElement>('li')];
+const tuiles = (page: HTMLElement) => [...page.querySelectorAll<HTMLElement>('button.tuile')];
 
 describe('BoitePage : ajouter un leurre (US 99)', () => {
   it('given le premier instantané n\'est pas arrivé, when j\'ouvre l\'onglet « Boîte », then « Chargement de ta boîte… » s\'affiche à la place de l\'état vide', async () => {
@@ -206,7 +206,7 @@ describe('BoitePage : ajouter un leurre (US 99)', () => {
     expect(noms).toEqual((typesReels as { nom: string }[]).map((t) => t.nom));
   });
 
-  it('given le formulaire rempli avec un type, 10 cm, 12 g et la couleur gardon, when je touche « Enregistrer », then le leurre apparaît dans la liste avec son type, sa taille, son poids, sa couleur et sa marque, et il est écrit dans la boîte', async () => {
+  it('given le formulaire rempli avec un type, 10 cm, 12 g et la couleur gardon, when je touche « Enregistrer », then le leurre apparaît dans la boîte avec son type, et il est écrit dans la boîte avec sa taille, son poids, sa couleur et sa marque', async () => {
     const env = await afficher();
     await ouvrir(env);
     await remplir(env, { ...SHAD_10_12, 'Marque (facultatif)': 'Sakura' });
@@ -216,10 +216,8 @@ describe('BoitePage : ajouter un leurre (US 99)', () => {
     expect(env.ecritures[0]).toMatchObject({ typeId: 'shad', tailleCm: 10, poidsG: 12, couleur: 'gardon', marque: 'Sakura' });
     expect(typeof env.ecritures[0]['createdAt']).toBe('number');
     expect(dialogue(env.page)).toBeNull();
-    const [leurre] = lignes(env.page);
+    const [leurre] = tuiles(env.page);
     expect(compact(leurre.textContent)).toContain(compact('Shad'));
-    expect(compact(leurre.textContent)).toContain(compact('10 cm · 12 g · gardon'));
-    expect(compact(leurre.textContent)).toContain(compact('Sakura'));
     expect(compact(env.page.textContent)).not.toContain(compact('Ta boîte est vide.'));
   });
 
@@ -231,15 +229,14 @@ describe('BoitePage : ajouter un leurre (US 99)', () => {
     expect(env.ecritures[0]['tailleCm']).toBe(12.5);
   });
 
-  it('given deux leurres, when je regarde la liste, then le plus récent est en premier, sans marque il n\'y a pas de ligne de marque, et le bouton « Ajouter un leurre » reste au-dessus de la liste', async () => {
+  it('given deux leurres, when je regarde la liste, then le plus récent est en premier et le bouton « Ajouter » reste au-dessus des tuiles', async () => {
     const env = await afficher({
       initiaux: [doc('vieux', 1000, { typeId: 'cuiller', tailleCm: 4, poidsG: 5, couleur: 'argent' }), doc('recent', 2000, { marque: 'Sakura' })],
     });
-    const l = lignes(env.page);
+    const l = tuiles(env.page);
     expect(l).toHaveLength(2);
     expect(compact(l[0].textContent)).toContain(compact('Shad'));
-    expect(compact(l[0].textContent)).toContain(compact('Sakura'));
-    expect(compact(l[1].textContent)).toBe(compact('Cuillère tournante4 cm · 5 g · argent'));
+    expect(compact(l[1].textContent)).toBe(compact('Cuillère tournante'));
     const ajout = boutonAjout(env.page);
     expect(ajout.compareDocumentPosition(l[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -294,15 +291,17 @@ describe('BoitePage : ajouter un leurre (US 99)', () => {
     await remplir(env, { ...SHAD_10_12, Type: 'Jig à jupe', Couleur: 'noir' });
     await enregistrer(env);
 
-    const l = lignes(env.page);
+    const l = tuiles(env.page);
     expect(l).toHaveLength(2);
     expect(compact(l[0].textContent)).toContain(compact('Jig à jupe'));
-    expect(compact(l[0].textContent)).toContain(mention);
-    expect(compact(l[1].textContent)).not.toContain(mention);
+    expect(l[0].classList.contains('sync')).toBe(true);
+    expect(compact(env.page.textContent)).toContain(mention);
+    expect(l[1].classList.contains('sync')).toBe(false);
 
     env.synchroniser();
     await env.stabiliser();
     expect(compact(env.page.textContent)).not.toContain(mention);
-    expect(lignes(env.page)).toHaveLength(2);
+    expect(tuiles(env.page)).toHaveLength(2);
+    expect(tuiles(env.page).some((t) => t.classList.contains('sync'))).toBe(false);
   });
 });

@@ -6,7 +6,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { lireThemes } from './tokens';
 import { attendreFirebase, estLocal } from './firebase-helpers';
 import { onboardingTermine } from './onboarding-helpers';
-import { ouvrirEcran } from './dock-helpers';
+import { ouvrirEcran, titreVisible } from './dock-helpers';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -30,7 +30,7 @@ async function boiteAvecShad(page: Page): Promise<void> {
   const lireUid = () => page.evaluate(() => (((window as any).leurioFirebase.auth.currentUser?.uid ?? null) as string | null));
   await expect.poll(lireUid, { timeout: 20_000 }).not.toBeNull();
   await ouvrirEcran(page, 'Boîte');
-  await expect(page.locator('ion-toolbar ion-title:visible')).toHaveText('Boîte');
+  await expect(titreVisible(page)).toHaveText('Ma boîte');
   await page.getByRole('button', { name: 'Ajouter un leurre', exact: true }).click();
   await formulaire(page).getByLabel('Type').selectOption({ label: 'Shad' });
   await formulaire(page).getByLabel('Taille (cm)').fill('10');
@@ -40,11 +40,11 @@ async function boiteAvecShad(page: Page): Promise<void> {
   await expect(formulaire(page)).toHaveCount(0);
 }
 
-const pictogramme = (page: Page) => page.locator('li [role="img"][aria-label="Souples"]');
+const pictogramme = (page: Page) => page.locator('button.tuile [role="img"][aria-label="Souples"]');
 
 test('US 293 critère 2 : given un leurre de la famille « Souples » sans photo dans la boîte, when on affiche l\'écran Boîte, then le pictogramme des souples apparaît avec le nom accessible « Souples »', async ({ page }) => {
   await boiteAvecShad(page);
-  await expect(page.locator('li img[alt="Photo du leurre"]')).toHaveCount(0);
+  await expect(page.locator('button.tuile img[alt="Photo du leurre"]')).toHaveCount(0);
   await expect(page.getByRole('img', { name: 'Souples', exact: true })).toBeVisible();
   await expect(pictogramme(page)).toHaveCount(1);
   await expect(pictogramme(page).locator('path, line, circle, rect, polyline, polygon, ellipse').first()).toBeAttached();

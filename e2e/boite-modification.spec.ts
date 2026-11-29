@@ -3,7 +3,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { EMULATEURS, PROJET, attendreFirebase, estLocal } from './firebase-helpers';
 import { onboardingTermine } from './onboarding-helpers';
-import { ouvrirEcran } from './dock-helpers';
+import { ouvrirEcran, titreVisible } from './dock-helpers';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -21,7 +21,7 @@ async function ouvrirBoite(page: Page): Promise<string> {
   await expect.poll(lireUid, { timeout: 20_000 }).not.toBeNull();
   const uid = (await lireUid())!;
   await ouvrirEcran(page, 'Boîte');
-  await expect(page.locator('ion-toolbar ion-title:visible')).toHaveText('Boîte');
+  await expect(titreVisible(page)).toHaveText('Ma boîte');
   return uid;
 }
 
@@ -47,14 +47,14 @@ async function ajouterUnLeurre(page: Page, uid: string) {
   await expect.poll(async () => (await leurresSurEmulateur(uid)).length, { timeout: 20_000 }).toBe(1);
 }
 
-const ligneTouchable = (page: Page) => page.locator('li button').first();
+const tuile = (page: Page) => page.locator('button.tuile').first();
 
-test('critères 1 et 2 : given un leurre dans ma boîte, when je le touche, change sa taille et touche « Enregistrer », then la liste montre la nouvelle taille et le document est mis à jour', async ({ page }) => {
+test('critères 1 et 2 : given un leurre dans ma boîte, when je le touche, change sa taille et touche « Enregistrer », then le formulaire rouvert montre la nouvelle taille et le document est mis à jour', async ({ page }) => {
   const uid = await ouvrirBoite(page);
   await ajouterUnLeurre(page, uid);
   const avant = (await leurresSurEmulateur(uid))[0];
 
-  await ligneTouchable(page).click();
+  await tuile(page).click();
   await expect(formulaire(page)).toContainText('Modifier le leurre');
   await expect(formulaire(page).getByLabel('Taille (cm)')).toHaveValue('10');
   await expect(formulaire(page).getByLabel('Couleur')).toHaveValue('gardon');
@@ -64,7 +64,11 @@ test('critères 1 et 2 : given un leurre dans ma boîte, when je le touche, chan
   await formulaire(page).getByRole('button', { name: 'Enregistrer', exact: true }).click();
 
   await expect(formulaire(page)).toHaveCount(0);
-  await expect(page.locator('li').first()).toContainText('12 cm · 12 g · gardon');
+  await expect(tuile(page)).toContainText('Shad');
+  await tuile(page).click();
+  await expect(formulaire(page).getByLabel('Taille (cm)')).toHaveValue('12');
+  await formulaire(page).getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(formulaire(page)).toHaveCount(0);
   await expect
     .poll(async () => Number((await leurresSurEmulateur(uid))[0]['tailleCm'].integerValue ?? (await leurresSurEmulateur(uid))[0]['tailleCm'].doubleValue), { timeout: 20_000 })
     .toBe(12);
@@ -76,35 +80,34 @@ test('critères 3, 4 et 5 : given le formulaire d\'un leurre, when je touche « 
   const uid = await ouvrirBoite(page);
   await ajouterUnLeurre(page, uid);
 
-  await ligneTouchable(page).click();
+  await tuile(page).click();
   await formulaire(page).getByRole('button', { name: 'Supprimer', exact: true }).click();
   const confirmation = page.locator('[role="alertdialog"]');
   await expect(confirmation).toContainText('Supprimer ce leurre ?');
   await confirmation.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(confirmation).toHaveCount(0);
-  await expect(page.locator('li')).toHaveCount(1);
+  await expect(page.locator('button.tuile')).toHaveCount(1);
   expect((await leurresSurEmulateur(uid)).length).toBe(1);
 
   await formulaire(page).getByRole('button', { name: 'Supprimer', exact: true }).click();
   await confirmation.getByRole('button', { name: 'Supprimer', exact: true }).click();
   await expect(formulaire(page)).toHaveCount(0);
-  await expect(page.locator('li')).toHaveCount(0);
+  await expect(page.locator('button.tuile')).toHaveCount(0);
   await expect(page.getByText('Ta boîte est vide.')).toBeVisible();
   await expect.poll(async () => (await leurresSurEmulateur(uid)).length, { timeout: 20_000 }).toBe(0);
 });
 
-test('critère 6 : given je n\'ai pas de réseau, when je modifie un leurre, then la liste change tout de suite avec « Pas encore synchronisé… » et la modification est synchronisée au retour du réseau', async ({ page, context }) => {
+test('critère 6 : given je n\'ai pas de réseau, when je modifie un leurre, then sa tuile le signale tout de suite avec « Pas encore synchronisé… » et la modification est synchronisée au retour du réseau', async ({ page, context }) => {
   test.setTimeout(90_000);
   const uid = await ouvrirBoite(page);
   await ajouterUnLeurre(page, uid);
 
   await context.setOffline(true);
-  await ligneTouchable(page).click();
+  await tuile(page).click();
   await formulaire(page).getByLabel('Taille (cm)').fill('12');
   await formulaire(page).getByRole('button', { name: 'Enregistrer', exact: true }).click();
-  const ligne = page.locator('li').first();
-  await expect(ligne).toContainText('12 cm · 12 g · gardon');
-  await expect(ligne).toContainText('Pas encore synchronisé : il le sera au retour du réseau.');
+  await expect(tuile(page)).toHaveClass(/\bsync\b/);
+  await expect(page.getByText('Pas encore synchronisé : il le sera au retour du réseau.')).toBeVisible();
 
   await context.setOffline(false);
   await expect
@@ -113,7 +116,8 @@ test('critère 6 : given je n\'ai pas de réseau, when je modifie un leurre, the
       return Number(t.integerValue ?? t.doubleValue);
     }, { timeout: 30_000 })
     .toBe(12);
-  await expect(ligne).not.toContainText('Pas encore synchronisé');
+  await expect(tuile(page)).not.toHaveClass(/\bsync\b/);
+  await expect(page.getByText('Pas encore synchronisé : il le sera au retour du réseau.')).toHaveCount(0);
 });
 
 test('critère 6 : given je n\'ai pas de réseau, when je supprime un leurre, then il disparaît tout de suite et son document est supprimé au retour du réseau', async ({ page, context }) => {
@@ -122,10 +126,10 @@ test('critère 6 : given je n\'ai pas de réseau, when je supprime un leurre, th
   await ajouterUnLeurre(page, uid);
 
   await context.setOffline(true);
-  await ligneTouchable(page).click();
+  await tuile(page).click();
   await formulaire(page).getByRole('button', { name: 'Supprimer', exact: true }).click();
   await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Supprimer', exact: true }).click();
-  await expect(page.locator('li')).toHaveCount(0);
+  await expect(page.locator('button.tuile')).toHaveCount(0);
 
   await context.setOffline(false);
   await expect.poll(async () => (await leurresSurEmulateur(uid)).length, { timeout: 30_000 }).toBe(0);

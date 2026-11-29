@@ -60,7 +60,7 @@ test('given un leurre avec photo, when je touche « Retirer la photo » puis « 
   await expect.poll(async () => (await leurres())[0]?.['photoUrl']?.stringValue, { timeout: 20_000 }).toBeTruthy();
   expect(await fichiers()).toBe(1);
 
-  await page.locator('li button').first().click();
+  await page.locator('button.tuile').first().click();
   await formulaire.getByRole('button', { name: 'Retirer la photo', exact: true }).click();
   await formulaire.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(formulaire).toHaveCount(0, { timeout: 30_000 });
@@ -68,5 +68,5 @@ test('given un leurre avec photo, when je touche « Retirer la photo » puis « 
   await expect.poll(async () => Object.keys((await leurres())[0] ?? {}).includes('photoUrl'), { timeout: 20_000 }).toBe(false);
   expect(Object.keys((await leurres())[0])).toContain('typeId');
   await expect.poll(fichiers, { timeout: 20_000 }).toBe(0);
-  await expect(page.locator('li img')).toHaveCount(0);
+  await expect(page.locator('button.tuile img')).toHaveCount(0);
 });

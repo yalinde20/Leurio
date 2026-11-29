@@ -55,10 +55,10 @@ test('given je n\'ai pas de réseau, when je supprime un leurre qui a une photo,
   await expect.poll(async () => (await leurresSurEmulateur(uid)).length, { timeout: 20_000 }).toBe(1);
 
   await context.setOffline(true);
-  await page.locator('li button').first().click();
+  await page.locator('button.tuile').first().click();
   await formulaire(page).getByRole('button', { name: 'Supprimer', exact: true }).click();
   await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Supprimer', exact: true }).click();
-  await expect(page.locator('li')).toHaveCount(0, { timeout: 5_000 });
+  await expect(page.locator('button.tuile')).toHaveCount(0, { timeout: 5_000 });
   await expect(formulaire(page)).toHaveCount(0, { timeout: 5_000 });
 
   // Le réseau est toujours coupé : un nouveau leurre s'enregistre et le formulaire se ferme sans attendre la suppression du fichier.
@@ -69,7 +69,7 @@ test('given je n\'ai pas de réseau, when je supprime un leurre qui a une photo,
   await formulaire(page).getByLabel('Couleur').fill('perche');
   await formulaire(page).getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(formulaire(page)).toHaveCount(0, { timeout: 5_000 });
-  await expect(page.locator('li')).toHaveCount(1);
+  await expect(page.locator('button.tuile')).toHaveCount(1);
 
   await context.setOffline(false);
   await expect.poll(async () => (await leurresSurEmulateur(uid)).length, { timeout: 30_000 }).toBe(1);

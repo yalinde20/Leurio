@@ -4,7 +4,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { EMULATEURS, PROJET, attendreFirebase, estLocal } from './firebase-helpers';
 import { onboardingTermine } from './onboarding-helpers';
-import { ouvrirEcran } from './dock-helpers';
+import { ouvrirEcran, titreVisible } from './dock-helpers';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -23,7 +23,7 @@ async function ouvrirBoite(page: Page): Promise<string> {
   await expect.poll(lireUid, { timeout: 20_000 }).not.toBeNull();
   const uid = (await lireUid())!;
   await ouvrirEcran(page, 'Boîte');
-  await expect(page.locator('ion-toolbar ion-title:visible')).toHaveText('Boîte');
+  await expect(titreVisible(page)).toHaveText('Ma boîte');
   return uid;
 }
 
@@ -52,17 +52,14 @@ test('critère 1 : given ma boîte est vide, when j\'ouvre l\'onglet « Boîte �
   await expect(page.getByRole('button', { name: 'Ajouter un leurre', exact: true })).toBeVisible();
 });
 
-test('critère 3 : given le formulaire rempli (type, 10 cm, 12 g, gardon), when je touche « Enregistrer », then le leurre est dans la liste et users/{uid}/tackleBox contient typeId, tailleCm, poidsG, couleur, marque et createdAt', async ({ page }) => {
+test('critère 3 : given le formulaire rempli (type, 10 cm, 12 g, gardon), when je touche « Enregistrer », then sa tuile est dans la boîte et users/{uid}/tackleBox contient typeId, tailleCm, poidsG, couleur, marque et createdAt', async ({ page }) => {
   const uid = await ouvrirBoite(page);
   await page.getByRole('button', { name: 'Ajouter un leurre', exact: true }).click();
   await remplir(page);
   await formulaire(page).getByRole('button', { name: 'Enregistrer', exact: true }).click();
 
   await expect(formulaire(page)).toHaveCount(0);
-  const ligne = page.locator('li').first();
-  await expect(ligne).toContainText('Shad');
-  await expect(ligne).toContainText('10 cm · 12 g · gardon');
-  await expect(ligne).toContainText('Sakura');
+  await expect(page.locator('button.tuile').first()).toContainText('Shad');
 
   await expect.poll(async () => (await leurresSurEmulateur(uid)).length, { timeout: 20_000 }).toBe(1);
   const champs = (await leurresSurEmulateur(uid))[0];
@@ -92,13 +89,15 @@ test('critère 6 : given je n\'ai pas de réseau, when j\'enregistre un leurre, 
   await remplir(page, 'noir');
   await formulaire(page).getByRole('button', { name: 'Enregistrer', exact: true }).click();
 
-  const ligne = page.locator('li').first();
-  await expect(ligne).toContainText('10 cm · 12 g · noir');
-  await expect(ligne).toContainText('Pas encore synchronisé : il le sera au retour du réseau.');
+  const tuile = page.locator('button.tuile').first();
+  await expect(tuile).toContainText('Shad');
+  await expect(tuile).toHaveClass(/\bsync\b/);
+  await expect(page.getByText('Pas encore synchronisé : il le sera au retour du réseau.')).toBeVisible();
 
   await context.setOffline(false);
   await expect.poll(async () => (await leurresSurEmulateur(uid)).length, { timeout: 30_000 }).toBe(1);
-  await expect(ligne).not.toContainText('Pas encore synchronisé');
+  await expect(tuile).not.toHaveClass(/\bsync\b/);
+  await expect(page.getByText('Pas encore synchronisé : il le sera au retour du réseau.')).toHaveCount(0);
 });
 
 test('critère 8 : given l\'onglet « Boîte » ou le formulaire affiché, when on mesure ses boutons, then chaque bouton mesure au moins 48 × 48 px', async ({ page }) => {
@@ -115,7 +114,7 @@ test('critère 8 : given l\'onglet « Boîte » ou le formulaire affiché, when 
       expect(boite!.width, `largeur de « ${nom} » (${contexte})`).toBeGreaterThanOrEqual(48);
     }
   };
-  // Hors barre d'onglets (testée par l'US des onglets) : l'écran vide, la liste, puis le formulaire.
+  // Hors dock (testé par l'US 294) : l'écran vide, les tuiles avec le haut et le bas de l'écran, puis le formulaire.
   await mesurer(page.locator('ion-content:visible'), 'boîte vide');
   await page.getByRole('button', { name: 'Ajouter un leurre', exact: true }).click();
   await expect(formulaire(page)).toBeVisible();
@@ -123,5 +122,6 @@ test('critère 8 : given l\'onglet « Boîte » ou le formulaire affiché, when 
   await remplir(page);
   await formulaire(page).getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(formulaire(page)).toHaveCount(0);
-  await mesurer(page.locator('ion-content:visible'), 'liste');
+  await mesurer(page.locator('ion-content:visible'), 'tuiles');
+  await mesurer(page.locator('ion-header:visible, ion-footer:visible'), 'haut et bas de la boîte');
 });

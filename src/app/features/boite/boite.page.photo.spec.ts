@@ -1,6 +1,6 @@
 /*
  * US 102 : ajouter une photo à un leurre. Maquette : docs/maquettes/us-102-photo-leurre.html (référence de tous les textes).
- * Contrat du formulaire et de la liste : voir boite.page.ajout.spec.ts et boite.page.modification.spec.ts.
+ * Contrat du formulaire et des tuiles (US 298) : voir boite.page.ajout.spec.ts et boite.page.modification.spec.ts.
  *
  * Contrat ajouté par l'US 102 :
  *  - src/app/core/data/photo-leurre.ts exporte `OriginePhoto` ('camera' | 'galerie'), `AccesPhotoRefuse` (Error lancée quand
@@ -14,7 +14,7 @@
  *    « Choisir dans la galerie » et « Annuler ». Photo choisie : une `img` alt « Photo du leurre » remplace le bouton, avec les
  *    `button` « Changer la photo » et « Retirer la photo ». Rien n'est envoyé avant « Enregistrer ». Pendant l'envoi, « Enregistrer »
  *    est désactivé et se lit « Envoi de la photo… ».
- *  - Liste : un leurre qui a `photoUrl` montre une `img` alt « Photo du leurre », `src` = photoUrl, dans son `li` ; sans photo, aucune `img`.
+ *  - Boîte : un leurre qui a `photoUrl` montre une `img` alt « Photo du leurre », `src` = photoUrl, dans sa `button.tuile` (à la place du pictogramme) ; sans photo, aucune `img`.
  *  - Messages `[role="alert"]` : « Accès à l'appareil photo refusé. », « Photo indisponible hors ligne : ajoute-la plus tard. »,
  *    « Impossible d'envoyer la photo. Réessaie. » (le formulaire reste ouvert, rien n'est écrit).
  */
@@ -114,7 +114,7 @@ async function afficher({ initiaux = [], enLigne = true, choix = 'photo', echecE
 type Env = Awaited<ReturnType<typeof afficher>>;
 
 const boutons = (racine: ParentNode) => [...racine.querySelectorAll<HTMLElement>('button, ion-button')];
-const lignes = (page: HTMLElement) => [...page.querySelectorAll<HTMLElement>('li')];
+const tuiles = (page: HTMLElement) => [...page.querySelectorAll<HTMLElement>('button.tuile')];
 
 /** Le formulaire : le `[role="dialog"]` qui contient le champ « Couleur » (la feuille de choix de photo n'en contient pas). */
 function formulaire(page: HTMLElement): HTMLElement {
@@ -151,7 +151,7 @@ async function cliquer(env: Env, b: HTMLElement | undefined, nom: string): Promi
   await env.stabiliser();
 }
 async function ouvrirAjout(env: Env): Promise<void> {
-  const b = boutons(env.page).find((x) => !x.closest('[role="dialog"]') && compact(x.textContent) === compact('Ajouter un leurre'));
+  const b = boutons(env.page).find((x) => !x.closest('[role="dialog"]') && compact(x.getAttribute('aria-label') ?? x.textContent) === compact('Ajouter un leurre'));
   await cliquer(env, b, 'Ajouter un leurre');
 }
 async function remplir(env: Env): Promise<void> {
@@ -241,7 +241,7 @@ describe('BoitePage : photo d\'un leurre (US 102)', () => {
     expect(boutonForm(env.page, 'Ajouter une photo')).toBeTruthy();
   });
 
-  it('critère 2 : given j\'ai choisi une photo et enregistré le leurre, when la liste s\'affiche, then la photo apparaît en vignette sur le leurre et son document contient photoUrl', async () => {
+  it('critère 2 : given j\'ai choisi une photo et enregistré le leurre, when la boîte s\'affiche, then la photo apparaît dans la tuile du leurre et son document contient photoUrl', async () => {
     const env = await afficher();
     await ouvrirAjout(env);
     await remplir(env);
@@ -253,16 +253,16 @@ describe('BoitePage : photo d\'un leurre (US 102)', () => {
     expect(env.envois[0].uid).toBe('u1');
     expect(env.ecritures).toHaveLength(1);
     expect(env.ecritures[0]['photoUrl']).toBe(URL_NOUVELLE);
-    const l = lignes(env.page);
+    const l = tuiles(env.page);
     expect(l).toHaveLength(1);
     const vignette = l[0].querySelector<HTMLImageElement>('img[alt="Photo du leurre"]');
     expect(vignette).not.toBeNull();
     expect(vignette!.getAttribute('src')).toBe(URL_NOUVELLE);
   });
 
-  it('critère 2 : given un leurre sans photo et un autre avec, when la liste s\'affiche, then seul celui qui a photoUrl montre une vignette', async () => {
+  it('critère 2 : given un leurre sans photo et un autre avec, when la boîte s\'affiche, then seule sa tuile montre une photo', async () => {
     const env = await afficher({ initiaux: [doc('avec', 2000, { photoUrl: URL_ANCIENNE }), doc('sans', 1000)] });
-    const l = lignes(env.page);
+    const l = tuiles(env.page);
     expect(l).toHaveLength(2);
     expect(l[0].querySelector('img')?.getAttribute('src')).toBe(URL_ANCIENNE);
     expect(l[0].querySelector('img')?.getAttribute('alt')).toBe('Photo du leurre');
@@ -304,23 +304,23 @@ describe('BoitePage : photo d\'un leurre (US 102)', () => {
 
   it('critère 2 : given un leurre avec photo, when j\'ouvre son formulaire, then la photo actuelle s\'affiche avec « Changer la photo » et « Retirer la photo »', async () => {
     const env = await afficher({ initiaux: [doc('a', 1000, { photoUrl: URL_ANCIENNE })] });
-    await cliquer(env, lignes(env.page)[0].querySelector<HTMLElement>('button')!, 'ligne');
+    await cliquer(env, tuiles(env.page)[0], 'tuile');
     expect(apercu(env.page)?.getAttribute('src')).toBe(URL_ANCIENNE);
     expect(boutonForm(env.page, 'Changer la photo')).toBeTruthy();
     expect(boutonForm(env.page, 'Retirer la photo')).toBeTruthy();
     expect(boutonForm(env.page, 'Ajouter une photo')).toBeUndefined();
   });
 
-  it('critère 5 : given un leurre avec photo, when je retire la photo et j\'enregistre, then l\'ancien fichier est supprimé du stockage et la liste n\'a plus de vignette', async () => {
+  it('critère 5 : given un leurre avec photo, when je retire la photo et j\'enregistre, then l\'ancien fichier est supprimé du stockage et sa tuile n\'a plus de photo', async () => {
     const env = await afficher({ initiaux: [doc('a', 1000, { photoUrl: URL_ANCIENNE })] });
-    await cliquer(env, lignes(env.page)[0].querySelector<HTMLElement>('button')!, 'ligne');
+    await cliquer(env, tuiles(env.page)[0], 'tuile');
     await cliquer(env, boutonForm(env.page, 'Retirer la photo'), 'Retirer la photo');
     await cliquer(env, boutonForm(env.page, 'Enregistrer'), 'Enregistrer');
 
     expect(env.suppressionsPhotos).toEqual([URL_ANCIENNE]);
     expect(env.modifications).toHaveLength(1);
     expect(env.modifications[0].data['photoUrl']).not.toBe(URL_ANCIENNE);
-    expect(lignes(env.page)[0].querySelector('img')).toBeNull();
+    expect(tuiles(env.page)[0].querySelector('img')).toBeNull();
   });
 
   it('critère 4 : given j\'ai refusé l\'accès à l\'appareil photo, when je touche « Ajouter une photo » puis « Prendre une photo », then « Accès à l\'appareil photo refusé. » s\'affiche et je peux enregistrer le leurre sans photo', async () => {
@@ -338,8 +338,8 @@ describe('BoitePage : photo d\'un leurre (US 102)', () => {
     expect(env.envois).toEqual([]);
     expect(env.ecritures).toHaveLength(1);
     expect(env.ecritures[0]['photoUrl'] ?? '').toBe('');
-    expect(lignes(env.page)).toHaveLength(1);
-    expect(lignes(env.page)[0].querySelector('img')).toBeNull();
+    expect(tuiles(env.page)).toHaveLength(1);
+    expect(tuiles(env.page)[0].querySelector('img')).toBeNull();
   });
 
   it('given je suis hors ligne, when je touche « Ajouter une photo », then « Photo indisponible hors ligne : ajoute-la plus tard. » remplace le choix et le leurre reste enregistrable', async () => {

@@ -1,296 +1,440 @@
 import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
-import { IonContent, IonHeader, IonTitle, IonToolbar } from '@ionic/angular';
-import { BoutonRetourComponent } from '../../shared/bouton-retour/bouton-retour.component';
-import { CatalogService, FamilleLeurre, TypeLeurre } from '../../core/data/catalog.service';
+import { Router } from '@angular/router';
+import { IonContent, IonFooter, IonHeader, IonToolbar } from '@ionic/angular';
+import { CatalogService, ElementKit, FamilleLeurre, TypeLeurre } from '../../core/data/catalog.service';
 import { EchecEnvoiPhoto } from '../../core/data/photo-leurre';
 import { Leurre, SaisieLeurre, TackleBoxService } from '../../core/data/tackle-box.service';
+import { trouverDansLaBoite } from '../../core/engine/matcher';
 import { PictogrammeFamilleComponent } from '../../shared/pictogramme-famille/pictogramme-famille.component';
-import { formaterLongueur, formaterPoids } from '../../shared/unites';
-import { UnitesService } from '../../shared/unites.service';
+import { ConseilDetailStore } from '../conseil/conseil-detail.store';
 import { KitDepartComponent } from './kit-depart.component';
 import { LeurreFormulaireComponent } from './leurre-formulaire.component';
 
+/**
+ * La boîte en tuiles (US 298, restyle des US 99 à 105) : une tuile par leurre, les coups n°1 à n°3 du moment repérés,
+ * la ligne du kit de départ fixée en bas. Maquette : docs/maquettes/us-298-la-boite-en-tuiles.html.
+ */
 @Component({
   selector: 'app-boite',
-  imports: [BoutonRetourComponent, IonHeader, IonToolbar, IonTitle, IonContent, LeurreFormulaireComponent, KitDepartComponent, PictogrammeFamilleComponent],
+  imports: [IonHeader, IonToolbar, IonContent, IonFooter, LeurreFormulaireComponent, KitDepartComponent, PictogrammeFamilleComponent],
   host: { class: 'ion-page' },
   styles: `
-    .contenu {
-      padding: 16px;
+    ion-toolbar {
+      --background: var(--lr-fond);
+      --border-width: 0;
+      --padding-start: 0;
+      --padding-end: 0;
     }
-    .chargement {
+    ion-content {
+      --background: var(--lr-fond);
+    }
+    svg {
+      flex: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .ic {
+      width: 20px;
+      height: 20px;
+      stroke-width: 1.75;
+    }
+    .lbl {
       margin: 0;
-      padding: 8px 0;
-      font-size: 16px;
+      font: 600 12px var(--lr-police-titre);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
       color: var(--lr-texte-secondaire);
     }
-    .erreur-lecture {
-      margin: 0;
-      padding: 8px 0;
-      font-size: 16px;
-      font-weight: 600;
-      color: var(--lr-danger);
+
+    /* Haut : retour, titre et nombre de leurres, bouton Ajouter. */
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 64px;
+      padding: 4px 20px 8px;
     }
+    .rond {
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 48px;
+      height: 48px;
+      padding: 0;
+      border: 1.5px solid var(--lr-bordure);
+      border-radius: 24px;
+      background: transparent;
+      color: var(--lr-texte);
+    }
+    .titre {
+      flex: 1;
+      min-width: 0;
+    }
+    h1 {
+      margin: 0;
+      font: 700 30px/32px var(--lr-police-titre);
+    }
+    .ajout {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 48px;
+      height: 48px;
+      padding: 0 14px;
+      border: 1.5px solid var(--lr-primaire);
+      border-radius: 14px;
+      background: transparent;
+      color: var(--lr-primaire);
+      font: 700 15px var(--lr-police-texte);
+    }
+
+    /* Filtres de famille : des onglets soulignés, ils défilent à l'horizontale. */
+    .filtres {
+      display: flex;
+      gap: 20px;
+      padding: 0 20px;
+      border-bottom: 1px solid var(--lr-bordure);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .filtre {
+      flex: none;
+      min-width: 48px;
+      height: 48px;
+      margin-bottom: -1px;
+      padding: 0 2px;
+      border: 0;
+      border-bottom: 3px solid transparent;
+      background: transparent;
+      color: var(--lr-texte-secondaire);
+      font: 600 15px var(--lr-police-texte);
+      white-space: nowrap;
+    }
+    .filtre[aria-checked='true'] {
+      border-bottom-color: var(--lr-primaire);
+      color: var(--lr-texte);
+      font-weight: 700;
+    }
+
+    /* Les tuiles. */
+    .defile {
+      padding: 14px 20px 20px;
+      color: var(--lr-texte);
+    }
+    .defile.plein {
+      height: 100%;
+      padding: 0;
+    }
+    .grille {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .tuile {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      min-height: 148px;
+      padding: 12px 10px;
+      border: 1px solid var(--lr-bordure);
+      border-radius: 16px;
+      background: var(--lr-surface);
+      color: var(--lr-texte);
+      font: inherit;
+      text-align: left;
+    }
+    .tuile.sync {
+      border-style: dashed;
+      border-color: var(--lr-texte-secondaire);
+    }
+    .tuile:focus-visible {
+      outline: 2px solid var(--lr-primaire);
+      outline-offset: 2px;
+    }
+    .tuile app-pictogramme-famille,
+    .photo {
+      flex: none;
+      width: 60px;
+      height: 60px;
+    }
+    .photo {
+      border: 1px solid var(--lr-bordure);
+      border-radius: 12px;
+      object-fit: cover;
+    }
+    .rang {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      font: 700 20px/1 var(--lr-police-titre);
+      color: var(--lr-primaire);
+    }
+    .att {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      display: flex;
+      color: var(--lr-texte-secondaire);
+    }
+    .att svg {
+      width: 16px;
+      height: 16px;
+    }
+    .rang ~ .att {
+      right: 36px;
+    }
+    .nom {
+      font: 700 15px/19px var(--lr-police-texte);
+    }
+    .fam {
+      font-size: 11.5px;
+    }
+    .legende,
+    .att-note {
+      margin: 12px 0 0;
+      font: 500 13px/18px var(--lr-police-texte);
+      color: var(--lr-texte-secondaire);
+    }
+    .legende b {
+      color: var(--lr-primaire);
+      font-weight: 700;
+    }
+    .att-note {
+      margin-top: 6px;
+    }
+
+    /* Pied : la ligne Kit de départ, toujours visible. */
+    .pied {
+      padding: 0 20px;
+      border-top: 1px solid var(--lr-bordure);
+    }
+    .kit {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-height: 56px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--lr-texte);
+      font: 500 15px/20px var(--lr-police-texte);
+      text-align: left;
+    }
+    .kit > span {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0 6px;
+    }
+    .kit b {
+      font-weight: 700;
+    }
+    .kit .sec {
+      color: var(--lr-texte-secondaire);
+    }
+    .kit .ok {
+      color: var(--lr-ok);
+      stroke-width: 2.2;
+    }
+
+    /* États : vide, famille sans leurre, chargement, erreur. */
     .vide {
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      min-height: 60%;
-      gap: 8px;
+      gap: 14px;
+      height: 100%;
+      box-sizing: border-box;
+      padding: 0 40px 60px;
       text-align: center;
     }
-    .vide p {
-      margin: 0;
-      font-size: 17px;
+    .vide .grand {
+      width: 72px;
+      height: 72px;
+      stroke: var(--lr-trait);
+      stroke-width: 1.4;
     }
-    .ajouter {
+    .vide p {
+      margin: 0 0 6px;
+      font: 700 28px/30px var(--lr-police-titre);
+    }
+    .bp,
+    .bs {
       display: flex;
       align-items: center;
       justify-content: center;
-      min-height: 48px;
-      padding: 0 24px;
-      border: none;
-      border-radius: 12px;
+      gap: 8px;
+      width: 100%;
+      min-height: 56px;
+      border-radius: 14px;
+      font: 700 17px var(--lr-police-texte);
+    }
+    .bp {
+      border: 0;
       background: var(--lr-primaire);
       color: var(--lr-sur-primaire);
-      font-family: inherit;
-      font-size: 17px;
-      font-weight: 600;
     }
-    .ajouter.haut {
-      width: 100%;
-      margin-bottom: 16px;
-    }
-    .ajouter.kit {
-      border: 1px solid var(--lr-primaire);
+    .bs {
+      border: 1.5px solid var(--lr-primaire);
       background: transparent;
       color: var(--lr-primaire);
     }
-    .ajouter.kit.haut {
-      margin-top: -8px;
-    }
-    .liste {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .leurre {
-      position: relative;
-      padding: 0 40px 12px 16px;
-      border: 1px solid var(--lr-bordure);
-      border-radius: 16px;
-      background: var(--lr-surface);
-      color: var(--lr-texte);
-    }
-    .leurre:has(.toucher:active) {
-      background: var(--lr-sable);
-    }
-    .leurre::after {
-      content: '›';
-      position: absolute;
-      top: 50%;
-      right: 16px;
-      transform: translateY(-50%);
-      font-size: 22px;
-      color: var(--lr-texte-secondaire);
-    }
-    .toucher {
-      display: flex;
-      align-items: center;
-      width: 100%;
-      min-height: 48px;
-      padding: 0;
-      border: none;
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      text-align: left;
-    }
-    .toucher::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      border-radius: 16px;
-    }
-    .toucher:focus-visible {
-      outline: none;
-    }
-    .toucher:focus-visible::after {
-      outline: 2px solid var(--lr-primaire);
-      outline-offset: 2px;
-    }
-    .avec-vignette {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 12px 40px 12px 12px;
-    }
-    .vignette {
-      flex: none;
-      width: 56px;
-      height: 56px;
-      border: 1px solid var(--lr-bordure);
-      border-radius: 10px;
-      object-fit: cover;
-    }
-    .vignette-famille {
-      flex: none;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 56px;
-      height: 56px;
-      border: 1px solid var(--lr-bordure);
-      border-radius: 12px;
-      background: var(--lr-sable);
-    }
-    .vignette-famille app-pictogramme-famille {
-      width: 46px;
-      height: 46px;
-    }
-    .corps {
-      flex: 1;
-      min-width: 0;
-    }
-    .leurre h3 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 700;
-    }
-    .leurre p {
-      margin: 0;
-    }
-    .details {
-      font-size: 16px;
-    }
-    .marque {
-      margin-top: 2px !important;
-      font-size: 15px;
-      color: var(--lr-texte-secondaire);
-    }
-    .filtre {
-      display: flex;
-      gap: 8px;
-      margin: 0 -16px 12px;
-      padding: 0 16px 4px;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-    .puce {
-      position: relative;
-      flex: none;
-      display: flex;
-      align-items: center;
-      min-height: 48px;
-      padding: 0 16px;
-      border: 1px solid var(--lr-bordure);
-      border-radius: 999px;
-      background: var(--lr-surface);
-      color: var(--lr-texte);
-      font-size: 16px;
-      font-weight: 500;
-      white-space: nowrap;
-    }
-    .puce.choisie {
-      border-color: var(--lr-primaire);
-      background: var(--lr-primaire);
-      color: var(--lr-sur-primaire);
-      font-weight: 600;
-    }
-    .puce input {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      margin: 0;
-      opacity: 0;
-      cursor: pointer;
-    }
-    .puce:has(input:focus-visible) {
-      outline: 2px solid var(--lr-primaire);
-      outline-offset: 2px;
-    }
     .aucun {
-      margin: 24px 0 0;
+      margin: 32px 0 0;
       text-align: center;
       font-size: 17px;
       color: var(--lr-texte-secondaire);
     }
-    .attente {
-      margin-top: 6px !important;
-      font-size: 14px;
+    .chargement {
+      min-height: 24px;
+      margin: 0 0 12px;
+      font: 600 15px var(--lr-police-texte);
       color: var(--lr-texte-secondaire);
+    }
+    .tuile.attente {
+      background-color: var(--lr-sable);
+      background-image: repeating-linear-gradient(135deg, var(--lr-bordure) 0 2px, transparent 2px 7px);
+    }
+    .erreur-lecture {
+      margin: 0;
+      padding: 8px 0;
+      font: 600 16px var(--lr-police-texte);
+      color: var(--lr-danger);
     }
   `,
   template: `
-    <ion-header>
+    @let leurres = lues();
+    <ion-header class="ion-no-border" [attr.inert]="feuilleOuverte() ? '' : null">
       <ion-toolbar>
-        <app-bouton-retour slot="start" libelle="Conseil" destination="/conseil" />
-        <ion-title>Boîte</ion-title>
+        <div class="bar">
+          <button type="button" class="rond" aria-label="Conseil" (click)="retour()">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+          </button>
+          <div class="titre">
+            <h1>Ma boîte</h1>
+            @if (nombre(); as n) {
+              <p class="lbl">{{ n }}</p>
+            }
+          </div>
+          @if (leurres && leurres.length > 0) {
+            <button #ajouter type="button" class="ajout" aria-label="Ajouter un leurre" (click)="ouvrir()">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              Ajouter
+            </button>
+          }
+        </div>
+        @if (leurres && leurres.length > 0 && famillesDuContenu().length > 0) {
+          <div class="filtres" role="radiogroup" aria-label="Famille">
+            @for (famille of optionsFamille(); track famille?.id ?? 'toutes') {
+              <button
+                type="button"
+                role="radio"
+                class="filtre"
+                [attr.aria-checked]="(famille?.id ?? null) === familleChoisie()"
+                (click)="familleChoisie.set(famille?.id ?? null)"
+              >
+                {{ famille?.nom ?? 'Toutes' }}
+              </button>
+            }
+          </div>
+        }
       </ion-toolbar>
     </ion-header>
-    <ion-content [attr.inert]="formulaireOuvert() || kitOuvert() ? '' : null">
-      <div class="contenu">
+    <ion-content [attr.inert]="feuilleOuverte() ? '' : null">
+      <div class="defile" [class.plein]="leurres?.length === 0">
         @if (boite.erreur()) {
           <p class="erreur-lecture" role="alert">Impossible de lire ta boîte. Réessaie plus tard.</p>
-        } @else if (boite.leurres(); as leurres) {
+        } @else if (leurres) {
           @if (leurres.length === 0) {
             <div class="vide">
+              <svg class="grand" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="8" width="18" height="12" rx="2.5" />
+                <path d="M9 8V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V8M3 13h18" />
+              </svg>
               <p>Ta boîte est vide.</p>
-              <button #ajouter type="button" class="ajouter" (click)="ouvrir()">Ajouter un leurre</button>
-              <button type="button" class="ajouter kit" (click)="ouvrirKit($event)">Kit de départ conseillé</button>
+              <button #ajouter type="button" class="bp" (click)="ouvrir()">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                Ajouter un leurre
+              </button>
+              <button type="button" class="bs" (click)="ouvrirKit($event)">Kit de départ conseillé</button>
             </div>
           } @else {
-            <button #ajouter type="button" class="ajouter haut" (click)="ouvrir()">Ajouter un leurre</button>
-            <button type="button" class="ajouter kit haut" (click)="ouvrirKit($event)">Kit de départ conseillé</button>
-            @if (famillesDuContenu().length > 0) {
-              <div class="filtre" role="radiogroup" aria-label="Famille">
-                @for (famille of optionsFamille(); track famille?.id ?? 'toutes') {
-                  <label class="puce" [class.choisie]="(famille?.id ?? null) === familleChoisie()">
-                    <input type="radio" name="famille" [checked]="(famille?.id ?? null) === familleChoisie()" (change)="familleChoisie.set(famille?.id ?? null)" />
-                    {{ famille?.nom ?? 'Toutes' }}
-                  </label>
-                }
-              </div>
-            }
             @let affiches = visibles(leurres);
             @if (affiches.length > 0) {
-              <ul class="liste">
+              <div class="grille">
                 @for (leurre of affiches; track leurre.id) {
-                  <li class="leurre" [class.avec-vignette]="leurre.photoUrl || familleDe(leurre.typeId)">
-                    @if (leurre.photoUrl) {
-                      <img class="vignette" [src]="leurre.photoUrl" alt="Photo du leurre" />
-                    } @else if (familleDe(leurre.typeId); as famille) {
-                      <span class="vignette-famille"><app-pictogramme-famille [famille]="famille" /></span>
+                  <button type="button" class="tuile" [class.sync]="leurre.enAttente" (click)="modifier(leurre)">
+                    @if (rangs().get(leurre.id); as rang) {
+                      <span class="rang" role="img" [attr.aria-label]="'Conseil numéro ' + rang">{{ rang < 10 ? '0' + rang : rang }}</span>
                     }
-                    <div class="corps">
-                      <h3>
-                        <button type="button" class="toucher" [attr.aria-describedby]="'details-' + leurre.id" (click)="modifier(leurre)">{{ nomDuType(leurre.typeId) }}</button>
-                      </h3>
-                      <p class="details" [id]="'details-' + leurre.id">{{ taille(leurre.tailleCm) }} · {{ poids(leurre.poidsG) }} · {{ leurre.couleur }}</p>
-                      @if (leurre.marque) {
-                        <p class="marque">{{ leurre.marque }}</p>
-                      }
-                      @if (leurre.enAttente) {
-                        <p class="attente">Pas encore synchronisé : il le sera au retour du réseau.</p>
-                      }
-                    </div>
-                  </li>
+                    @if (leurre.enAttente) {
+                      <span class="att" role="img" aria-label="Pas encore synchronisé">
+                        <svg viewBox="0 0 24 24" stroke-width="1.75"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                      </span>
+                    }
+                    @let famille = familleDe(leurre.typeId);
+                    @if (leurre.photoUrl) {
+                      <img class="photo" [src]="leurre.photoUrl" alt="Photo du leurre" />
+                    } @else if (famille) {
+                      <app-pictogramme-famille [famille]="famille" />
+                    }
+                    <span class="nom">{{ nomDuType(leurre.typeId) }}</span>
+                    @if (famille) {
+                      <span class="lbl fam">{{ famille.nom }}</span>
+                    }
+                  </button>
                 }
-              </ul>
+              </div>
+              @if (rangs().size > 0) {
+                <p class="legende"><b>01 02 03</b> : conseillés en ce moment.</p>
+              }
+              @if (attente(affiches)) {
+                <p class="att-note">Pas encore synchronisé : il le sera au retour du réseau.</p>
+              }
             } @else {
               <p class="aucun">Aucun leurre de cette famille.</p>
             }
           }
         } @else {
-          <p class="chargement">Chargement de ta boîte…</p>
+          <p class="chargement" role="status">Chargement de ta boîte…</p>
+          <div class="grille" aria-hidden="true">
+            @for (numero of [1, 2, 3, 4, 5, 6]; track numero) {
+              <div class="tuile attente"></div>
+            }
+          </div>
         }
       </div>
     </ion-content>
+    @if (leurres && leurres.length > 0) {
+      <ion-footer class="ion-no-border" [attr.inert]="feuilleOuverte() ? '' : null">
+        <ion-toolbar>
+          <div class="pied">
+            <button type="button" class="kit" (click)="ouvrirKit($event)">
+              <span>
+                @if (bilanKit(); as bilan) {
+                  @if (bilan.complet) {
+                    <svg class="ic ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  }
+                  <b>Kit de départ</b> · <span class="sec">{{ bilan.texte }}</span>
+                } @else {
+                  <b>Kit de départ</b>
+                }
+              </span>
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            </button>
+          </div>
+        </ion-toolbar>
+      </ion-footer>
+    }
     @if (formulaireOuvert()) {
       <app-leurre-formulaire
         [types]="types()"
@@ -312,18 +456,21 @@ import { LeurreFormulaireComponent } from './leurre-formulaire.component';
 export class BoitePage implements OnInit {
   protected readonly boite = inject(TackleBoxService);
   private readonly catalogue = inject(CatalogService);
-  private readonly unites = inject(UnitesService);
+  private readonly conseils = inject(ConseilDetailStore);
+  private readonly router = inject(Router);
 
   private readonly typesDuContenu = signal<TypeLeurre[]>([]);
   protected readonly types = computed(() => this.typesDuContenu().map(({ id, nom }) => ({ id, nom })));
   private readonly noms = computed(() => new Map(this.typesDuContenu().map((t) => [t.id, t.nom])));
   protected readonly famillesDuContenu = signal<FamilleLeurre[]>([]);
-  /** Puces du filtre : null = « Toutes », puis les familles dans l'ordre du contenu. */
+  /** Filtres : null = « Toutes », puis les familles dans l'ordre du contenu. */
   protected readonly optionsFamille = computed<(FamilleLeurre | null)[]>(() => [null, ...this.famillesDuContenu()]);
   /** Identifiant de la famille choisie ; null = « Toutes ». Repart de « Toutes » à chaque ouverture de l'onglet. */
   protected readonly familleChoisie = signal<string | null>(null);
   private readonly famillesParType = computed(() => new Map(this.typesDuContenu().map((t) => [t.id, t.famille])));
   private readonly famillesParId = computed(() => new Map(this.famillesDuContenu().map((f) => [f.id, f])));
+  /** Le kit de départ du contenu ; null tant qu'il n'est pas lu (ou s'il est illisible : la feuille du kit le dit). */
+  private readonly kit = signal<ElementKit[] | null>(null);
   protected readonly formulaireOuvert = signal(false);
   protected readonly echec = signal(false);
   protected readonly echecPhoto = signal(false);
@@ -337,6 +484,44 @@ export class BoitePage implements OnInit {
   private readonly injector = inject(Injector);
   private readonly boutonAjouter = viewChild<ElementRef<HTMLElement>>('ajouter');
 
+  /** La boîte lue ; null au chargement et en cas d'erreur de lecture. */
+  protected readonly lues = computed(() => (this.boite.erreur() ? null : this.boite.leurres()));
+  /** Une feuille (formulaire ou kit) est ouverte : le fond de la page n'est plus atteignable. */
+  protected readonly feuilleOuverte = computed(() => this.formulaireOuvert() || this.kitOuvert());
+
+  /** « 6 leurres » : le total de la boîte, même sous un filtre. Rien tant que la boîte n'est pas lue. */
+  protected readonly nombre = computed(() => {
+    const total = this.lues()?.length;
+    if (total === undefined) return null;
+    return total === 0 ? 'Aucun leurre' : total === 1 ? '1 leurre' : `${total} leurres`;
+  });
+
+  /**
+   * Le rang (1 à 3) des coups conseillés du moment, par identifiant de leurre : le top 3 de l'écran Conseil confronté à la boîte
+   * (matcher de l'US 104). Seul un type présent dans la boîte donne un rang, au leurre le plus proche de la taille conseillée.
+   */
+  protected readonly rangs = computed(() => {
+    const rangs = new Map<string, number>();
+    const contenu = this.conseils.pourLaBoite();
+    const leurres = this.lues();
+    if (contenu === null || leurres === null) return rangs;
+    trouverDansLaBoite(contenu.conseils, leurres, contenu.types).forEach((correspondance, i) => {
+      if (correspondance.statut === 'dans-ta-boite' && !rangs.has(correspondance.leurre.id)) rangs.set(correspondance.leurre.id, i + 1);
+    });
+    return rangs;
+  });
+
+  /** La ligne du kit : combien de leurres du kit manquent (un type est possédé quand la boîte en contient un). Null sans kit lu. */
+  protected readonly bilanKit = computed(() => {
+    const kit = this.kit();
+    const leurres = this.lues();
+    if (!kit || kit.length === 0 || leurres === null) return null;
+    const possedes = new Set(leurres.map((l) => l.typeId));
+    const manquants = kit.filter((e) => !possedes.has(e.typeId)).length;
+    if (manquants === 0) return { complet: true, texte: `${kit.length} sur ${kit.length} dans ta boîte` };
+    return { complet: false, texte: `Il te manque ${manquants} ${manquants === 1 ? 'leurre' : 'leurres'}` };
+  });
+
   constructor() {
     // Un leurre supprimé ailleurs pendant qu'on le modifie : on ferme le formulaire plutôt que d'écrire dans un document absent.
     effect(() => {
@@ -349,16 +534,25 @@ export class BoitePage implements OnInit {
   async ngOnInit(): Promise<void> {
     // Les onglets recréent la page à chaque visite : revenir sur la Boîte relit la boîte après une erreur.
     this.boite.reessayer();
+    void this.lireLeKit();
     try {
       this.typesDuContenu.set(await this.catalogue.typesDeLeurres());
     } catch {
-      // Contenu illisible : la liste montre alors l'identifiant du type, et « Type » reste vide.
+      // Contenu illisible : les tuiles montrent alors l'identifiant du type, et « Type » reste vide.
       return;
     }
     try {
       this.famillesDuContenu.set(await this.catalogue.famillesDeLeurres());
     } catch {
-      // Familles illisibles : le filtre est masqué, la liste reste celle de l'US 99.
+      // Familles illisibles : les filtres, les pictogrammes et les noms de famille sont masqués, les tuiles gardent leur nom.
+    }
+  }
+
+  private async lireLeKit(): Promise<void> {
+    try {
+      this.kit.set(await this.catalogue.kitDeDepart());
+    } catch {
+      // Kit illisible : la ligne n'a pas de bilan, la feuille du kit explique le problème.
     }
   }
 
@@ -368,22 +562,22 @@ export class BoitePage implements OnInit {
     return leurres.filter((l) => this.famillesParType().get(l.typeId) === famille);
   }
 
+  protected attente(leurres: Leurre[]): boolean {
+    return leurres.some((l) => l.enAttente);
+  }
+
   /** Famille du type de leurre, pour son pictogramme (US 293) ; absente si le contenu des familles est illisible. */
   protected familleDe(typeId: string): FamilleLeurre | undefined {
     const id = this.famillesParType().get(typeId);
     return id === undefined ? undefined : this.famillesParId().get(id);
   }
 
-  protected taille(cm: number): string {
-    return formaterLongueur(cm, this.unites.choix()).replace(/\s/g, ' ');
-  }
-
-  protected poids(g: number): string {
-    return formaterPoids(g, this.unites.choix()).replace(/\s/g, ' ');
-  }
-
   protected nomDuType(id: string): string {
     return this.noms().get(id) ?? id;
+  }
+
+  protected retour(): void {
+    void this.router.navigateByUrl('/conseil');
   }
 
   protected ouvrir(): void {
@@ -398,7 +592,7 @@ export class BoitePage implements OnInit {
 
   protected fermerKit(): void {
     this.kitOuvert.set(false);
-    if (this.declencheurKit?.isConnected) this.declencheurKit.focus();
+    this.rendreLeFocus(this.declencheurKit);
     this.declencheurKit = null;
   }
 
@@ -417,12 +611,22 @@ export class BoitePage implements OnInit {
 
   protected fermer(): void {
     this.formulaireOuvert.set(false);
-    // Le bouton d'ouverture est dans le DOM ; s'il a été remplacé (état vide -> liste), on ne rend pas le focus.
-    if (this.declencheur instanceof HTMLElement && this.declencheur.isConnected) this.declencheur.focus();
+    this.rendreLeFocus(this.declencheur);
     this.declencheur = null;
   }
 
-  /** La ligne du leurre n'existe plus : le focus va sur « Ajouter un leurre » (présent à l'état vide comme dans la liste). */
+  /** Le fond de la page est inerte tant qu'une feuille est ouverte : le focus revient une fois qu'il ne l'est plus. */
+  private rendreLeFocus(cible: Element | null): void {
+    afterNextRender(
+      () => {
+        // Le bouton d'ouverture est dans le DOM ; s'il a été remplacé (état vide -> tuiles), on ne rend pas le focus.
+        if (cible instanceof HTMLElement && cible.isConnected) cible.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** La tuile du leurre n'existe plus : le focus va sur « Ajouter un leurre » (présent à l'état vide comme avec des tuiles). */
   private fermerApresSuppression(): void {
     if (!this.formulaireOuvert()) return;
     this.formulaireOuvert.set(false);

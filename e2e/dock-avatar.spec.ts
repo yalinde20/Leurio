@@ -4,6 +4,7 @@ import { estLocal } from './firebase-helpers';
 import { lireThemes } from './tokens';
 import { attendreCompte } from './hors-ligne-donnees-helpers';
 import { conditionsAffichees, ecranConseil } from './conseil-helpers';
+import { titreDe, titreVisible } from './dock-helpers';
 
 // US 294 : le dock (Boîte · Ma sortie · Spots) et l'avatar Compte remplacent la barre de 4 onglets (PLAN §3).
 // Maquette validée : docs/maquettes/us-294-dock-et-avatar.html.
@@ -57,7 +58,6 @@ const boutonSortie = (page: Page) => dock(page).getByRole('button', { name: /^Ma
 const lienSpots = (page: Page) => dock(page).getByRole('link', { name: 'Spots', exact: true });
 const avatar = (page: Page) => page.getByRole('button', { name: 'Compte', exact: true });
 const retour = (page: Page) => page.getByRole('button', { name: 'Conseil', exact: true });
-const titreVisible = (page: Page) => page.locator('ion-toolbar ion-title:visible');
 
 const rgb = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
@@ -99,7 +99,7 @@ test("US 294 critère 2 : given l'écran Conseil, when on touche « Boîte » pu
   await ouvrirLApp(page);
 
   await lienBoite(page).click();
-  await expect(titreVisible(page)).toHaveText('Boîte');
+  await expect(titreVisible(page)).toHaveText('Ma boîte');
   await expect(retour(page)).toBeVisible();
 
   await retour(page).click();
@@ -186,7 +186,7 @@ for (const [chemin, nom] of [['/boite', 'Boîte'], ['/spots', 'Spots'], ['/compt
   test(`US 294 maquette : given l'écran ${nom}, when il s'affiche, then le dock n'y est pas et le bouton de retour « Conseil » est en haut à gauche`, async ({ page }) => {
     await ouvrirLApp(page, chemin);
 
-    await expect(titreVisible(page)).toHaveText(nom);
+    await expect(titreVisible(page)).toHaveText(titreDe(nom));
     await expect(retour(page)).toBeVisible();
     const boite = await retour(page).boundingBox();
     expect(boite!.x).toBeLessThan(100);
@@ -255,7 +255,7 @@ test("US 294 maquette : given un spot choisi dans la feuille Lieu, when on ouvre
   await choisirUnSpot(page);
 
   await lienBoite(page).click();
-  await expect(titreVisible(page)).toHaveText('Boîte');
+  await expect(titreVisible(page)).toHaveText('Ma boîte');
   await retour(page).click();
 
   await ecranConseil(page);

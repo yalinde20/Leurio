@@ -75,13 +75,11 @@ async function cliquer(env: Env, b: HTMLElement | undefined, nom: string): Promi
   await env.stabiliser();
 }
 const ouvrirAjout = (env: Env) =>
-  cliquer(env, boutons(env.page).find((x) => !x.closest('[role="dialog"]') && compact(x.textContent) === compact('Ajouter un leurre')), 'Ajouter un leurre');
-/** Ouvre le formulaire de modification du leurre dont la ligne contient `texte` (ex. « 10 cm »). */
+  cliquer(env, boutons(env.page).find((x) => !x.closest('[role="dialog"]') && compact(x.getAttribute('aria-label') ?? x.textContent) === compact('Ajouter un leurre')), 'Ajouter un leurre');
+/** Ouvre le formulaire de modification du leurre dont on touche la tuile (la première pour « a », la dernière pour « b »). */
 async function ouvrirModification(env: Env, id: 'a' | 'b'): Promise<void> {
-  const lignes = [...env.page.querySelectorAll<HTMLElement>('li')];
-  const ligne = lignes[id === 'a' ? 0 : lignes.length - 1];
-  const cible = ligne.querySelector<HTMLElement>('button') ?? ligne;
-  await cliquer(env, cible, 'ligne du leurre');
+  const tuiles = [...env.page.querySelectorAll<HTMLElement>('button.tuile')];
+  await cliquer(env, tuiles[id === 'a' ? 0 : tuiles.length - 1], 'tuile du leurre');
 }
 function saisir(page: HTMLElement, libelle: string, valeur: string): void {
   const f = formulaire(page);

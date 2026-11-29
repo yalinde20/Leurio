@@ -85,7 +85,7 @@ async function ajouterUnLeurre(page: Page, nomType: string): Promise<void> {
   await f.getByLabel('Couleur').fill('perche');
   await f.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(f).toHaveCount(0);
-  await expect(page.locator('li').first()).toContainText(nomType);
+  await expect(page.locator('button.tuile').first()).toContainText(nomType);
   await ouvrirEcran(page, 'Conseil');
 }
 
@@ -164,7 +164,7 @@ test("critère 6 : given je n'ai pas de réseau après avoir lu ma boîte, when 
 
   await context.setOffline(true);
   await ouvrirEcran(page, 'Boîte');
-  await expect(page.locator('li').first()).toContainText(type);
+  await expect(page.locator('button.tuile').first()).toContainText(type);
   await ouvrirEcran(page, 'Conseil');
 
   await conseilAffiche(page);

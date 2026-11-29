@@ -163,7 +163,7 @@ test('US 12 critère 3 : given l\'app ouverte une fois avec du réseau sans avoi
 
   await context.setOffline(true);
   await page.goto('/boite');
-  await expect(titreVisible(page)).toHaveText('Boîte');
+  await expect(titreVisible(page)).toHaveText('Ma boîte');
 
   // Kit de départ.
   await page.getByRole('button', { name: 'Kit de départ conseillé', exact: true }).click();
