@@ -111,7 +111,7 @@ test("US 294 critère 3 : given l'écran Conseil, when on touche « Spots », th
   await ouvrirLApp(page);
 
   await lienSpots(page).click();
-  await expect(titreVisible(page)).toHaveText('Spots');
+  await expect(titreVisible(page)).toHaveText('Mes spots');
   await expect(retour(page)).toBeVisible();
   await retour(page).click();
   await ecranConseil(page);
@@ -271,7 +271,7 @@ test("US 294 maquette : given le message « Sortie prête » affiché, when on o
   await expect(message).toBeVisible();
 
   await lienSpots(page).click();
-  await expect(titreVisible(page)).toHaveText('Spots');
+  await expect(titreVisible(page)).toHaveText('Mes spots');
   await retour(page).click();
 
   await ecranConseil(page);

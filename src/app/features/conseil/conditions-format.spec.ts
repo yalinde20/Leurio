@@ -7,6 +7,7 @@ import {
   formaterHeuresLegales,
   formaterMeteo,
   formaterPression,
+  formaterSourceEau,
   formaterSourceTempEau,
   formaterTempEau,
   formaterVent,
@@ -62,6 +63,15 @@ describe('conditions-format', () => {
       ),
     ).toBe('Mesurée au thermomètre à 7 h 30');
     expect(formaterSourceTempEau(releve({ tempEau: null, sourceTempEau: null }))).toBeNull();
+  });
+
+  it("formate la source d'une température de l'eau du service (US 299)", () => {
+    const station = { code: '04101000', nom: 'La Maine à Angers' };
+    expect(formaterSourceEau({ statut: 'connue', tempEauC: 11.5, source: 'capteur', station, distanceKm: 9.4, date: '2026-06-20', heure: '06:00:00' })).toBe(
+      "Station Hub'Eau La Maine à Angers, à 9,4 km",
+    );
+    expect(formaterSourceEau({ statut: 'connue', tempEauC: 9, source: 'estimation', moyenneAirC: 11, joursUtilises: 7 })).toBe("Estimée depuis l'air des derniers jours");
+    expect(formaterSourceEau({ statut: "température de l'eau inconnue" })).toBeNull();
   });
 
   it('formate le débit, y compris quand il manque', () => {

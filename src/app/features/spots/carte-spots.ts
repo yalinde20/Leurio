@@ -16,3 +16,21 @@ export function icone(grande: boolean): L.DivIcon {
     iconAnchor: [zoneLargeur / 2, zoneHauteur],
   });
 }
+
+/** Le réticule du spot choisi (US 299) : 48 px, tracé en `--lr-primaire` par src/theme/carte.scss. */
+const RETICULE =
+  '<svg class="reticule" width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18"/><path d="M24 2v8M24 38v8M2 24h8M38 24h8"/><circle class="centre" cx="24" cy="24" r="6"/></svg>';
+
+/**
+ * Un spot sur la carte (US 299) : une zone tactile de 48 px (un point de 16 px, ou le réticule pour le spot choisi) suivie du nom.
+ * Les couleurs viennent des tokens (voir src/theme/carte.scss). Le nom est posé en texte, jamais en HTML : il vient de l'utilisateur.
+ */
+export function iconeSpot(nom: string, choisi: boolean, enAttente: boolean): L.DivIcon {
+  const contenu = document.createElement('span');
+  contenu.className = 'spot-carte';
+  contenu.innerHTML = `<span class="zone">${choisi ? RETICULE : `<span class="point${enAttente ? ' attente' : ''}"></span>`}</span><span class="nom"></span>`;
+  const libelle = contenu.querySelector('.nom');
+  if (libelle) libelle.textContent = nom;
+  // Sans `iconSize`, la taille vient du contenu ; l'ancre est le centre de la zone de 48 px (la coordonnée du spot).
+  return L.divIcon({ className: 'marqueur-carte', html: contenu, iconSize: undefined, iconAnchor: [24, 24] });
+}

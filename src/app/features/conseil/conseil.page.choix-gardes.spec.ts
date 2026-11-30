@@ -1,6 +1,6 @@
 /*
  * US 7 : le moment (et l'espèce) choisis sur l'écran « Conseil » sont gardés en mémoire quand l'écran est recréé (retour sur l'onglet,
- * « Voir le conseil » depuis un spot). Un moment gardé a son libellé recalculé ; un moment passé retombe sur « Maintenant ».
+ * « Pêcher ici » depuis un spot (US 299). Un moment gardé a son libellé recalculé ; un moment passé retombe sur « Maintenant ».
  * Le magasin est préparé comme le ferait un premier passage sur l'écran, puis l'écran est recréé.
  */
 import { TestBed } from '@angular/core/testing';
@@ -97,7 +97,7 @@ describe('ConseilPage : moment gardé quand l\'écran est recréé (US 7)', () =
     expect(compact((await ouvrirConditions(ecran)).textContent)).not.toContain(compact('Prévisions pour'));
   });
 
-  it('given « Demain 7 h » choisi, when « Voir le conseil » d\'un spot demande son lieu, then le lieu est le spot et le moment est gardé', async () => {
+  it('given « Demain 7 h » choisi, when « Pêcher ici » d\'un spot demande son lieu, then le lieu est le spot et le moment est gardé', async () => {
     const page = await afficher('2026-11-09T13:00:00Z', SPOT);
     expect(compact(page.textContent)).toContain(compact('Pont de Cé'));
     expect(boutonMoment(page)).toContain(compact('Demain 7 h'));

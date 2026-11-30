@@ -17,7 +17,7 @@ export interface SortiePrete {
 
 /**
  * Le moment, l'espèce, le spot choisi et la sortie préparée sur l'écran « Conseil », gardés en mémoire le temps de l'app : l'écran est recréé à chaque retour
- * sur l'écran (Boîte, Spots ou Compte puis retour), et « Voir le conseil » (US 7) ne doit changer que le lieu. Jamais mémorisés sur le téléphone.
+ * sur l'écran (Boîte, Spots ou Compte puis retour), et « Pêcher ici » (US 7, US 299) ne doit changer que le lieu. Jamais mémorisés sur le téléphone.
  */
 @Injectable({ providedIn: 'root' })
 export class ConseilChoixStore {

@@ -1,19 +1,21 @@
 /*
- * US 7 : ouvrir le conseil pour un spot et emplacement « Préparer ma sortie ». Maquette de référence : docs/maquettes/us-7-voir-le-conseil.html.
+ * US 7 : ouvrir le conseil pour un spot et emplacement « Ma sortie ». Maquette de référence : docs/maquettes/us-7-voir-le-conseil.html.
  * PLAN §2.1, §3, §8.
  * US 15 remplace « Bientôt disponible » (note de la story) : les tests « critère 3 » de la fin du fichier décrivent le comportement de l'US 15.
  *
- * Les tests passent par l'app réelle (App + routes) : onglet « Spots », tap sur une ligne, boutons, onglet « Conseil ». Aucun mécanisme
+ * Les tests passent par l'app réelle (App + routes) : écran « Spots », tap sur le point d'un spot, boutons, écran « Conseil ». Aucun mécanisme
  * interne n'est imposé (service, paramètre d'URL...) : on observe l'écran et ce que reçoivent les doubles.
+ * US 299 (maquette docs/maquettes/us-299-les-spots-sur-une-carte-sobre.html) : la liste « Mes spots » est remplacée par la carte plein écran et le
+ * panneau du spot choisi ; « Pêcher ici » devient « Pêcher ici » et « Ma sortie » devient « Ma sortie » (mêmes comportements).
  *
  * Contrat du DOM (neutre sur les balises autres que ceux-ci) :
- *  - dans `app-spots`, le `li` du spot ouvert contient, HORS du `button` de la ligne, deux `button` dont le texte est « Voir le conseil » et
- *    « Préparer ma sortie », placés après le lien « Site de la fédération » (ou après le bandeau « Fermé » en 1re catégorie hors saison) ;
- *    les autres lignes n'en ont pas ;
- *  - « Préparer ma sortie » (US 15, remplace « Bientôt disponible ») : sans réseau, un élément `[role="alert"]` « Pas de réseau : prépare ta
- *    sortie avant de partir » dans le `li` du spot ouvert, sous les boutons ; on reste sur `/spots`, aucune requête (fetch, XMLHttpRequest,
- *    sendBeacon), aucun appel à la position ni à l'écriture des spots ; le message disparaît quand on ouvre un autre spot ;
- *  - « Voir le conseil » : l'URL devient `/conseil` ; dans `app-conseil` le bouton « Lieu » affiche « Pont de Cé » ; la position vient de
+ *  - dans `app-spots`, le panneau `[aria-label="Spot choisi"]` contient deux `button` dont le texte est « Pêcher ici » et « Ma sortie »,
+ *    placés après le lien « Site de la fédération » (ou après le bandeau « Fermé » en 1re catégorie hors saison) ; sans spot choisi, il n'y
+ *    en a pas ;
+ *  - « Ma sortie » (US 15, remplace « Bientôt disponible ») : sans réseau, un élément `[role="alert"]` « Pas de réseau : prépare ta
+ *    sortie avant de partir » dans le panneau du spot choisi, sous les boutons ; on reste sur `/spots`, aucune requête (fetch, XMLHttpRequest,
+ *    sendBeacon), aucun appel à la position ni à l'écriture des spots ; le message disparaît quand on choisit un autre spot ;
+ *  - « Pêcher ici » : l'URL devient `/conseil` ; dans `app-conseil` le bouton « Lieu » affiche « Pont de Cé » ; la position vient de
  *    `PositionService.positionSpot` (pas de GPS), `ConditionsService.releve` reçoit `lieu` et `spot: { categorie, departement }` du spot ;
  *    le moment et l'espèce choisis sont gardés ; le lieu n'est pas mémorisé (une nouvelle app repart sur « Ma position »).
  * Doubles : SOURCE_SPOTS (le vrai SpotsService lit dessus), PositionService, CatalogService, ConditionsService, AstroService, MoteurService.
@@ -30,6 +32,7 @@ import { MoteurService } from '../../core/data/moteur.service';
 import { PositionService, ResultatPosition, Spot } from '../../core/data/position.service';
 import { DocumentSpot, SOURCE_SPOTS } from '../../core/data/spots.service';
 import { SOURCE_TACKLE_BOX } from '../../core/data/tackle-box.service';
+import { TemperatureEauService } from '../../core/data/temperature-eau.service';
 import { Conditions } from '../../core/engine/conditions';
 import { Conseil, ResultatConseil } from '../../core/engine/scorer';
 import { choisirMoment, momentAffiche, textesDesCoups } from '../conseil/conseil.page.aides';
@@ -107,6 +110,7 @@ async function ouvrirLApp({ date = JUIN, spots = [GUE, PONT_DE_CE] }: Reglages =
       provideIonicAngular(),
       provideRouter(routes),
       { provide: SOURCE_TACKLE_BOX, useValue: { uid: async () => null, ecouter: () => () => undefined } },
+      { provide: TemperatureEauService, useValue: { temperatureEauProche: async () => ({ statut: "température de l'eau inconnue" }) } },
       {
         provide: SOURCE_SPOTS,
         useValue: {
@@ -238,24 +242,25 @@ const pageConseil = (env: Env): HTMLElement => {
   if (!p) throw new Error('la page « Conseil » n\'est pas affichée');
   return p;
 };
-const lignesSpots = (env: Env): HTMLLIElement[] => [...pageSpots(env).querySelectorAll<HTMLLIElement>('ul.liste > li, ul > li')];
-function ligne(env: Env, nom: string): HTMLLIElement {
-  const li = lignesSpots(env).find((l) => compact(l.querySelector('button')?.textContent).startsWith(compact(nom)));
-  if (!li) throw new Error(`aucune ligne « ${nom} »`);
-  return li;
-}
-const boutonsActions = (li: HTMLElement): HTMLButtonElement[] =>
-  [...li.querySelectorAll<HTMLButtonElement>('button')].filter((b) => ['Voir le conseil', 'Préparer ma sortie'].includes((b.textContent ?? '').trim()));
-function action(li: HTMLElement, libelle: string): HTMLButtonElement {
-  const b = boutonsActions(li).find((x) => (x.textContent ?? '').trim() === libelle);
-  if (!b) throw new Error(`aucun bouton « ${libelle} » dans la ligne`);
+const marqueursSpots = (env: Env): HTMLElement[] => [...pageSpots(env).querySelectorAll<HTMLElement>('.leaflet-marker-icon')];
+/** Le panneau du spot choisi (`null` tant qu'aucun spot n'est choisi). */
+const panneauChoisi = (env: Env): HTMLElement | null => pageSpots(env).querySelector<HTMLElement>('[aria-label="Spot choisi"]');
+const boutonsActions = (racine: HTMLElement): HTMLButtonElement[] =>
+  [...racine.querySelectorAll<HTMLButtonElement>('button')].filter((b) => ['Pêcher ici', 'Ma sortie'].includes((b.textContent ?? '').trim()));
+function action(panneau: HTMLElement, libelle: string): HTMLButtonElement {
+  const b = boutonsActions(panneau).find((x) => (x.textContent ?? '').trim() === libelle);
+  if (!b) throw new Error(`aucun bouton « ${libelle} » dans le panneau`);
   return b;
 }
-async function ouvrirSpot(env: Env, nom: string): Promise<HTMLLIElement> {
-  const li = ligne(env, nom);
-  li.querySelector('button')!.click();
+/** Toucher le point d'un spot sur la carte : rend le panneau du spot choisi. */
+async function ouvrirSpot(env: Env, nom: string): Promise<HTMLElement> {
+  const m = marqueursSpots(env).find((x) => x.getAttribute('title') === nom);
+  if (!m) throw new Error(`aucun marqueur « ${nom} »`);
+  m.click();
   await env.stabiliser();
-  return ligne(env, nom);
+  const panneau = panneauChoisi(env);
+  if (!panneau || !compact(panneau.querySelector('h2')?.textContent).startsWith(compact(nom))) throw new Error(`le panneau de « ${nom} » est absent`);
+  return panneau;
 }
 const boutonLieu = (env: Env): HTMLButtonElement => {
   const b = [...pageConseil(env).querySelectorAll<HTMLButtonElement>('button')].find((x) => compact(x.textContent).startsWith(compact('Lieu')));
@@ -271,55 +276,55 @@ const boutonConseil = (env: Env, libelle: string): HTMLButtonElement => {
 const cartesConseil = (env: Env): Promise<string[]> => textesDesCoups({ page: pageConseil(env), stabiliser: env.stabiliser });
 
 describe('SpotsPage : ouvrir le conseil pour un spot (US 7)', () => {
-  it('critère 1 : given un spot ouvert, when je regarde les actions, then les boutons « Voir le conseil » et « Préparer ma sortie » sont affichés dans sa ligne, hors du bouton de la ligne, sous le lien « Site de la fédération »', async () => {
+  it('critère 1 : given un spot choisi, when je regarde les actions, then les boutons « Pêcher ici » et « Ma sortie » sont affichés dans son panneau, sous le lien « Site de la fédération »', async () => {
     const env = await ouvrirLApp();
-    const li = await ouvrirSpot(env, 'Pont de Cé');
+    const panneau = await ouvrirSpot(env, 'Pont de Cé');
 
-    const boutons = boutonsActions(li);
-    expect(boutons.map((b) => (b.textContent ?? '').trim())).toEqual(['Voir le conseil', 'Préparer ma sortie']);
-    const boutonLigne = li.querySelector('button')!;
-    expect(boutons.every((b) => !boutonLigne.contains(b))).toBe(true);
+    const boutons = boutonsActions(panneau);
+    expect(boutons.map((b) => (b.textContent ?? '').trim())).toEqual(['Pêcher ici', 'Ma sortie']);
     // Positive control : le lien de la fédération (US 5) est bien là, et les boutons le suivent.
-    const lien = [...li.querySelectorAll('a')].find((a) => compact(a.textContent) === compact('Site de la fédération'));
+    const lien = [...panneau.querySelectorAll('a')].find((a) => compact(a.textContent) === compact('Site de la fédération'));
     expect(lien, 'lien « Site de la fédération » absent').toBeDefined();
     expect(lien!.compareDocumentPosition(boutons[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('critère 1 : given un spot ouvert, when je regarde les autres lignes, then elles ne montrent pas les boutons', async () => {
+  it('critère 1 : given un spot choisi puis un autre, when je regarde les actions, then un seul jeu de boutons est affiché, celui du dernier spot choisi', async () => {
     const env = await ouvrirLApp();
     await ouvrirSpot(env, 'Pont de Cé');
 
-    expect(boutonsActions(ligne(env, 'Pont de Cé'))).toHaveLength(2);
-    expect(boutonsActions(ligne(env, 'Gué de la Sarthe'))).toHaveLength(0);
+    expect(boutonsActions(pageSpots(env))).toHaveLength(2);
+    await ouvrirSpot(env, 'Gué de la Sarthe');
+    expect(boutonsActions(pageSpots(env))).toHaveLength(2);
+    expect(compact(panneauChoisi(env)!.querySelector('h2')?.textContent)).toBe(compact('Gué de la Sarthe'));
   });
 
-  it('critère 1 : given aucun spot ouvert, when je regarde la liste, then aucun bouton « Voir le conseil » ni « Préparer ma sortie » n\'est affiché', async () => {
+  it('critère 1 : given aucun spot choisi, when je regarde l\'écran, then aucun bouton « Pêcher ici » ni « Ma sortie » n\'est affiché', async () => {
     const env = await ouvrirLApp();
 
-    expect(lignesSpots(env)).toHaveLength(2);
+    expect(marqueursSpots(env)).toHaveLength(2);
     expect(boutonsActions(pageSpots(env))).toHaveLength(0);
-    // Positive control : une fois un spot ouvert, ils apparaissent.
+    // Positive control : une fois un spot choisi, ils apparaissent.
     await ouvrirSpot(env, 'Pont de Cé');
     expect(boutonsActions(pageSpots(env))).toHaveLength(2);
   });
 
-  it('critère 1 : given un spot de 1re catégorie ouvert hors saison (15/02/2026), when je regarde les actions, then elles sont affichées sous le bandeau « Fermé »', async () => {
+  it('critère 1 : given un spot de 1re catégorie choisi hors saison (15/02/2026), when je regarde les actions, then elles sont affichées sous le bandeau « Fermé »', async () => {
     const env = await ouvrirLApp({ date: FEVRIER });
-    const li = await ouvrirSpot(env, 'Gué de la Sarthe');
+    const panneau = await ouvrirSpot(env, 'Gué de la Sarthe');
 
-    const bandeau = li.querySelector<HTMLElement>('[role="note"]');
+    const bandeau = panneau.querySelector<HTMLElement>('[role="note"]');
     expect(bandeau, 'bandeau « Fermé » absent').not.toBeNull();
     expect(compact(bandeau!.textContent)).toContain(compact('Fermé'));
-    const boutons = boutonsActions(li);
-    expect(boutons.map((b) => (b.textContent ?? '').trim())).toEqual(['Voir le conseil', 'Préparer ma sortie']);
+    const boutons = boutonsActions(panneau);
+    expect(boutons.map((b) => (b.textContent ?? '').trim())).toEqual(['Pêcher ici', 'Ma sortie']);
     expect(boutons.every((b) => !bandeau!.contains(b))).toBe(true);
     expect(bandeau!.compareDocumentPosition(boutons[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('critère 2 : given le spot « Pont de Cé » ouvert, when je touche « Voir le conseil », then l\'onglet « Conseil » s\'ouvre avec « Pont de Cé » comme lieu', async () => {
+  it('critère 2 : given le spot « Pont de Cé » choisi, when je touche « Pêcher ici », then l\'écran « Conseil » s\'ouvre avec « Pont de Cé » comme lieu', async () => {
     const env = await ouvrirLApp();
-    const li = await ouvrirSpot(env, 'Pont de Cé');
-    action(li, 'Voir le conseil').click();
+    const panneau = await ouvrirSpot(env, 'Pont de Cé');
+    action(panneau, 'Pêcher ici').click();
     await env.stabiliser();
 
     expect(env.router.url).toBe('/conseil');
@@ -327,11 +332,11 @@ describe('SpotsPage : ouvrir le conseil pour un spot (US 7)', () => {
     expect(compact(boutonLieu(env).textContent)).not.toContain(compact('Ma position'));
   });
 
-  it('critère 2 : given le spot « Pont de Cé » ouvert, when je touche « Voir le conseil », then le conseil est calculé avec la position, la catégorie et le département du spot', async () => {
+  it('critère 2 : given le spot « Pont de Cé » choisi, when je touche « Pêcher ici », then le conseil est calculé avec la position, la catégorie et le département du spot', async () => {
     const env = await ouvrirLApp();
     const gpsAvant = env.appels.positionGps;
-    const li = await ouvrirSpot(env, 'Pont de Cé');
-    action(li, 'Voir le conseil').click();
+    const panneau = await ouvrirSpot(env, 'Pont de Cé');
+    action(panneau, 'Pêcher ici').click();
     await env.stabiliser();
 
     expect(env.appels.positionSpot).toEqual([expect.objectContaining({ nom: 'Pont de Cé', lat: 47.43, lng: -0.52, departement: '49' })]);
@@ -345,13 +350,13 @@ describe('SpotsPage : ouvrir le conseil pour un spot (US 7)', () => {
     expect(cartes[0]).toContain(compact('Lame vibrante'));
   });
 
-  it('critère 2 : given l\'écran « Conseil » déjà affiché sur « Ma position » puis l\'onglet « Spots », when je touche « Voir le conseil » d\'un spot, then le lieu passe de « Ma position » au spot', async () => {
+  it('critère 2 : given l\'écran « Conseil » déjà affiché sur « Ma position » puis l\'écran « Spots », when je touche « Pêcher ici » d\'un spot, then le lieu passe de « Ma position » au spot', async () => {
     const env = await ouvrirLApp({}, '/conseil');
     expect(compact(boutonLieu(env).textContent)).toContain(compact('Ma position'));
     await env.router.navigateByUrl('/spots');
     await env.stabiliser();
-    const li = await ouvrirSpot(env, 'Pont de Cé');
-    action(li, 'Voir le conseil').click();
+    const panneau = await ouvrirSpot(env, 'Pont de Cé');
+    action(panneau, 'Pêcher ici').click();
     await env.stabiliser();
 
     expect(env.router.url).toBe('/conseil');
@@ -359,17 +364,17 @@ describe('SpotsPage : ouvrir le conseil pour un spot (US 7)', () => {
     expect(env.appels.releves.at(-1)!.spot).toEqual({ categorie: 2, departement: '49' });
   });
 
-  it('critère 2 : given un autre spot ouvert (La Sèvre à Clisson, Loire-Atlantique), when je touche « Voir le conseil », then le conseil utilise sa position, sa catégorie et son département', async () => {
+  it('critère 2 : given un autre spot ouvert (La Sèvre à Clisson, Loire-Atlantique), when je touche « Pêcher ici », then le conseil utilise sa position, sa catégorie et son département', async () => {
     const env = await ouvrirLApp({ spots: [GUE, PONT_DE_CE, SEVRE] });
-    const li = await ouvrirSpot(env, 'La Sèvre à Clisson');
-    action(li, 'Voir le conseil').click();
+    const panneau = await ouvrirSpot(env, 'La Sèvre à Clisson');
+    action(panneau, 'Pêcher ici').click();
     await env.stabiliser();
 
     expect(compact(boutonLieu(env).textContent)).toContain(compact('La Sèvre à Clisson'));
     expect(env.appels.releves.at(-1)).toMatchObject({ lieu: { latitude: 47.09, longitude: -1.28 }, spot: { categorie: 2, departement: '44' } });
   });
 
-  it('critère 2 : given une espèce choisie sur l\'écran « Conseil », when je touche « Voir le conseil » d\'un spot, then l\'espèce et le moment gardent leur valeur', async () => {
+  it('critère 2 : given une espèce choisie sur l\'écran « Conseil », when je touche « Pêcher ici » d\'un spot, then l\'espèce et le moment gardent leur valeur', async () => {
     const env = await ouvrirLApp({}, '/conseil');
     boutonConseil(env, 'Espèce').click();
     await env.stabiliser();
@@ -385,8 +390,8 @@ describe('SpotsPage : ouvrir le conseil pour un spot (US 7)', () => {
 
     await env.router.navigateByUrl('/spots');
     await env.stabiliser();
-    const li = await ouvrirSpot(env, 'Pont de Cé');
-    action(li, 'Voir le conseil').click();
+    const panneau = await ouvrirSpot(env, 'Pont de Cé');
+    action(panneau, 'Pêcher ici').click();
     await env.stabiliser();
 
     expect(compact(boutonLieu(env).textContent)).toContain(compact('Pont de Cé'));
@@ -395,10 +400,10 @@ describe('SpotsPage : ouvrir le conseil pour un spot (US 7)', () => {
     expect(env.appels.moteur.at(-1)).toMatchObject({ especeCible: 'SAN' });
   });
 
-  it('critère 2 : given « Pont de Cé » choisi par « Voir le conseil », when l\'app est rouverte, then le lieu repart sur « Ma position »', async () => {
+  it('critère 2 : given « Pont de Cé » choisi par « Pêcher ici », when l\'app est rouverte, then le lieu repart sur « Ma position »', async () => {
     const env = await ouvrirLApp();
-    const li = await ouvrirSpot(env, 'Pont de Cé');
-    action(li, 'Voir le conseil').click();
+    const panneau = await ouvrirSpot(env, 'Pont de Cé');
+    action(panneau, 'Pêcher ici').click();
     await env.stabiliser();
     expect(compact(boutonLieu(env).textContent)).toContain(compact('Pont de Cé'));
     TestBed.resetTestingModule();
@@ -410,21 +415,21 @@ describe('SpotsPage : ouvrir le conseil pour un spot (US 7)', () => {
   });
 
   // US 15 remplace « Bientôt disponible » (note de la story) : les trois tests ci-dessous gardent ce que protégeait l'ancien critère 3
-  // (rester sur « Spots », message dans le li du spot ouvert sous les boutons, message qui disparaît à l'ouverture d'un autre spot),
+  // (rester sur « Spots », message dans le panneau du spot choisi sous les boutons, message qui disparaît quand un autre spot est choisi),
   // avec le comportement de l'US 15. Le détail de la préparation est dans spots.page.sortie.spec.ts.
   const horsLigne = () => espions.push(vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false));
 
-  it('critère 3 : given un spot ouvert sans réseau, when je touche « Préparer ma sortie », then « Pas de réseau : prépare ta sortie avant de partir » (role="alert") s\'affiche sous les boutons, « Bientôt disponible » n\'existe plus et on reste sur l\'onglet « Spots »', async () => {
+  it('critère 3 : given un spot ouvert sans réseau, when je touche « Ma sortie », then « Pas de réseau : prépare ta sortie avant de partir » (role="alert") s\'affiche sous les boutons, « Bientôt disponible » n\'existe plus et on reste sur l\'écran « Spots »', async () => {
     const env = await ouvrirLApp();
     horsLigne();
-    const li = await ouvrirSpot(env, 'Pont de Cé');
-    expect(li.querySelector('[role="status"], [role="alert"]'), 'le message est absent avant le tap').toBeNull();
-    action(li, 'Préparer ma sortie').click();
+    const panneau = await ouvrirSpot(env, 'Pont de Cé');
+    expect(panneau.querySelector('[role="status"], [role="alert"]'), 'le message est absent avant le tap').toBeNull();
+    action(panneau, 'Ma sortie').click();
     await env.stabiliser();
 
-    const apres = ligne(env, 'Pont de Cé');
+    const apres = panneauChoisi(env)!;
     const alerte = apres.querySelector<HTMLElement>('[role="alert"]');
-    expect(alerte, 'aucun role="alert" dans la ligne').not.toBeNull();
+    expect(alerte, 'aucun role="alert" dans le panneau').not.toBeNull();
     expect(compact(alerte!.textContent)).toBe(compact('Pas de réseau : prépare ta sortie avant de partir'));
     const boutons = boutonsActions(apres);
     expect(boutons).toHaveLength(2);
@@ -433,10 +438,10 @@ describe('SpotsPage : ouvrir le conseil pour un spot (US 7)', () => {
     expect(env.router.url).toBe('/spots');
   });
 
-  it('critère 3 : given un spot ouvert sans réseau, when je touche « Préparer ma sortie », then rien n\'est téléchargé (aucune requête, ni position, ni écriture des spots)', async () => {
+  it('critère 3 : given un spot ouvert sans réseau, when je touche « Ma sortie », then rien n\'est téléchargé (aucune requête, ni position, ni écriture des spots)', async () => {
     const env = await ouvrirLApp();
     horsLigne();
-    const li = await ouvrirSpot(env, 'Pont de Cé');
+    const panneau = await ouvrirSpot(env, 'Pont de Cé');
     surveillerLeReseau(env);
     const avant = {
       gps: env.appels.positionGps,
@@ -446,11 +451,11 @@ describe('SpotsPage : ouvrir le conseil pour un spot (US 7)', () => {
       moteur: env.appels.moteur.length,
       federations: env.appels.federations,
     };
-    action(li, 'Préparer ma sortie').click();
+    action(panneau, 'Ma sortie').click();
     await env.stabiliser();
 
     // Positive control : l'action a bien eu lieu (le message est affiché), sinon l'absence de requête ne prouve rien.
-    expect(compact(ligne(env, 'Pont de Cé').querySelector('[role="alert"]')?.textContent)).toBe(compact('Pas de réseau : prépare ta sortie avant de partir'));
+    expect(compact(panneauChoisi(env)!.querySelector('[role="alert"]')?.textContent)).toBe(compact('Pas de réseau : prépare ta sortie avant de partir'));
     expect(env.appels.requetes).toEqual([]);
     expect(env.appels.positionGps).toBe(avant.gps);
     expect(env.appels.positionSpot).toHaveLength(avant.spot);
@@ -460,19 +465,19 @@ describe('SpotsPage : ouvrir le conseil pour un spot (US 7)', () => {
     expect(env.appels.federations).toBe(avant.federations);
   });
 
-  it('critère 3 : given le message de « Préparer ma sortie » affiché, when j\'ouvre un autre spot, then le message disparaît', async () => {
+  it('critère 3 : given le message de « Ma sortie » affiché, when je choisis un autre spot, then le message disparaît', async () => {
     const env = await ouvrirLApp();
     horsLigne();
-    const li = await ouvrirSpot(env, 'Pont de Cé');
-    action(li, 'Préparer ma sortie').click();
+    const panneau = await ouvrirSpot(env, 'Pont de Cé');
+    action(panneau, 'Ma sortie').click();
     await env.stabiliser();
-    expect(compact(ligne(env, 'Pont de Cé').querySelector('[role="alert"]')?.textContent)).toBe(compact('Pas de réseau : prépare ta sortie avant de partir'));
+    expect(compact(panneauChoisi(env)!.querySelector('[role="alert"]')?.textContent)).toBe(compact('Pas de réseau : prépare ta sortie avant de partir'));
 
     await ouvrirSpot(env, 'Gué de la Sarthe');
 
     expect(compact(pageSpots(env).textContent)).not.toContain(compact('Pas de réseau'));
     expect(pageSpots(env).querySelector('[role="alert"]')).toBeNull();
-    expect(boutonsActions(ligne(env, 'Gué de la Sarthe'))).toHaveLength(2);
-    expect(boutonsActions(ligne(env, 'Pont de Cé'))).toHaveLength(0);
+    expect(boutonsActions(pageSpots(env))).toHaveLength(2);
+    expect(compact(panneauChoisi(env)!.querySelector('h2')?.textContent)).toBe(compact('Gué de la Sarthe'));
   });
 });

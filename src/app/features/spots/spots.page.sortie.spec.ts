@@ -1,21 +1,24 @@
 /*
- * US 15 : « Préparer ma sortie » depuis un spot. Maquette de référence : docs/maquettes/us-15-preparer-ma-sortie-spot.html.
+ * US 15 : « Ma sortie » depuis un spot. Maquette de référence : docs/maquettes/us-15-preparer-ma-sortie-spot.html.
  * PLAN §3, §4. Remplace le message « Bientôt disponible » posé par le ticket 19 (voir spots.page.conseil.spec.ts).
  *
- * Les tests passent par l'app réelle (App + routes) : onglet « Spots », tap sur une ligne, boutons, puis onglet « Conseil ».
+ * US 299 (maquette docs/maquettes/us-299-les-spots-sur-une-carte-sobre.html) : « Ma sortie » devient « Ma sortie » et « Pêcher ici »
+ * devient « Pêcher ici », dans le panneau du spot choisi en touchant son point sur la carte (plus de liste ni de ligne dépliée) ; mêmes comportements.
+ *
+ * Les tests passent par l'app réelle (App + routes) : écran « Spots », tap sur le point d'un spot, boutons, puis écran « Conseil ».
  * Le vrai SortieService (src/app/core/data/sortie.service.ts) et le vrai ConditionsService tournent, avec IndexedDB simulée
  * (fake-indexeddb). Sont doublés : SOURCE_SPOTS, PositionService, CatalogService, WeatherProvider (previsions48h, meteoPrevue),
  * TemperatureEauService, HubeauService, MomentJourneeService, AstroService, MoteurService (il enregistre les conditions reçues).
  * Le réseau est `navigator.onLine` (mode avion = faux).
  *
  * Contrat du DOM (comme l'US 14, voir conseil.page.sortie.spec.ts) :
- *  - dans le `li` du spot ouvert, le bouton « Préparer ma sortie » appelle SortieService.preparer avec la position du spot
+ *  - dans le panneau `[aria-label="Spot choisi"]`, le bouton « Ma sortie » appelle SortieService.preparer avec la position du spot
  *    ({ latitude: lat, longitude: lng }) ; pendant la préparation il affiche « Préparation… » et est désactivé ;
- *  - succès : un `[role="status"]` « Sortie prête : conditions jusqu'au 26/11 à 9 h » dans le `li`, après les boutons ;
+ *  - succès : un `[role="status"]` « Sortie prête : conditions jusqu'au 26/11 à 9 h » dans le panneau, après les boutons ;
  *  - erreurs : un `[role="alert"]` « Pas de réseau : prépare ta sortie avant de partir » ou « La préparation a échoué, réessaie »,
- *    dans le `li`, après les boutons ;
- *  - le message disparaît quand un autre spot s'ouvre ; « Bientôt disponible » n'existe plus ;
- *  - hors ligne avec la sortie préparée : « Voir le conseil » ouvre « Conseil » avec le spot comme lieu, la carte « Conditions »
+ *    dans le panneau, après les boutons ;
+ *  - le message disparaît quand un autre spot est choisi ; « Bientôt disponible » n'existe plus ;
+ *  - hors ligne avec la sortie préparée : « Pêcher ici » ouvre « Conseil » avec le spot comme lieu, la carte « Conditions »
  *    porte « Conditions du 24/11 à 9 h » et le top 3 (3 cartes) est calculé avec les heures préparées.
  *
  * Temps : faux timers sur `Date`. Préparation le 24/11/2026 à 9 h Paris (08:00Z) : fin le 26/11 à 9 h.
@@ -114,7 +117,7 @@ interface Reseau {
 const EN_LIGNE: Reseau = { enLigne: true, previsions: async () => previsions() };
 const AVION: Reseau = { enLigne: false, previsions: async () => ({ disponible: false }) };
 
-/** Installe l'app pour une « ouverture » : réseau, horloge et IndexedDB donnés ; ouvre l'onglet « Spots ». */
+/** Installe l'app pour une « ouverture » : réseau, horloge et IndexedDB donnés ; ouvre l'écran « Spots ». */
 async function ouvrirLApp(fabrique: IDBFactory, reseau: Reseau, maintenant: Date) {
   localStorage.setItem('leurio.onboarding', JSON.stringify({ niveau: 'debutant', especesFavorites: [] }));
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -232,29 +235,33 @@ const pageConseil = (env: Env): HTMLElement => {
   if (!p) throw new Error('la page « Conseil » n\'est pas affichée');
   return p;
 };
-function ligne(env: Env, nom: string): HTMLLIElement {
-  const li = [...pageSpots(env).querySelectorAll<HTMLLIElement>('ul > li')].find((l) => compact(l.querySelector('button')?.textContent).startsWith(compact(nom)));
-  if (!li) throw new Error(`aucune ligne « ${nom} »`);
-  return li;
+/** Le panneau du spot choisi, qui doit être celui de `nom`. */
+function ligne(env: Env, nom: string): HTMLElement {
+  const panneau = pageSpots(env).querySelector<HTMLElement>('[aria-label="Spot choisi"]');
+  if (!panneau || !compact(panneau.querySelector('h2')?.textContent).startsWith(compact(nom))) throw new Error(`le panneau de « ${nom} » est absent`);
+  return panneau;
 }
-async function ouvrirSpot(env: Env, nom: string): Promise<HTMLLIElement> {
-  ligne(env, nom).querySelector('button')!.click();
+/** Toucher le point d'un spot sur la carte le choisit. */
+async function ouvrirSpot(env: Env, nom: string): Promise<HTMLElement> {
+  const m = [...pageSpots(env).querySelectorAll<HTMLElement>('.leaflet-marker-icon')].find((x) => x.getAttribute('title') === nom);
+  if (!m) throw new Error(`aucun marqueur « ${nom} »`);
+  m.click();
   await env.stabiliser();
   return ligne(env, nom);
 }
-function bouton(li: HTMLElement, debut: string): HTMLButtonElement {
-  const b = [...li.querySelectorAll<HTMLButtonElement>('button')].find((x) => compact(x.textContent).startsWith(compact(debut)));
-  if (!b) throw new Error(`aucun bouton « ${debut} » dans la ligne`);
+function bouton(panneau: HTMLElement, debut: string): HTMLButtonElement {
+  const b = [...panneau.querySelectorAll<HTMLButtonElement>('button')].find((x) => compact(x.textContent).startsWith(compact(debut)));
+  if (!b) throw new Error(`aucun bouton « ${debut} » dans le panneau`);
   return b;
 }
-/** Le bouton de préparation, « Préparer ma sortie » ou « Préparation… ». */
-function boutonPreparer(li: HTMLElement): HTMLButtonElement {
-  const b = [...li.querySelectorAll<HTMLButtonElement>('button')].find((x) => /^Prépar/.test((x.textContent ?? '').trim()));
-  if (!b) throw new Error('aucun bouton « Préparer ma sortie » dans la ligne');
+/** Le bouton de préparation, « Ma sortie » ou « Préparation… ». */
+function boutonPreparer(panneau: HTMLElement): HTMLButtonElement {
+  const b = [...panneau.querySelectorAll<HTMLButtonElement>('button')].find((x) => /^(Ma sortie|Préparation)/.test((x.textContent ?? '').trim()));
+  if (!b) throw new Error('aucun bouton « Ma sortie » dans le panneau');
   return b;
 }
-const message = (li: HTMLElement, role: 'status' | 'alert', texte: string): HTMLElement | undefined =>
-  [...li.querySelectorAll<HTMLElement>(`[role="${role}"]`)].find((e) => compact(e.textContent) === compact(texte));
+const message = (panneau: HTMLElement, role: 'status' | 'alert', texte: string): HTMLElement | undefined =>
+  [...panneau.querySelectorAll<HTMLElement>(`[role="${role}"]`)].find((e) => compact(e.textContent) === compact(texte));
 /** Les coups (US 295) : le « 01 » de la rivière, puis les « 02 » et « 03 » de la feuille « 2 autres coups ». */
 const cartesConseil = (env: Env): Promise<string[]> => textesDesCoups({ page: pageConseil(env), stabiliser: env.stabiliser });
 /** Ce que montrait la carte « Conditions » : l'eau et la mention datée de l'écran, et la feuille « Conditions » (Pression, Vent… : libellé puis valeur). */
@@ -264,10 +271,10 @@ const carteConditions = async (env: Env): Promise<string> => {
 };
 const attendu = (ligne: string): string => compact(ligne.replace(' : ', ' '));
 
-/** Touche « Préparer ma sortie » sur « Pont de Cé » et attend que `attendu` soit vrai. */
+/** Touche « Ma sortie » sur « Pont de Cé » et attend que `attendu` soit vrai. */
 async function preparerPontDeCe(env: Env, attendu: () => void): Promise<void> {
-  const li = await ouvrirSpot(env, 'Pont de Cé');
-  boutonPreparer(li).click();
+  const panneau = await ouvrirSpot(env, 'Pont de Cé');
+  boutonPreparer(panneau).click();
   await vi.waitFor(async () => {
     await env.stabiliser();
     attendu();
@@ -298,12 +305,12 @@ afterEach(() => {
 });
 
 describe('SpotsPage : préparer ma sortie depuis un spot (US 15)', () => {
-  it("critère 1 : given le détail du spot « Pont de Cé » avec du réseau, when l'utilisateur touche « Préparer ma sortie », then les conditions des 48 h du spot sont téléchargées et « Sortie prête : conditions jusqu'au 26/11 à 9 h » s'affiche sous les boutons", async () => {
+  it("critère 1 : given le panneau du spot « Pont de Cé » avec du réseau, when l'utilisateur touche « Ma sortie », then les conditions des 48 h du spot sont téléchargées et « Sortie prête : conditions jusqu'au 26/11 à 9 h » s'affiche sous les boutons", async () => {
     const env = await ouvrirLApp(new IDBFactory(), EN_LIGNE, PREPAREE_A);
-    const li = await ouvrirSpot(env, 'Pont de Cé');
-    expect(boutonPreparer(li).disabled, 'le bouton doit être actif').toBe(false);
+    const panneau = await ouvrirSpot(env, 'Pont de Cé');
+    expect(boutonPreparer(panneau).disabled, 'le bouton doit être actif').toBe(false);
 
-    boutonPreparer(li).click();
+    boutonPreparer(panneau).click();
     await vi.waitFor(async () => {
       await env.stabiliser();
       expect(message(ligne(env, 'Pont de Cé'), 'status', MESSAGE_PRETE), `« ${MESSAGE_PRETE} » (role=status) absent`).toBeDefined();
@@ -313,18 +320,18 @@ describe('SpotsPage : préparer ma sortie depuis un spot (US 15)', () => {
     expect(env.previsions48h.mock.calls[0][0]).toEqual({ latitude: 47.43, longitude: -0.52 });
     const apres = ligne(env, 'Pont de Cé');
     const statut = message(apres, 'status', MESSAGE_PRETE)!;
-    expect(bouton(apres, 'Préparer').compareDocumentPosition(statut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(boutonPreparer(apres).compareDocumentPosition(statut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(apres.querySelector('[role="alert"]')).toBeNull();
     expect(env.router.url).toBe('/spots');
   });
 
-  it('critère 1 : given une préparation en cours, when elle n\'est pas finie, then le bouton affiche « Préparation… » et est désactivé, puis redevient « Préparer ma sortie » actif', async () => {
+  it('critère 1 : given une préparation en cours, when elle n\'est pas finie, then le bouton affiche « Préparation… » et est désactivé, puis redevient « Ma sortie » actif', async () => {
     let terminer!: () => void;
     const attente = new Promise<void>((resolve) => (terminer = resolve));
     const env = await ouvrirLApp(new IDBFactory(), { enLigne: true, previsions: async () => (await attente, previsions()) }, PREPAREE_A);
-    const li = await ouvrirSpot(env, 'Pont de Cé');
+    const panneau = await ouvrirSpot(env, 'Pont de Cé');
 
-    boutonPreparer(li).click();
+    boutonPreparer(panneau).click();
     await env.stabiliser();
     expect(compact(boutonPreparer(ligne(env, 'Pont de Cé')).textContent)).toBe(compact('Préparation…'));
     expect(boutonPreparer(ligne(env, 'Pont de Cé')).disabled).toBe(true);
@@ -332,12 +339,12 @@ describe('SpotsPage : préparer ma sortie depuis un spot (US 15)', () => {
     terminer();
     await vi.waitFor(async () => {
       await env.stabiliser();
-      expect(compact(boutonPreparer(ligne(env, 'Pont de Cé')).textContent)).toBe(compact('Préparer ma sortie'));
+      expect(compact(boutonPreparer(ligne(env, 'Pont de Cé')).textContent)).toBe(compact('Ma sortie'));
     });
     expect(boutonPreparer(ligne(env, 'Pont de Cé')).disabled).toBe(false);
   });
 
-  it('critère 1 : given « Sortie prête » affiché, when j\'ouvre un autre spot, then le message disparaît de la page', async () => {
+  it('critère 1 : given « Sortie prête » affiché, when je choisis un autre spot, then le message disparaît de la page', async () => {
     const env = await ouvrirLApp(new IDBFactory(), EN_LIGNE, PREPAREE_A);
     await preparerPontDeCe(env, () => expect(message(ligne(env, 'Pont de Cé'), 'status', MESSAGE_PRETE)).toBeDefined());
 
@@ -354,7 +361,7 @@ describe('SpotsPage : préparer ma sortie depuis un spot (US 15)', () => {
     expect(compact(pageSpots(env).textContent)).not.toContain(compact('Bientôt disponible'));
   });
 
-  it("given la préparation d'un spot en cours, when j'ouvre un autre spot, then son bouton est désactivé, toucher ne prépare rien et le résultat du premier n'apparaît pas sur le second", async () => {
+  it("given la préparation d'un spot en cours, when je choisis un autre spot, then son bouton est désactivé, toucher ne prépare rien et le résultat du premier n'apparaît pas sur le second", async () => {
     let terminer!: () => void;
     const attente = new Promise<void>((resolve) => (terminer = resolve));
     const env = await ouvrirLApp(new IDBFactory(), { enLigne: true, previsions: async () => (await attente, previsions()) }, PREPAREE_A);
@@ -377,13 +384,13 @@ describe('SpotsPage : préparer ma sortie depuis un spot (US 15)', () => {
     expect(ligne(env, 'Gué de la Sarthe').querySelector('[role="status"], [role="alert"]')).toBeNull();
   });
 
-  it("critère 2 : given une sortie préparée pour « Pont de Cé », puis le mode avion, when l'utilisateur touche « Voir le conseil » sur ce spot, then le top 3 s'affiche, calculé avec les conditions en cache de ce spot (« Conditions du 24/11 à 9 h »)", async () => {
+  it("critère 2 : given une sortie préparée pour « Pont de Cé », puis le mode avion, when l'utilisateur touche « Pêcher ici » sur ce spot, then le top 3 s'affiche, calculé avec les conditions en cache de ce spot (« Conditions du 24/11 à 9 h »)", async () => {
     const fabrique = new IDBFactory();
     await preparerAvant(fabrique);
     const env = await ouvrirLApp(fabrique, AVION, new Date('2026-11-25T11:20:00Z')); // 12 h 20 Paris : heure préparée 11:00Z
-    const li = await ouvrirSpot(env, 'Pont de Cé');
+    const panneau = await ouvrirSpot(env, 'Pont de Cé');
 
-    bouton(li, 'Voir le conseil').click();
+    bouton(panneau, 'Pêcher ici').click();
     await vi.waitFor(async () => {
       await env.stabiliser();
       expect(await cartesConseil(env)).toHaveLength(3);
@@ -403,13 +410,13 @@ describe('SpotsPage : préparer ma sortie depuis un spot (US 15)', () => {
     expect(conditions?.debitTendance).toBe('crue');
   });
 
-  it("critère 2 : given une sortie préparée pour « Pont de Cé », puis le mode avion, when l'utilisateur touche « Voir le conseil » sur un autre spot éloigné, then les conditions préparées de « Pont de Cé » ne sont pas utilisées", async () => {
+  it("critère 2 : given une sortie préparée pour « Pont de Cé », puis le mode avion, when l'utilisateur touche « Pêcher ici » sur un autre spot éloigné, then les conditions préparées de « Pont de Cé » ne sont pas utilisées", async () => {
     const fabrique = new IDBFactory();
     await preparerAvant(fabrique);
     const env = await ouvrirLApp(fabrique, AVION, new Date('2026-11-25T11:20:00Z'));
-    const li = await ouvrirSpot(env, 'Gué de la Sarthe');
+    const panneau = await ouvrirSpot(env, 'Gué de la Sarthe');
 
-    bouton(li, 'Voir le conseil').click();
+    bouton(panneau, 'Pêcher ici').click();
     await vi.waitFor(async () => {
       await env.stabiliser();
       expect(await cartesConseil(env)).toHaveLength(3);
@@ -419,11 +426,11 @@ describe('SpotsPage : préparer ma sortie depuis un spot (US 15)', () => {
     expect(await carteConditions(env)).not.toContain(compact(MENTION_PREPARATION));
   });
 
-  it("critère 3 : given le détail d'un spot sans réseau, when l'utilisateur touche « Préparer ma sortie », then rien n'est téléchargé et « Pas de réseau : prépare ta sortie avant de partir » s'affiche sous les boutons", async () => {
+  it("critère 3 : given le panneau d'un spot sans réseau, when l'utilisateur touche « Ma sortie », then rien n'est téléchargé et « Pas de réseau : prépare ta sortie avant de partir » s'affiche sous les boutons", async () => {
     const env = await ouvrirLApp(new IDBFactory(), AVION, PREPAREE_A);
-    const li = await ouvrirSpot(env, 'Pont de Cé');
+    const panneau = await ouvrirSpot(env, 'Pont de Cé');
 
-    boutonPreparer(li).click();
+    boutonPreparer(panneau).click();
     await vi.waitFor(async () => {
       await env.stabiliser();
       expect(message(ligne(env, 'Pont de Cé'), 'alert', MESSAGE_HORS_LIGNE), `« ${MESSAGE_HORS_LIGNE} » (role=alert) absent`).toBeDefined();
@@ -432,12 +439,12 @@ describe('SpotsPage : préparer ma sortie depuis un spot (US 15)', () => {
     const apres = ligne(env, 'Pont de Cé');
     expect(env.previsions48h).not.toHaveBeenCalled();
     expect(apres.querySelector('[role="status"]')?.textContent ?? '').not.toContain('Sortie prête');
-    expect(bouton(apres, 'Préparer').compareDocumentPosition(message(apres, 'alert', MESSAGE_HORS_LIGNE)!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(boutonPreparer(apres).compareDocumentPosition(message(apres, 'alert', MESSAGE_HORS_LIGNE)!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(boutonPreparer(apres).disabled).toBe(false);
     expect(env.router.url).toBe('/spots');
   });
 
-  it("given le téléchargement des conditions qui échoue (réseau présent), when l'utilisateur touche « Préparer ma sortie », then « La préparation a échoué, réessaie » s'affiche et le bouton reste actif", async () => {
+  it("given le téléchargement des conditions qui échoue (réseau présent), when l'utilisateur touche « Ma sortie », then « La préparation a échoué, réessaie » s'affiche et le bouton reste actif", async () => {
     const env = await ouvrirLApp(new IDBFactory(), { enLigne: true, previsions: async () => ({ disponible: false }) }, PREPAREE_A);
     await preparerPontDeCe(env, () => expect(message(ligne(env, 'Pont de Cé'), 'alert', MESSAGE_ECHEC), `« ${MESSAGE_ECHEC} » (role=alert) absent`).toBeDefined());
 

@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideIonicAngular } from '@ionic/angular';
 import { Geolocalisation, GEOLOCALISATION } from '../../core/data/position.service';
 import { SOURCE_SPOTS } from '../../core/data/spots.service';
+import { TemperatureEauService } from '../../core/data/temperature-eau.service';
 import { SpotsPage } from './spots.page';
 
 const MENTION = 'Hors ligne : carte incomplète';
@@ -17,6 +18,7 @@ async function ouvrir() {
     imports: [SpotsPage],
     providers: [
       provideIonicAngular(),
+      { provide: TemperatureEauService, useValue: { temperatureEauProche: async () => ({ statut: "température de l'eau inconnue" }) } },
       { provide: GEOLOCALISATION, useValue: geolocalisation },
       { provide: SOURCE_SPOTS, useValue: { uid: async () => 'A', documents: async () => [] } },
     ],
@@ -30,7 +32,7 @@ async function ouvrir() {
 describe('SpotsPage : mention hors ligne (US 3)', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('given le téléphone hors ligne, when l\'onglet « Spots » est ouvert, then la carte porte la mention « Hors ligne : carte incomplète »', async () => {
+  it('given le téléphone hors ligne, when l\'écran « Spots » est ouvert, then la carte porte la mention « Hors ligne : carte incomplète »', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const page = await ouvrir();
     expect(page.textContent).toContain(MENTION);

@@ -24,9 +24,9 @@
  *  - erreurs : un `[role="alert"]` par champ invalide, sous le champ (celui de « Nom » est désigné par son `aria-describedby`) :
  *    « Donne un nom à ton spot », « Choisis la catégorie », « Choisis le type d'eau », « Place le spot sur la carte » ;
  *    rien n'est enregistré et le formulaire reste ouvert ;
- *  - succès : le formulaire se ferme ; le spot est dans la liste « Mes spots » (« Pont de Cé 2e catégorie · Rivière · Maine-et-Loire (49) »)
- *    et sur la carte « Carte des spots » (marqueur de `title` = nom) ; s'il est `enAttente`, la ligne porte
- *    « Pas encore synchronisé : il le sera au retour du réseau. », retirée quand le serveur confirme.
+ *  - succès : le formulaire se ferme ; le spot est sur la carte « Carte des spots » (marqueur de `title` = nom) et, une fois touché, son
+ *    panneau dit « 2e catégorie · Rivière · Maine-et-Loire (49) » (US 299 : la liste « Mes spots » a disparu) ; s'il est `enAttente`, son
+ *    point est en pointillés et son panneau porte « Pas encore synchronisé : il le sera au retour du réseau. », retiré quand le serveur confirme.
  * Le tap sur la carte : les tests simulent le clic DOM et fixent seulement la coordonnée que Leaflet déduit du clic
  * (L.Map.prototype.layerPointToLatLng), car jsdom n'a pas de géométrie. Aucun appel réseau : tuiles non chargées par jsdom.
  */
@@ -36,6 +36,7 @@ import * as L from 'leaflet';
 import { Geolocalisation, GEOLOCALISATION } from '../../core/data/position.service';
 import { DocumentSpot, SOURCE_SPOTS } from '../../core/data/spots.service';
 import { SpotsPage } from './spots.page';
+import { TemperatureEauService } from '../../core/data/temperature-eau.service';
 import { TuilesService } from '../../core/data/tuiles.service';
 
 type DocumentSpotAttente = DocumentSpot & { enAttente?: boolean };
@@ -82,6 +83,7 @@ async function ouvrir({ initiaux = [ETANG], horsLigne = false }: { initiaux?: Do
     imports: [SpotsPage],
     providers: [
       { provide: TuilesService, useValue: { mettreEnCacheAutour: async () => undefined } },
+      { provide: TemperatureEauService, useValue: { temperatureEauProche: async () => ({ statut: "température de l'eau inconnue" }) } },
       provideIonicAngular(),
       { provide: GEOLOCALISATION, useValue: geolocalisation },
       { provide: SOURCE_SPOTS, useValue: source },
@@ -119,13 +121,26 @@ const formulaire = (page: HTMLElement): HTMLElement => {
 };
 const carteSpots = (page: HTMLElement) => page.querySelector<HTMLElement>('[role="region"][aria-label="Carte des spots"]');
 const carteSpotsMarqueurs = (page: HTMLElement) => [...(carteSpots(page)?.querySelectorAll('.leaflet-marker-icon') ?? [])].map((m) => m.getAttribute('title'));
-const lignes = (page: HTMLElement) => [...page.querySelectorAll<HTMLElement>('ul li')].map(texte);
+const marqueurSpot = (page: HTMLElement, nom: string) =>
+  [...(carteSpots(page)?.querySelectorAll<HTMLElement>('.leaflet-marker-icon') ?? [])].find((m) => m.getAttribute('title') === nom);
+const panneauSpot = (page: HTMLElement) => page.querySelector<HTMLElement>('[aria-label="Spot choisi"]');
+/** Toucher le point d'un spot sur la carte des spots le choisit : son panneau s'affiche. */
+async function choisirSpot(env: { page: HTMLElement; stabiliser: () => Promise<void> }, nom: string): Promise<HTMLElement> {
+  const m = marqueurSpot(env.page, nom);
+  if (!m) throw new Error(`Aucun marqueur « ${nom} » sur la carte des spots`);
+  m.click();
+  await env.stabiliser();
+  const panneau = panneauSpot(env.page);
+  if (!panneau) throw new Error('Le panneau « Spot choisi » est absent');
+  return panneau;
+}
 const alertes = (page: HTMLElement) => [...formulaire(page).querySelectorAll('[role="alert"]')].map(texte);
 const statut = (page: HTMLElement) => texte(formulaire(page).querySelector('[role="status"]'));
 const regionPosition = (page: HTMLElement) => formulaire(page).querySelector<HTMLElement>('[role="region"][aria-label="Position"]');
 
 async function ouvrirFormulaire(env: Env): Promise<void> {
-  const b = boutons(env.page).find((x) => !x.closest('[role="dialog"]') && compact(x.textContent) === compact('Ajouter un spot'));
+  // Le bouton du haut s'appelle « Ajouter un spot » (aria-label) et affiche « Ajouter » ; celui du panneau vide affiche « Ajouter un spot ».
+  const b = boutons(env.page).find((x) => !x.closest('[role="dialog"]') && (x.getAttribute('aria-label') ?? texte(x)) === 'Ajouter un spot');
   if (!b) throw new Error('Aucun bouton « Ajouter un spot » hors du formulaire');
   b.click();
   await env.stabiliser();
@@ -270,10 +285,10 @@ describe('SpotsPage : formulaire d\'ajout d\'un spot privé (US 4)', () => {
     expect(env.ecritures).toEqual([]);
     expect(dialogue(env.page)).not.toBeNull();
     expect(alertes(env.page)).toContain('Département introuvable : place le spot en France');
-    expect(lignes(env.page)).toHaveLength(1);
+    expect(carteSpotsMarqueurs(env.page)).toEqual(['Étang du moulin']);
   });
 
-  it('critère 5 : given le formulaire rempli (Pont de Cé, 2e catégorie, Rivière, une position), when l\'utilisateur touche « Enregistrer », then le spot apparaît dans la liste et sur la carte, enregistré privé avec ses champs', async () => {
+  it('critère 5 : given le formulaire rempli (Pont de Cé, 2e catégorie, Rivière, une position), when l\'utilisateur touche « Enregistrer », then le spot apparaît sur la carte et dans son panneau, enregistré privé avec ses champs', async () => {
     const env = await ouvrir();
     await ouvrirFormulaire(env);
     await remplir(env, COMPLET);
@@ -284,8 +299,9 @@ describe('SpotsPage : formulaire d\'ajout d\'un spot privé (US 4)', () => {
       { uid: 'A', data: { nom: 'Pont de Cé', lat: PONT_DE_CE.lat, lng: PONT_DE_CE.lng, categorie: 2, milieu: 'riviere', departement: '49', prive: true } },
     ]);
     expect(dialogue(env.page)).toBeNull();
-    expect(lignes(env.page)).toEqual(['Étang du moulin 2e catégorie · Lac · Maine-et-Loire (49)', 'Pont de Cé 2e catégorie · Rivière · Maine-et-Loire (49)']);
     await vi.waitFor(() => expect(carteSpotsMarqueurs(env.page).sort()).toEqual(['Pont de Cé', 'Étang du moulin']), { timeout: 2000 });
+    expect(texte(await choisirSpot(env, 'Étang du moulin'))).toContain('2e catégorie · Lac · Maine-et-Loire (49)');
+    expect(texte(await choisirSpot(env, 'Pont de Cé'))).toContain('2e catégorie · Rivière · Maine-et-Loire (49)');
   });
 
   it('critère 5 : given un spot en 1re catégorie sur un lac, when l\'utilisateur l\'enregistre, then le document porte la catégorie 1 et le milieu lac', async () => {
@@ -365,7 +381,6 @@ describe('SpotsPage : formulaire d\'ajout d\'un spot privé (US 4)', () => {
 
     expect(dialogue(env.page)).toBeNull();
     expect(env.ecritures).toEqual([]);
-    expect(lignes(env.page)).toEqual(['Étang du moulin 2e catégorie · Lac · Maine-et-Loire (49)']);
     expect(carteSpotsMarqueurs(env.page)).toEqual(['Étang du moulin']);
   });
 
@@ -378,17 +393,19 @@ describe('SpotsPage : formulaire d\'ajout d\'un spot privé (US 4)', () => {
     await enregistrer(env);
 
     expect(dialogue(env.page)).toBeNull();
-    const ligne = [...env.page.querySelectorAll('ul li')].find((l) => texte(l).startsWith('Pont de Cé'));
-    expect(ligne).toBeDefined();
-    expect(compact(ligne!.textContent)).toContain(mention);
-    const autre = [...env.page.querySelectorAll('ul li')].find((l) => texte(l).startsWith('Étang'));
-    expect(compact(autre!.textContent)).not.toContain(mention);
+    await vi.waitFor(() => expect(marqueurSpot(env.page, 'Pont de Cé')).toBeDefined(), { timeout: 2000 });
+    expect(marqueurSpot(env.page, 'Pont de Cé')!.querySelector('.point.attente')).not.toBeNull();
+    expect(marqueurSpot(env.page, 'Étang du moulin')!.querySelector('.attente')).toBeNull();
+    expect(compact((await choisirSpot(env, 'Pont de Cé')).textContent)).toContain(mention);
+    expect(compact((await choisirSpot(env, 'Étang du moulin')).textContent)).not.toContain(mention);
+    await choisirSpot(env, 'Pont de Cé');
 
     env.synchroniser();
     await env.stabiliser();
 
     expect(compact(env.page.textContent)).not.toContain(mention);
-    expect(lignes(env.page)).toHaveLength(2);
+    expect(marqueurSpot(env.page, 'Pont de Cé')!.querySelector('.attente')).toBeNull();
+    expect(carteSpotsMarqueurs(env.page)).toHaveLength(2);
     expect(env.ecritures).toHaveLength(1);
   });
 });

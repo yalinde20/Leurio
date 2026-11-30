@@ -1,9 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, HostListener, inject, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
-import { IonContent, IonHeader, IonTitle, IonToolbar } from '@ionic/angular';
+import { IonContent, IonHeader, IonToolbar } from '@ionic/angular';
 import * as L from 'leaflet';
-import { BoutonRetourComponent } from '../../shared/bouton-retour/bouton-retour.component';
 import { CatalogService } from '../../core/data/catalog.service';
 import type { Federation } from '../../core/data/catalog.types';
 import { etatOuverture, prochaineOuverture1reCategorie } from '../../core/regulation/calendar';
@@ -12,7 +11,10 @@ import { LieuDemandeService } from '../../core/data/lieu-demande.service';
 import { PositionService } from '../../core/data/position.service';
 import { Milieu, SaisieSpot, SpotEnregistre, SpotsService } from '../../core/data/spots.service';
 import { messagePreparation, SortieService } from '../../core/data/sortie.service';
-import { ATTRIBUTION, icone, TUILES } from './carte-spots';
+import { ResultatTempEau, TemperatureEauService } from '../../core/data/temperature-eau.service';
+import { UnitesService } from '../../shared/unites.service';
+import { formaterSourceEau, formaterTempEau } from '../conseil/conditions-format';
+import { ATTRIBUTION, iconeSpot, TUILES } from './carte-spots';
 import { SpotFormulaireComponent } from './spot-formulaire.component';
 
 /** France métropolitaine entière (Corse comprise), à l'échelle d'un pays. */
@@ -23,6 +25,9 @@ const BORNES_FRANCE: L.LatLngBoundsLiteral = [
 /** Repli sans taille de carte (page pas encore affichée) : le centre de ces bornes et un zoom de pays. */
 const CENTRE_FRANCE: L.LatLngTuple = [46.6, 2.5];
 const ZOOM_FRANCE = 5;
+/** Marges du cadrage des spots : un spot ne se range jamais sous les zooms (en haut à gauche, 48 px) ni sous la mention hors ligne (en haut), et son nom, à droite du point, reste lisible. */
+const MARGE_HAUT_GAUCHE: L.PointTuple = [84, 120];
+const MARGE_BAS_DROITE: L.PointTuple = [120, 48];
 /** Échelle d'une commune, pour la position de l'utilisateur ou un spot seul. */
 const ZOOM_COMMUNE = 13;
 /** Zoom d'un ensemble de spots quand la carte n'a pas encore de taille (page pas encore affichée). */
@@ -39,34 +44,139 @@ function debutDuJour(date: Date): number {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 }
 
-interface LigneSpot {
+/** Le spot choisi, avec ce que le panneau en dit. */
+interface SpotChoisi {
   spot: SpotEnregistre;
   detail: string;
   /** Date de réouverture, en toutes lettres, d'un spot de 1re catégorie fermé ; `null` sinon (PLAN §6). */
   reouverture: string | null;
 }
 
+/** La température de l'eau du panneau : la valeur et son unité (« 11,5 » « °C »), ou « Inconnue » sans unité. */
+interface EauAffichee {
+  valeur: string;
+  unite: string | null;
+  source: string | null;
+  inconnue: boolean;
+}
+
+/**
+ * Les spots sur une carte sobre (US 299, restyle des US 3, 4, 7 et 15) : la carte occupe l'écran, on choisit un spot en touchant
+ * son point, et le panneau du bas le décrit et propose « Pêcher ici » et « Ma sortie ».
+ * Maquette : docs/maquettes/us-299-les-spots-sur-une-carte-sobre.html.
+ */
 @Component({
   selector: 'app-spots',
-  imports: [BoutonRetourComponent, NgTemplateOutlet, IonHeader, IonToolbar, IonTitle, IonContent, SpotFormulaireComponent],
+  imports: [NgTemplateOutlet, IonHeader, IonToolbar, IonContent, SpotFormulaireComponent],
   host: { class: 'ion-page' },
   styles: `
-    .contenu {
-      padding: 16px;
+    ion-toolbar {
+      --background: var(--lr-fond);
+      --border-width: 0;
+      --padding-start: 0;
+      --padding-end: 0;
+    }
+    ion-content {
+      --background: var(--lr-fond);
+    }
+    svg {
+      flex: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .ic {
+      width: 20px;
+      height: 20px;
+      stroke-width: 1.75;
+    }
+    .ic.plein {
+      fill: currentColor;
+      stroke: none;
+    }
+    .lbl {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin: 0;
+      font: 600 12px var(--lr-police-titre);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--lr-texte-secondaire);
+    }
+    .lbl .ic {
+      width: 13px;
+      height: 13px;
+    }
+
+    /* Haut : retour, titre et nombre de spots, bouton Ajouter. */
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 64px;
+      padding: 4px 20px 8px;
+    }
+    .rond {
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 48px;
+      height: 48px;
+      padding: 0;
+      border: 1.5px solid var(--lr-bordure);
+      border-radius: 24px;
+      background: transparent;
+      color: var(--lr-texte);
+    }
+    .titre {
+      flex: 1;
+      min-width: 0;
+      min-height: 32px;
+    }
+    h1 {
+      margin: 0;
+      font: 700 30px/32px var(--lr-police-titre);
+    }
+    .ajout {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 48px;
+      height: 48px;
+      padding: 0 14px;
+      border: 1.5px solid var(--lr-primaire);
+      border-radius: 14px;
+      background: transparent;
+      color: var(--lr-primaire);
+      font: 700 15px var(--lr-police-texte);
+    }
+
+    /* Le corps : la carte prend la hauteur disponible, le panneau est fixé dessous. */
+    .corps {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
     }
     .bloc-carte {
       position: relative;
+      /* Les contrôles de Leaflet (z-index jusqu'à 1000) restent sous le formulaire d'ajout. */
+      isolation: isolate;
+      flex: 1 1 0;
+      min-height: 0;
+      border-top: 1px solid var(--lr-bordure);
     }
     .carte {
-      height: 240px;
-      border: 1px solid var(--lr-bordure);
-      border-radius: 16px;
-      overflow: hidden;
+      position: absolute;
+      inset: 0;
     }
     .hors-ligne {
       position: absolute;
-      top: 8px;
-      right: 8px;
+      top: 10px;
+      right: 10px;
       z-index: 1000;
       margin: 0;
       padding: 6px 10px;
@@ -77,44 +187,108 @@ interface LigneSpot {
       font-size: 14px;
       font-weight: 600;
     }
-    h2 {
-      margin: 20px 0 8px;
-      font-size: 20px;
-      font-weight: 700;
-    }
-    .liste {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      overflow: hidden;
-      border: 1px solid var(--lr-bordure);
-      border-radius: 16px;
-      background: var(--lr-surface);
-    }
-    .liste li + li {
-      border-top: 1px solid var(--lr-bordure);
-    }
-    .spot {
+
+    /* Le panneau du bas. */
+    .panneau {
+      flex: none;
       display: flex;
       flex-direction: column;
-      align-items: flex-start;
-      justify-content: center;
-      gap: 2px;
-      width: 100%;
-      min-height: 56px;
-      padding: 8px 16px;
-      border: none;
-      background: transparent;
+      gap: 4px;
+      padding: 14px 20px max(16px, env(safe-area-inset-bottom));
+      border-top: 1px solid var(--lr-bordure);
+      background: var(--lr-surface);
       color: var(--lr-texte);
-      font: inherit;
-      text-align: left;
+    }
+    .panneau.bas {
+      padding-top: 10px;
+    }
+    .panneau p {
+      margin: 0;
+    }
+    .l1 {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    h2 {
+      margin: 0;
+      min-width: 0;
+      font: 700 28px/30px var(--lr-police-titre);
+    }
+    .temp {
+      flex: none;
+      font: 700 26px/1 var(--lr-police-titre);
+    }
+    .temp small {
+      font-size: 15px;
+    }
+    .temp.inconnue {
+      font-size: 20px;
+      color: var(--lr-texte-secondaire);
+    }
+    .source,
+    .detail,
+    .attente {
+      font: 500 14px/19px var(--lr-police-texte);
+      color: var(--lr-texte-secondaire);
+    }
+    .source {
+      margin-top: -2px;
+      text-align: right;
+    }
+    .statut {
+      margin-top: 4px;
+      font: 500 14px/19px var(--lr-police-texte);
+      color: var(--lr-texte-secondaire);
+    }
+    .ok {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--lr-ok);
+      font-weight: 700;
+    }
+    .pastille {
+      width: 8px;
+      height: 8px;
+      border-radius: 4px;
+      background: var(--lr-ok);
+    }
+    .ferme {
+      display: flex;
+      flex-direction: column;
+      margin-top: 6px;
+      padding: 8px 12px;
+      border: 1px solid var(--lr-danger);
+      border-left-width: 4px;
+      border-radius: 12px;
+      background: var(--lr-fond);
+    }
+    .ferme .t {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--lr-danger);
+    }
+    .ferme .d {
+      margin-top: 2px;
+      font-size: 15px;
+      color: var(--lr-texte);
+    }
+    .ferme .mention {
+      margin-top: 4px;
+      font-size: 14px;
+      color: var(--lr-texte-secondaire);
+    }
+    .sans-lien {
+      font: 500 14px/19px var(--lr-police-texte);
+      color: var(--lr-texte-secondaire);
     }
     .lien-federation {
       display: flex;
       align-items: center;
       gap: 6px;
       min-height: 48px;
-      margin: 0 16px 4px;
       color: var(--lr-primaire);
       font-size: 16px;
       font-weight: 600;
@@ -124,72 +298,41 @@ interface LigneSpot {
     .lien-federation svg {
       width: 16px;
       height: 16px;
-      flex: none;
-    }
-    .ferme {
-      margin: 0 16px 10px;
-      padding: 10px 12px 4px;
-      border: 1px solid var(--lr-danger);
-      border-left-width: 4px;
-      border-radius: 12px;
-      background: var(--lr-fond);
-    }
-    .ferme .titre {
-      display: block;
-      font-size: 15px;
-      font-weight: 700;
-      color: var(--lr-danger);
-    }
-    .ferme .date {
-      display: block;
-      margin-top: 2px;
-      font-size: 15px;
-      color: var(--lr-texte);
-    }
-    .ferme .mention {
-      display: block;
-      margin-top: 6px;
-      font-size: 14px;
-      color: var(--lr-texte-secondaire);
-    }
-    .ferme .lien-federation {
-      margin: 0;
-    }
-    .ferme .sans-lien {
-      margin: 4px 0 8px;
-      font-size: 14px;
-      color: var(--lr-texte-secondaire);
+      stroke-width: 1.6;
     }
     .actions {
-      display: flex;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
       gap: 8px;
-      margin: 4px 16px 12px;
     }
-    .actions button {
-      flex: 1;
-      min-height: 48px;
-      border-radius: 12px;
-      font: inherit;
-      font-size: 16px;
-      font-weight: 600;
+    .actions.seul {
+      grid-template-columns: 1fr;
     }
-    .voir-conseil {
-      border: none;
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 56px;
+      border-radius: 14px;
+      font: 700 17px var(--lr-police-texte);
+    }
+    .btn.pri {
+      border: 0;
       background: var(--lr-primaire);
       color: var(--lr-sur-primaire);
     }
-    .preparer {
-      border: 1px solid var(--lr-primaire);
-      background: var(--lr-surface);
+    .btn.sec {
+      border: 1.5px solid var(--lr-primaire);
+      background: transparent;
       color: var(--lr-primaire);
     }
-    .preparer[disabled] {
+    .btn[disabled] {
       opacity: 0.5;
     }
-    .message-sortie {
-      margin: -4px 16px 12px;
-      font-size: 16px;
-      font-weight: 600;
+    .panneau .message-sortie {
+      margin-top: 8px;
+      font: 600 16px/21px var(--lr-police-texte);
     }
     .message-sortie.prete {
       color: var(--lr-primaire);
@@ -197,125 +340,135 @@ interface LigneSpot {
     .message-sortie.echec {
       color: var(--lr-danger);
     }
-    .attente {
-      font-size: 14px;
-      color: var(--lr-texte-secondaire);
-    }
-    .nom {
-      font-size: 17px;
-      font-weight: 600;
-    }
-    .detail {
-      font-size: 14px;
-      color: var(--lr-texte-secondaire);
-    }
-    .spot.choisi .nom {
-      color: var(--lr-primaire);
-      font-weight: 700;
-    }
-    .message {
-      margin: 0;
-      min-height: 48px;
+    .message,
+    .indice {
       display: flex;
       align-items: center;
+      min-height: 48px;
       font-size: 16px;
       color: var(--lr-texte-secondaire);
     }
-    .ajouter {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 100%;
-      min-height: 48px;
-      margin-top: 16px;
-      border: none;
-      border-radius: 12px;
-      background: var(--lr-primaire);
-      color: var(--lr-sur-primaire);
-      font: inherit;
-      font-size: 17px;
-      font-weight: 600;
-    }
   `,
   template: `
-    <ion-header>
+    <ion-header class="ion-no-border">
       <ion-toolbar>
-        <app-bouton-retour slot="start" libelle="Conseil" destination="/conseil" />
-        <ion-title>Spots</ion-title>
+        <div class="bar">
+          <button type="button" class="rond" aria-label="Conseil" (click)="retour()">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+          </button>
+          <div class="titre">
+            <h1>Mes spots</h1>
+            @if (nombre(); as n) {
+              <p class="lbl">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+                {{ n }}
+              </p>
+            }
+          </div>
+          @if (avecSpots() || etat().type === 'erreur') {
+            <button #ajouterHaut type="button" class="ajout" aria-label="Ajouter un spot" (click)="ouvrirFormulaire()">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              Ajouter
+            </button>
+          }
+        </div>
       </ion-toolbar>
     </ion-header>
-    <ion-content>
-      <div class="contenu">
+    <ion-content [scrollY]="false">
+      <div class="corps">
         <div class="bloc-carte">
           <div #carte class="carte" role="region" aria-label="Carte des spots"></div>
           @if (horsLigne()) {
             <p class="hors-ligne" role="status">Hors ligne : carte incomplète</p>
           }
         </div>
-        <h2>Mes spots</h2>
         @switch (etat().type) {
           @case ('chargement') {
-            <p class="message">Chargement des spots…</p>
+            <section class="panneau bas" aria-label="Chargement">
+              <p class="message" role="status">Chargement des spots…</p>
+            </section>
           }
           @case ('erreur') {
-            <p class="message">Tes spots ne sont pas disponibles pour le moment.</p>
+            <section class="panneau" aria-label="Erreur">
+              <p class="message" role="alert">Tes spots ne sont pas disponibles pour le moment.</p>
+              <ng-container [ngTemplateOutlet]="ajouterDuPanneau" />
+            </section>
           }
           @default {
-            @if (lignes().length === 0) {
-              <p class="message">Aucun spot pour l'instant</p>
-            } @else {
-              <ul class="liste">
-                @for (ligne of lignes(); track ligne.spot.id) {
-                  <li>
-                    <button type="button" class="spot" [class.choisi]="ligne.spot.id === choisi()" [attr.aria-current]="ligne.spot.id === choisi() ? 'true' : null" (click)="choisir(ligne.spot)">
-                      <span class="nom">{{ ligne.spot.nom }}</span>&ngsp;<span class="detail">{{ ligne.detail }}</span>
-                      @if (ligne.spot.enAttente) {
-                        <span class="attente">Pas encore synchronisé : il le sera au retour du réseau.</span>
-                      }
-                    </button>
-                    @if (ligne.reouverture; as reouverture) {
-                      <div class="ferme" role="note">
-                        <span class="titre">Fermé : la 1re catégorie est hors saison</span>
-                        <span class="date">Réouverture le {{ reouverture }}</span>
-                        <span class="mention">À vérifier dans l'arrêté de ton département</span>
-                        @if (federations()[ligne.spot.departement]; as f) {
-                          <ng-container [ngTemplateOutlet]="lien" [ngTemplateOutletContext]="{ $implicit: f }" />
-                        } @else if (federations()[ligne.spot.departement] === null) {
-                          <p class="sans-lien">Pas de lien pour ce département : cherche ta fédération départementale de pêche</p>
-                        }
-                      </div>
-                    } @else if (ligne.spot.id === choisi() && federations()[ligne.spot.departement]; as f) {
-                      <ng-container [ngTemplateOutlet]="lien" [ngTemplateOutletContext]="{ $implicit: f }" />
-                    }
-                    @if (ligne.spot.id === choisi()) {
-                      <div class="actions">
-                        <button type="button" class="voir-conseil" (click)="voirLeConseil(ligne.spot)">Voir le conseil</button>
-                        <button type="button" class="preparer" [disabled]="preparation() !== null" (click)="preparerLaSortie(ligne.spot)">
-                          {{ preparation() === ligne.spot.id ? 'Préparation…' : 'Préparer ma sortie' }}
-                        </button>
-                      </div>
-                      @if (messageSortie(); as m) {
-                        <p class="message-sortie" [class.prete]="m.type === 'prete'" [class.echec]="m.type !== 'prete'" [attr.role]="m.type === 'prete' ? 'status' : 'alert'">
-                          {{ m.texte }}
-                        </p>
-                      }
-                    }
-                  </li>
+            @if (!avecSpots()) {
+              <section class="panneau" aria-label="Aucun spot">
+                <p class="message">Aucun spot pour l'instant</p>
+                <ng-container [ngTemplateOutlet]="ajouterDuPanneau" />
+              </section>
+            } @else if (spotChoisi(); as choisi) {
+              <section class="panneau" aria-label="Spot choisi">
+                <div class="l1">
+                  <h2>{{ choisi.spot.nom }}</h2>
+                  @if (eau(); as e) {
+                    <p class="temp" [class.inconnue]="e.inconnue">
+                      {{ e.valeur }}@if (e.unite) {<small> {{ e.unite }}</small>}
+                    </p>
+                  } @else {
+                    <p class="temp inconnue" aria-busy="true">…</p>
+                  }
+                </div>
+                @if (eau()?.source; as source) {
+                  <p class="source">{{ source }}</p>
                 }
-              </ul>
+                <p class="detail">{{ choisi.detail }}</p>
+                @if (choisi.spot.enAttente) {
+                  <p class="attente">Pas encore synchronisé : il le sera au retour du réseau.</p>
+                }
+                @if (choisi.reouverture; as reouverture) {
+                  <div class="ferme" role="note">
+                    <span class="t">Fermé : la 1re catégorie est hors saison</span>
+                    <span class="d">Réouverture le {{ reouverture }}</span>
+                    <span class="mention">À vérifier dans l'arrêté de ton département</span>
+                  </div>
+                } @else {
+                  <p class="statut">
+                    <span class="ok"><span class="pastille"></span>Pêche ouverte</span>
+                    <span class="mention"> · À vérifier dans l'arrêté de ton département</span>
+                  </p>
+                }
+                @if (federations()[choisi.spot.departement]; as f) {
+                  <a class="lien-federation" [href]="f.url" target="_blank" rel="noopener">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2 7.5 8.5M12 9.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3.5" /></svg>
+                    Site de la fédération
+                  </a>
+                } @else if (choisi.reouverture && federations()[choisi.spot.departement] === null) {
+                  <p class="sans-lien">Pas de lien pour ce département : cherche ta fédération départementale de pêche</p>
+                }
+                <div class="actions">
+                  <button type="button" class="btn pri" (click)="pecherIci(choisi.spot)">
+                    <svg class="ic plein" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
+                    Pêcher ici
+                  </button>
+                  <button type="button" class="btn sec" [disabled]="preparation() !== null" (click)="preparerLaSortie(choisi.spot)">
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7V5.5A2.5 2.5 0 0 1 11 3h2a2.5 2.5 0 0 1 2.5 2.5V7" /><rect x="4.5" y="7" width="15" height="14" rx="4" /><path d="M8.5 13.5h7M12 13.5v3" /></svg>
+                    {{ preparation() === choisi.spot.id ? 'Préparation…' : 'Ma sortie' }}
+                  </button>
+                </div>
+                @if (messageSortie(); as m) {
+                  <p class="message-sortie" [class.prete]="m.type === 'prete'" [class.echec]="m.type !== 'prete'" [attr.role]="m.type === 'prete' ? 'status' : 'alert'">{{ m.texte }}</p>
+                }
+              </section>
+            } @else {
+              <section class="panneau bas" aria-label="Choisir un spot">
+                <p class="indice">Touche un spot sur la carte pour le choisir.</p>
+              </section>
             }
           }
         }
-        @if (etat().type !== 'chargement') {
-          <button #ajouter type="button" class="ajouter" (click)="ouvrirFormulaire()">Ajouter un spot</button>
-        }
       </div>
     </ion-content>
-    <ng-template #lien let-f>
-      <a class="lien-federation" [href]="f.url" target="_blank" rel="noopener">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2 7.5 8.5M12 9.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        Site de la fédération
-      </a>
+    <ng-template #ajouterDuPanneau>
+      <div class="actions seul">
+        <button #ajouterBas type="button" class="btn pri" (click)="ouvrirFormulaire()">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          Ajouter un spot
+        </button>
+      </div>
     </ng-template>
     @if (formulaireOuvert()) {
       <app-spot-formulaire [echec]="echec()" [enCours]="enCours()" (valide)="enregistrer($event)" (annuler)="fermerFormulaire()" />
@@ -329,10 +482,13 @@ export class SpotsPage {
   private readonly catalogue = inject(CatalogService);
   private readonly lieuDemande = inject(LieuDemandeService);
   private readonly sortie = inject(SortieService);
+  private readonly temperatureEau = inject(TemperatureEauService);
+  private readonly unites = inject(UnitesService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly conteneur = viewChild.required<ElementRef<HTMLElement>>('carte');
-  private readonly boutonAjouter = viewChild<ElementRef<HTMLElement>>('ajouter');
+  private readonly boutonAjouterHaut = viewChild<ElementRef<HTMLElement>>('ajouterHaut');
+  private readonly boutonAjouterBas = viewChild<ElementRef<HTMLElement>>('ajouterBas');
 
   protected readonly etat = signal<Etat>({ type: 'chargement' });
   protected readonly choisi = signal<string | null>(null);
@@ -341,26 +497,53 @@ export class SpotsPage {
   protected readonly horsLigne = signal(navigator.onLine === false);
   /** Le spot dont la sortie se prépare, `null` sinon. */
   protected readonly preparation = signal<string | null>(null);
-  /** Résultat de « Préparer ma sortie » sur le spot ouvert ; effacé quand un autre spot s'ouvre. */
+  /** Température de l'eau des spots choisis, par identifiant de spot ; une température inconnue est redemandée au prochain choix. */
+  private readonly eaux = signal<Record<string, ResultatTempEau>>({});
+  private readonly eauxEnCours = new Set<string>();
+  /** Résultat de « Ma sortie » sur le spot choisi ; effacé quand un autre spot est choisi. */
   protected readonly messageSortie = signal<{ type: 'prete' | 'hors ligne' | 'echec'; texte: string } | null>(null);
   protected readonly formulaireOuvert = signal(false);
   protected readonly echec = signal(false);
   protected readonly enCours = signal(false);
   /** Le jour local (minuit, en millisecondes) : relu quand l'app revient au premier plan, pour qu'un bandeau « Fermé » suive le changement de saison. */
   private readonly jour = signal(debutDuJour(new Date()));
-  protected readonly lignes = computed<LigneSpot[]>(() => {
+  protected readonly avecSpots = computed(() => {
     const etat = this.etat();
-    if (etat.type !== 'pret') return [];
-    const aujourdhui = new Date(this.jour());
-    return [...etat.spots]
-      .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
-      .map((spot) => ({ spot, detail: this.detail(spot), reouverture: this.reouverture(spot, aujourdhui) }));
+    return etat.type === 'pret' && etat.spots.length > 0;
+  });
+  /** « 3 spots privés », « 1 spot privé » ou « Aucun spot » ; `null` tant que les spots ne sont pas lus (chargement, erreur). */
+  protected readonly nombre = computed(() => {
+    const etat = this.etat();
+    if (etat.type !== 'pret') return null;
+    const n = etat.spots.length;
+    return n === 0 ? 'Aucun spot' : `${n} ${n === 1 ? 'spot privé' : 'spots privés'}`;
+  });
+  protected readonly spotChoisi = computed<SpotChoisi | null>(() => {
+    const etat = this.etat();
+    const id = this.choisi();
+    if (etat.type !== 'pret' || id === null) return null;
+    const spot = etat.spots.find((s) => s.id === id);
+    if (!spot) return null;
+    return { spot, detail: this.detail(spot), reouverture: this.reouverture(spot, new Date(this.jour())) };
+  });
+  /** La température de l'eau du spot choisi ; `null` tant qu'elle se cherche. */
+  protected readonly eau = computed<EauAffichee | null>(() => {
+    const id = this.choisi();
+    const resultat = id === null ? undefined : this.eaux()[id];
+    if (!resultat) return null;
+    const texte = formaterTempEau(resultat.statut === 'connue' ? resultat.tempEauC : null, this.unites.choix());
+    const [valeur, unite] = texte.split(' ');
+    return { valeur, unite: unite ?? null, source: formaterSourceEau(resultat), inconnue: resultat.statut !== 'connue' };
   });
 
   /** Départements dont la fédération a déjà été demandée au contenu. */
   private readonly federationsDemandees = new Set<string>();
   private readonly carte = signal<L.Map | null>(null);
   private readonly marqueurs = new Map<string, L.Marker>();
+  /** Les spots de la carte, par identifiant : de quoi dessiner chaque marqueur (nom, en attente de synchronisation). */
+  private spotsParId = new Map<string, SpotEnregistre>();
+  /** L'apparence dessinée de chaque marqueur (choisi, en attente) : de quoi ne redessiner que ce qui change. */
+  private readonly apparences = new Map<string, string>();
   private calque: L.LayerGroup | null = null;
   /** Vrai quand le cadrage des spots a été fait sur une carte sans taille (page pas encore affichée) : à refaire à l'affichage. */
   private cadrageAReprendre = false;
@@ -368,18 +551,14 @@ export class SpotsPage {
   private franceAReprendre = false;
   /** Vrai dès que l'utilisateur déplace ou zoome la carte : une position GPS tardive ne la recentre plus. */
   private utilisateurABouge = false;
-  /** Les spots dont la carte montre les marqueurs (identité, nom, position) : `null` tant que rien n'est affiché. */
+  /** Les spots dont la carte montre les marqueurs et le cadrage (identité, nom, position) : `null` tant que rien n'est affiché. */
   private spotsAffiches: string | null = null;
   private detruit = false;
 
   constructor() {
     afterNextRender(() => this.creerCarte());
     const arreterEcoute = this.spots.ecouter(
-      (spots) => {
-        this.etat.set({ type: 'pret', spots });
-        // Un bandeau « Fermé » porte le lien de son département, spot ouvert ou non.
-        for (const spot of spots) if (this.reouverture(spot, new Date()) !== null) void this.chercherFederation(spot.departement);
-      },
+      (spots) => this.etat.set({ type: 'pret', spots }),
       () => this.etat.set({ type: 'erreur' }),
     );
     this.destroyRef.onDestroy(() => {
@@ -405,7 +584,7 @@ export class SpotsPage {
     this.horsLigne.set(navigator.onLine === false);
   }
 
-  /** Appelé par Ionic quand l'onglet devient visible : la carte a pu être créée sans taille. */
+  /** Appelé par Ionic quand l'écran devient visible : la carte a pu être créée sans taille. */
   ionViewDidEnter(): void {
     const carte = this.carte();
     if (carte) this.redimensionner(carte);
@@ -418,24 +597,33 @@ export class SpotsPage {
     else if (this.franceAReprendre && !this.utilisateurABouge) this.cadrerFrance(carte);
   }
 
-  protected choisir(spot: SpotEnregistre): void {
-    // Un département déjà cherché n'est pas redemandé : le lien d'un spot déjà ouvert ne clignote pas.
-    void this.chercherFederation(spot.departement);
-    if (spot.id !== this.choisi()) this.messageSortie.set(null);
-    this.choisi.set(spot.id);
-    // Le choix de l'utilisateur l'emporte sur un cadrage différé (l'onglet peut finir de s'afficher après le tap).
-    this.cadrageAReprendre = false;
-    this.majMarqueurs();
-    this.carte()?.setView([spot.lat, spot.lng], Math.max(this.carte()?.getZoom() ?? 0, ZOOM_COMMUNE));
+  protected retour(): void {
+    void this.router.navigateByUrl('/conseil');
   }
 
-  /** « Voir le conseil » : l'onglet « Conseil » prend ce spot comme lieu. */
-  protected voirLeConseil(spot: SpotEnregistre): void {
+  /** Toucher le point d'un spot le choisit : réticule sur la carte, description dans le panneau. */
+  protected choisir(spot: SpotEnregistre): void {
+    // Un département déjà cherché n'est pas redemandé : le lien d'un spot déjà choisi ne clignote pas.
+    void this.chercherFederation(spot.departement);
+    void this.chercherEau(spot);
+    if (spot.id !== this.choisi()) this.messageSortie.set(null);
+    this.choisi.set(spot.id);
+    // Le choix de l'utilisateur l'emporte sur un cadrage différé (l'écran peut finir de s'afficher après le tap).
+    this.cadrageAReprendre = false;
+    this.majMarqueurs();
+    // La carte se centre sur le spot sans changer d'échelle : les autres spots restent à portée du doigt (maquette, état B).
+    // Sans animation : le panneau qui s'ouvre redimensionne la carte, et un déplacement animé en cours s'en trouverait décalé.
+    const carte = this.carte();
+    carte?.setView([spot.lat, spot.lng], carte.getZoom(), { animate: false });
+  }
+
+  /** « Pêcher ici » : l'écran « Conseil » prend ce spot comme lieu. */
+  protected pecherIci(spot: SpotEnregistre): void {
     this.lieuDemande.demander(spot);
     void this.router.navigateByUrl('/conseil');
   }
 
-  /** « Préparer ma sortie » : garde les conditions des 48 h à venir du spot pour le conseil sans réseau (US 14). */
+  /** « Ma sortie » : garde les conditions des 48 h à venir du spot pour le conseil sans réseau (US 14). */
   protected async preparerLaSortie(spot: SpotEnregistre): Promise<void> {
     // Une seule sortie est gardée (la dernière écrite l'emporte) : pas de seconde préparation tant qu'une court.
     if (this.preparation() !== null) return;
@@ -446,6 +634,17 @@ export class SpotsPage {
     // Un autre spot s'est ouvert pendant la préparation : son résultat ne concerne plus l'écran.
     if (this.choisi() !== spot.id) return;
     this.messageSortie.set(messagePreparation(resultat));
+  }
+
+  /** La température de l'eau du spot, comme sur « Conseil » ; une mesure déjà connue n'est pas redemandée. */
+  private async chercherEau(spot: SpotEnregistre): Promise<void> {
+    if (this.eaux()[spot.id]?.statut === 'connue' || this.eauxEnCours.has(spot.id)) return;
+    this.eauxEnCours.add(spot.id);
+    // Sans réseau, rien n'est demandé : la température est « Inconnue » (ni station ni estimation depuis l'air), redemandée au prochain toucher.
+    const resultat: ResultatTempEau =
+      navigator.onLine === false ? { statut: "température de l'eau inconnue" } : await this.temperatureEau.temperatureEauProche({ latitude: spot.lat, longitude: spot.lng });
+    this.eauxEnCours.delete(spot.id);
+    if (!this.detruit) this.eaux.update((e) => ({ ...e, [spot.id]: resultat }));
   }
 
   private async chercherFederation(departement: string): Promise<void> {
@@ -482,7 +681,7 @@ export class SpotsPage {
   protected fermerFormulaire(): void {
     this.formulaireOuvert.set(false);
     // La feuille emporte le focus en se fermant : « Ajouter un spot » le reprend.
-    queueMicrotask(() => this.boutonAjouter()?.nativeElement.focus());
+    queueMicrotask(() => (this.boutonAjouterHaut() ?? this.boutonAjouterBas())?.nativeElement.focus());
   }
 
   /** Résout dès l'écriture locale : la liste et la carte se mettent à jour par l'écoute, pas par un état local. */
@@ -537,27 +736,48 @@ export class SpotsPage {
 
   /** Pose un marqueur par spot et cadre la carte ; sans spot, centre sur la position de l'utilisateur si elle est connue. */
   private afficher(carte: L.Map, spots: SpotEnregistre[]): void {
-    // L'écoute renvoie la liste à chaque confirmation du serveur : sans changement de spot, les marqueurs et le cadrage restent tels quels.
+    this.spotsParId = new Map(spots.map((s) => [s.id, s]));
+    // L'écoute renvoie la liste à chaque confirmation du serveur : sans changement de spot, les marqueurs et le cadrage restent tels quels
+    // (seul un spot qui passe de « en attente » à synchronisé change de point).
     const cle = JSON.stringify(spots.map((s) => [s.id, s.nom, s.lat, s.lng]));
-    if (cle === this.spotsAffiches) return;
+    if (cle === this.spotsAffiches) {
+      this.majMarqueurs();
+      return;
+    }
     this.spotsAffiches = cle;
     this.calque?.clearLayers();
     this.marqueurs.clear();
+    this.apparences.clear();
     for (const spot of spots) {
-      const marqueur = L.marker([spot.lat, spot.lng], { icon: icone(false), title: spot.nom, alt: spot.nom });
+      const marqueur = L.marker([spot.lat, spot.lng], { icon: iconeSpot(spot.nom, false, false), title: spot.nom });
       marqueur.on('click', () => this.choisir(spot));
       this.marqueurs.set(spot.id, marqueur);
       this.calque?.addLayer(marqueur);
     }
     this.majMarqueurs();
-    // Un spot déjà touché dans la liste (avant la pose des marqueurs) garde le centrage demandé.
+    // Un spot déjà touché (avant la pose des marqueurs) garde le centrage demandé.
     if (spots.length > 0) {
       if (this.choisi() === null) this.cadrer(carte, spots);
     } else void this.centrerSurPosition(carte);
   }
 
+  /**
+   * Dessine chaque marqueur : le point (pointillés si le spot n'est pas encore synchronisé) ou, pour le spot choisi, le réticule.
+   * Un marqueur n'est redessiné que si son apparence change : un toucher en cours ne perd pas son élément à chaque confirmation du serveur.
+   */
   private majMarqueurs(): void {
-    for (const [id, marqueur] of this.marqueurs) marqueur.setIcon(icone(id === this.choisi()));
+    for (const [id, marqueur] of this.marqueurs) {
+      const spot = this.spotsParId.get(id);
+      if (!spot) continue;
+      const choisi = id === this.choisi();
+      const apparence = `${choisi}|${spot.enAttente === true}`;
+      if (this.apparences.get(id) === apparence) continue;
+      this.apparences.set(id, apparence);
+      marqueur.setIcon(iconeSpot(spot.nom, choisi, spot.enAttente === true));
+      const element = marqueur.getElement();
+      if (choisi) element?.setAttribute('aria-current', 'true');
+      else element?.removeAttribute('aria-current');
+    }
   }
 
   private cadrer(carte: L.Map, spots: SpotEnregistre[]): void {
@@ -565,11 +785,11 @@ export class SpotsPage {
     const bornes = L.latLngBounds(points);
     this.franceAReprendre = false;
     this.cadrageAReprendre = carte.getSize().x === 0;
-    // Cadrage initial sans animation : un zoom animé en cours ignorerait le centrage demandé par un tap sur la liste.
+    // Cadrage initial sans animation : un zoom animé en cours ignorerait le centrage demandé par un tap sur un spot.
     const sansAnimation = { animate: false };
     if (this.cadrageAReprendre) carte.setView(bornes.getCenter(), points.length === 1 ? ZOOM_COMMUNE : ZOOM_SANS_TAILLE, sansAnimation);
     else if (points.length === 1) carte.setView(points[0], ZOOM_COMMUNE, sansAnimation);
-    else carte.fitBounds(bornes, { padding: [40, 40], maxZoom: ZOOM_COMMUNE, ...sansAnimation });
+    else carte.fitBounds(bornes, { paddingTopLeft: MARGE_HAUT_GAUCHE, paddingBottomRight: MARGE_BAS_DROITE, maxZoom: ZOOM_COMMUNE, ...sansAnimation });
   }
 
   /** France métropolitaine entière (Corse comprise) ; sans taille de carte, repli sur un centre et un zoom de pays. */
