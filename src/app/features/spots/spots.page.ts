@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, HostListener, inject, signal, untracked, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, HostListener, inject, Injector, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { IonContent, IonHeader, IonToolbar } from '@ionic/angular';
 import * as L from 'leaflet';
@@ -486,6 +486,7 @@ export class SpotsPage {
   private readonly unites = inject(UnitesService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly conteneur = viewChild.required<ElementRef<HTMLElement>>('carte');
   private readonly boutonAjouterHaut = viewChild<ElementRef<HTMLElement>>('ajouterHaut');
   private readonly boutonAjouterBas = viewChild<ElementRef<HTMLElement>>('ajouterBas');
@@ -558,7 +559,15 @@ export class SpotsPage {
   constructor() {
     afterNextRender(() => this.creerCarte());
     const arreterEcoute = this.spots.ecouter(
-      (spots) => this.etat.set({ type: 'pret', spots }),
+      (spots) => {
+        // Le spot choisi a été supprimé ailleurs : plus rien n'est choisi, et la carte se cadre de nouveau sur les spots.
+        const choisi = untracked(this.choisi);
+        if (choisi !== null && !spots.some((s) => s.id === choisi)) {
+          this.choisi.set(null);
+          this.messageSortie.set(null);
+        }
+        this.etat.set({ type: 'pret', spots });
+      },
       () => this.etat.set({ type: 'erreur' }),
     );
     this.destroyRef.onDestroy(() => {
@@ -680,8 +689,9 @@ export class SpotsPage {
 
   protected fermerFormulaire(): void {
     this.formulaireOuvert.set(false);
-    // La feuille emporte le focus en se fermant : « Ajouter un spot » le reprend.
-    queueMicrotask(() => (this.boutonAjouterHaut() ?? this.boutonAjouterBas())?.nativeElement.focus());
+    // La feuille emporte le focus en se fermant : « Ajouter un spot » le reprend, une fois la vue à jour. Le premier spot enregistré remplace
+    // le bouton du panneau par celui du haut : on vise donc le bouton qui existe après le rendu.
+    afterNextRender(() => (this.boutonAjouterHaut() ?? this.boutonAjouterBas())?.nativeElement.focus(), { injector: this.injector });
   }
 
   /** Résout dès l'écriture locale : la liste et la carte se mettent à jour par l'écoute, pas par un état local. */

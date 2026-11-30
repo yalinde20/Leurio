@@ -85,6 +85,7 @@ test('critère 2 : given l\'appareil en mode avion, when l\'utilisateur ajoute u
   await expect.poll(async () => (await spotsSurEmulateur(uid)).length, { timeout: 30_000 }).toBe(1);
   expect((await spotsSurEmulateur(uid))[0]['nom'].stringValue).toBe('Mode avion');
   await expect(panneauSpot(page)).not.toContainText('Pas encore synchronisé');
+  await expect(pointEnAttente(page, 'Mode avion')).toHaveCount(0);
 
   // Second appareil : même compte, autre stockage.
   const second = await ouvrirSecondAppareil(browser, id);
@@ -155,4 +156,5 @@ test('critère 4 : given une sortie préparée, puis le mode avion, when l\'util
   await modeAvion(page, false);
   await expect.poll(async () => (await spotsSurEmulateur(uid)).length, { timeout: 30_000 }).toBe(2);
   await expect(panneauSpot(page)).not.toContainText('Pas encore synchronisé');
+  await expect(pointEnAttente(page, 'Au bord de l\'eau')).toHaveCount(0);
 });
