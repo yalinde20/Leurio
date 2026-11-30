@@ -5,7 +5,7 @@
  * Fichiers et classes attendus (à créer) :
  *  - src/app/features/compte/a-propos.page.ts : `AProposPage` (route enfant de l'onglet Compte, p. ex. `compte/a-propos`)
  *  - src/app/features/compte/confidentialite.page.ts : `ConfidentialitePage` (p. ex. `compte/confidentialite`)
- *  - src/app/features/compte/compte.page.ts : `ComptePage` (existe), avec les groupes « Informations » et « Réglementation ».
+ *  - src/app/features/compte/compte.page.ts : `ComptePage` (existe), avec le groupe « Informations » (US 300 : « Carte de pêche » y est ; plus de « Réglementation »).
  * Contrat du DOM : les lignes « À propos et sources » et « Confidentialité » sont touchables (lien ou bouton) ;
  * « cartedepeche.fr » est un `a` (href https://www.cartedepeche.fr, target _blank, rel noopener).
  */
@@ -19,19 +19,19 @@ afterEach(() => {
 beforeEach(() => localStorage.setItem('leurio.onboarding', JSON.stringify({ niveau: 'debutant', especesFavorites: [] })));
 
 describe('US 91 : l\'onglet Compte', () => {
-  it('critère 1 : given j\'ouvre l\'onglet « Compte », when je le regarde, then il propose les groupes « Informations » et « Réglementation », les lignes « À propos et sources » et « Confidentialité » et le lien « cartedepeche.fr »', async () => {
+  it('critère 1 : given j\'ouvre l\'onglet « Compte », when je le regarde, then il propose le groupe « Informations » (US 300 : plus de « Réglementation »), les lignes « À propos et sources », « Confidentialité et consentements » et « Carte de pêche » avec le lien « cartedepeche.fr »', async () => {
     const { page } = await ouvrirCompte();
     const contenu = page.querySelector('ion-content') as HTMLElement;
 
     expect(page.querySelector('ion-toolbar ion-title')?.textContent?.trim()).toBe('Compte');
     expect(compact(contenu.textContent)).toContain(compact('Informations'));
     expect(trouver(contenu, 'À propos et sources')).toBeTruthy();
-    expect(trouver(contenu, 'Confidentialité')).toBeTruthy();
-    expect(compact(contenu.textContent)).toContain(compact('Réglementation'));
+    expect(trouver(contenu, 'Confidentialité et consentements')).toBeTruthy();
+    expect(compact(contenu.textContent)).not.toContain(compact('Réglementation'));
     expect(compact(contenu.textContent)).toContain(compact('Achète ta carte sur le site officiel'));
 
     // Les deux lignes se touchent : un lien ou un bouton, pas un simple texte.
-    for (const texte of ['À propos et sources', 'Confidentialité']) {
+    for (const texte of ['À propos et sources', 'Confidentialité et consentements']) {
       const ligne = trouver(contenu, texte)!;
       expect(ligne.closest('a, button, ion-item[button], ion-item[routerLink], [role="link"], [role="button"]'), texte).toBeTruthy();
     }

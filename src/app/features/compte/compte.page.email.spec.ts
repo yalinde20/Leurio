@@ -17,7 +17,8 @@
  *  src/app/core/firebase/source-liaison.ts : versCompteLie rend 'email' pour le providerId 'password'
  *    (testé dans source-liaison.email.spec.ts).
  *
- *  src/app/features/compte/compte.page.ts, groupe « Ton compte » (anonyme) :
+ *  src/app/features/compte/compte.page.ts, carte du compte (anonyme) ; US 300 : les trois boutons ne se déplient qu'après « Se connecter »
+ *  (option `deplie` de `ouvrir`, vrai par défaut) :
  *   - Explication : « Lie-le à Google, à Apple ou à ton e-mail pour garder ta boîte et tes spots si tu changes de téléphone. »
  *   - Trois boutons dans l'ordre « Continuer avec Apple », « Continuer avec Google », « Continuer avec l’e-mail ».
  *   - Toucher « Continuer avec l’e-mail » : ce bouton est remplacé par les champs libellés « E-mail » (input type=email)
@@ -70,6 +71,8 @@ const contenu: HttpInterceptorFn = (req) => {
 
 interface Options {
   dejaLie?: unknown;
+  /** US 300 : touche « Se connecter » pour déplier les choix (vrai par défaut, sauf si le compte est déjà lié). */
+  deplie?: boolean;
   /** Comportement de `lierEmail` ; par défaut : succès avec l'adresse donnée. */
   lierEmail?: (email: string, motDePasse: string) => Promise<unknown>;
 }
@@ -134,6 +137,7 @@ async function ouvrir(options: Options = {}) {
   router.setUpLocationChangeListener();
   await router.navigateByUrl('/compte');
   await stabiliser();
+  if (options.deplie !== false && !options.dejaLie) await deplier(page, stabiliser);
   return { page, stabiliser, appels, autres, ecritures };
 }
 
@@ -144,6 +148,14 @@ const boutonParNom = (page: HTMLElement, nom: string | RegExp) =>
   boutons(page).find((b) => (typeof nom === 'string' ? compact(b.textContent) === compact(nom) : nom.test((b.textContent ?? '').trim())));
 const estDesactive = (b: HTMLElement) => b.hasAttribute('disabled') || (b as HTMLButtonElement).disabled === true || b.getAttribute('aria-disabled') === 'true';
 const erreur = (code: string) => Object.assign(new Error(code), { code });
+
+/** US 300 : « Se connecter » déplie les choix Apple, Google et e-mail. */
+async function deplier(page: HTMLElement, stabiliser: () => Promise<void>) {
+  const b = boutonParNom(page, 'Se connecter');
+  if (!b) throw new Error('bouton introuvable : « Se connecter »');
+  b.click();
+  await stabiliser();
+}
 
 /** Le champ de saisie dont l'étiquette visible commence par `etiquette` (label englobant, label[for] ou aria-label). */
 function champ(page: HTMLElement, etiquette: string): HTMLInputElement | undefined {
@@ -204,10 +216,12 @@ afterEach(() => {
 });
 
 describe('US 96 : lier mon compte anonyme à mon adresse e-mail', () => {
-  it("état de départ : given mon compte est anonyme, when j'ouvre Compte, then l'explication cite l'e-mail et « Continuer avec l'e-mail » vient après Apple et Google, sans champ", async () => {
-    const { page } = await ouvrir();
+  it("état de départ : given mon compte est anonyme, when j'ouvre Compte, then l'explication cite l'e-mail, et après « Se connecter » « Continuer avec l'e-mail » vient après Apple et Google, sans champ", async () => {
+    const { page, stabiliser } = await ouvrir({ deplie: false });
 
     exigerAnonyme(page);
+    expect(libelles(page).filter((l) => l.startsWith(compact('Continuer avec')))).toEqual([]);
+    await deplier(page, stabiliser);
     const attendus = [compact('Continuer avec Apple'), compact('Continuer avec Google')];
     const continuer = libelles(page).filter((l) => l.startsWith(compact('Continuer avec')));
     expect(continuer.slice(0, 2)).toEqual(attendus);

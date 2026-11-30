@@ -20,8 +20,9 @@
  *    }
  *    export const SOURCE_LIAISON: InjectionToken<SourceLiaison>   // providedIn: 'root', fabrique Firebase (import dynamique, comme SOURCE_COMPTE)
  *
- *  src/app/features/compte/compte.page.ts : groupe « Ton compte » en tête de l'écran Compte, au-dessus de « Réglages ».
- *   - Anonyme : « Compte anonyme », le texte d'explication, puis deux boutons dans l'ordre « Continuer avec Apple », « Continuer avec Google ».
+ *  src/app/features/compte/compte.page.ts : carte du compte en tête de l'écran Compte, au-dessus de « Réglages ».
+ *   - Anonyme : « Compte anonyme », le texte d'explication, puis (US 300) un bouton « Se connecter » qui déplie, dans l'ordre, « Continuer avec Apple », « Continuer avec Google ».
+ *     Ces tests ouvrent Compte puis touchent « Se connecter » (option `deplie`, vrai par défaut).
  *   - Hors ligne (navigator.onLine === false) : `lier` n'est PAS appelé ; message role="status".
  *   - Pendant la connexion : les deux boutons désactivés, « Connexion en cours… ».
  *   - Lié : « Connecté avec Google|Apple », l'adresse si elle existe, « Ta boîte et tes spots sont liés à ce compte. », aucun bouton.
@@ -61,6 +62,8 @@ interface Options {
   /** Comportement de `lier` ; par défaut : succès avec l'adresse donnée. */
   lier?: (f: FournisseurLiaison) => Promise<CompteLie>;
   horsLigne?: boolean;
+  /** US 300 : touche « Se connecter » pour déplier les choix (vrai par défaut, sauf si le compte est déjà lié). */
+  deplie?: boolean;
 }
 
 async function ouvrir(options: Options = {}) {
@@ -119,6 +122,7 @@ async function ouvrir(options: Options = {}) {
   router.setUpLocationChangeListener();
   await router.navigateByUrl('/compte');
   await stabiliser();
+  if (options.deplie !== false && !options.dejaLie) await deplier(page, stabiliser);
   return { page, stabiliser, appels, ecritures };
 }
 
@@ -127,6 +131,14 @@ const bouton = (page: HTMLElement, libelle: string) =>
   Array.from(page.querySelectorAll<HTMLElement>('button, ion-button')).find((b) => compact(b.textContent).includes(compact(libelle)));
 const estDesactive = (b: HTMLElement) => b.hasAttribute('disabled') || (b as HTMLButtonElement).disabled === true || b.getAttribute('aria-disabled') === 'true';
 const erreur = (code: string) => Object.assign(new Error(code), { code });
+
+/** US 300 : « Se connecter » déplie les choix Apple, Google et e-mail. */
+async function deplier(page: HTMLElement, stabiliser: () => Promise<void>) {
+  const b = Array.from(page.querySelectorAll('button')).find((x) => compact(x.textContent) === compact('Se connecter'));
+  if (!b) throw new Error('bouton introuvable : « Se connecter »');
+  b.click();
+  await stabiliser();
+}
 
 async function toucher(page: HTMLElement, libelle: string, stabiliser: () => Promise<void>) {
   const b = bouton(page, libelle);
@@ -138,7 +150,6 @@ async function toucher(page: HTMLElement, libelle: string, stabiliser: () => Pro
 /** L'état anonyme complet : titre, explication, deux boutons dans l'ordre Apple puis Google. */
 function exigerEtatAnonyme(page: HTMLElement) {
   const t = texte(page);
-  expect(t, 'groupe « Ton compte »').toContain(compact('Ton compte'));
   expect(t, 'titre anonyme').toContain(compact('Compte anonyme'));
   expect(t, 'explication').toContain(compact(EXPLICATION));
   expect(t).not.toContain(compact('Connecté avec'));
@@ -172,11 +183,18 @@ afterEach(() => {
 });
 
 describe('US 95 : lier mon compte anonyme à Google ou Apple', () => {
-  it('état de départ : given mon compte est anonyme, when j\'ouvre Compte, then « Ton compte » est au-dessus de « Réglages » avec « Compte anonyme », l\'explication et les boutons Apple puis Google', async () => {
-    const { page } = await ouvrir();
+  it('état de départ : given mon compte est anonyme, when j\'ouvre Compte, then la carte du compte est au-dessus de « Réglages » avec « Compte anonyme », l\'explication et « Se connecter », sans les boutons Apple et Google', async () => {
+    const { page, stabiliser } = await ouvrir({ deplie: false });
 
+    const t = texte(page);
+    expect(t).toContain(compact('Compte anonyme'));
+    expect(t).toContain(compact(EXPLICATION));
+    expect(t.indexOf(compact('Compte anonyme'))).toBeLessThan(t.indexOf(compact('Réglages')));
+    expect(bouton(page, 'Continuer avec')).toBeUndefined();
+    aucunMessage(page);
+
+    await deplier(page, stabiliser);
     exigerEtatAnonyme(page);
-    expect(texte(page).indexOf(compact('Ton compte'))).toBeLessThan(texte(page).indexOf(compact('Réglages')));
     aucunMessage(page);
   });
 

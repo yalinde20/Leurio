@@ -2,7 +2,7 @@
 // Contenu réel, émulateurs Firebase (Auth et Firestore) ; tout service externe est coupé (Hub'Eau répond par un faux relevé).
 // Périmètre (option A) : le SDK Analytics (US 19), la boucle courte (US 9) et le lecteur tiers (US 10) ne sont pas faits ; on prouve
 // qu'avec les consentements refusés, rien de Google Analytics ni d'une plateforme vidéo n'est demandé.
-// Contrat : route `compte/consentements` (ligne « Consentements » du groupe « Réglages »), deux interrupteurs « Mesure d’audience (Analytics) »
+// Contrat (US 300) : page `compte/confidentialite`, ouverte par la ligne « Confidentialité et consentements » du groupe « Informations » ; deux interrupteurs « Mesure d’audience (Analytics) »
 // et « Lecteurs vidéo tiers » (rôle `switch` ou `checkbox`), mention « Pas encore synchronisé : ce sera fait au retour du réseau. ».
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { CLE_ONBOARDING } from './onboarding-helpers';
@@ -85,8 +85,8 @@ async function avecProfil(page: Page, analytics = false, video = false): Promise
 async function ouvrirConsentements(page: Page): Promise<void> {
   await ouvrirEcran(page, 'Compte');
   await expect(page.getByText('Réglages', { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: /Consentements/ }).click();
-  await expect(page.locator('ion-toolbar ion-title:visible')).toHaveText('Consentements');
+  await page.getByRole('link', { name: /Confidentialité et consentements/ }).click();
+  await expect(page.locator('ion-toolbar ion-title:visible')).toHaveText('Confidentialité');
 }
 
 const interrupteur = (page: Page, nom: string): Locator => page.getByRole('switch', { name: nom }).or(page.getByRole('checkbox', { name: nom })).first();

@@ -49,14 +49,14 @@ function sourcesDeEspeces(): string[] {
   return [...new Set(trouvees)];
 }
 
-test("critère 1 : given j'ouvre l'onglet « Compte », when je le regarde, then il propose « À propos et sources », « Confidentialité » et le lien « cartedepeche.fr »", async ({ page }) => {
+test("critère 1 : given j'ouvre l'onglet « Compte », when je le regarde, then il propose « À propos et sources », « Confidentialité et consentements » et le lien « cartedepeche.fr » (US 300 : plus de groupe « Réglementation »)", async ({ page }) => {
   await couperLeReel(page);
   await ouvrirCompte(page);
 
   await expect(page.getByText('Informations', { exact: true })).toBeVisible();
   await expect(page.getByText('À propos et sources').first()).toBeVisible();
-  await expect(page.getByText('Confidentialité').first()).toBeVisible();
-  await expect(page.getByText('Réglementation', { exact: true })).toBeVisible();
+  await expect(page.getByText('Confidentialité et consentements').first()).toBeVisible();
+  await expect(page.getByText('Réglementation', { exact: true })).toHaveCount(0);
   const carte = page.getByRole('link', { name: /cartedepeche\.fr/ });
   await expect(carte).toBeVisible();
   await expect(carte).toHaveAttribute('href', CARTE_DE_PECHE);
@@ -84,10 +84,10 @@ test("critère 2 : given l'onglet « Compte » affiché, when je touche « À pr
   await expect(page.getByText(reelle, { exact: false }).first()).toBeVisible();
 });
 
-test("critère 3 : given l'onglet « Compte » affiché, when je touche « Confidentialité », then la page de confidentialité s'affiche, et le retour ramène à « Compte »", async ({ page }) => {
+test("critère 3 : given l'onglet « Compte » affiché, when je touche « Confidentialité et consentements », then la page de confidentialité s'affiche, et le retour ramène à « Compte »", async ({ page }) => {
   await couperLeReel(page);
   await ouvrirCompte(page);
-  await page.getByText('Confidentialité').first().click();
+  await page.getByText('Confidentialité et consentements').first().click();
 
   await expect(page.locator('ion-toolbar ion-title:visible')).toHaveText('Confidentialité');
   await expect(page.getByRole('heading', { name: 'Qui s’occupe de tes données' })).toBeVisible();

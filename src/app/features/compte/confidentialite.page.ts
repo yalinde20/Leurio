@@ -2,11 +2,15 @@ import { Component, inject, signal } from '@angular/core';
 import { IonContent, IonHeader, IonTitle, IonToolbar } from '@ionic/angular';
 import { SOURCE_COMPTE } from '../../core/data/compte.service';
 import { BoutonRetourComponent } from '../../shared/bouton-retour/bouton-retour.component';
+import { ConsentementsInterrupteursComponent } from './consentements-interrupteurs.component';
 
-/** « Confidentialité » (US 91, PLAN §3) : le texte du propriétaire, embarqué donc lisible hors ligne, avec l'identifiant du compte en bas. */
+/**
+ * « Confidentialité » (US 91, PLAN §3) : le texte du propriétaire, embarqué donc lisible hors ligne, avec l'identifiant du compte en bas.
+ * En haut (US 300) : les interrupteurs de consentement (US 94) et le lien vers la version publique (US 23).
+ */
 @Component({
   selector: 'app-confidentialite',
-  imports: [IonHeader, IonToolbar, IonTitle, IonContent, BoutonRetourComponent],
+  imports: [IonHeader, IonToolbar, IonTitle, IonContent, BoutonRetourComponent, ConsentementsInterrupteursComponent],
   host: { class: 'ion-page' },
   styles: `
     .texte {
@@ -37,6 +41,45 @@ import { BoutonRetourComponent } from '../../shared/bouton-retour/bouton-retour.
     a {
       color: var(--lr-primaire);
     }
+    a.politique {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 56px;
+      margin: 0 0 16px;
+      padding: 8px 16px;
+      border: 1px solid var(--lr-bordure);
+      border-radius: 16px;
+      background: var(--lr-surface);
+      color: var(--lr-texte);
+      text-decoration: none;
+    }
+    a.politique b {
+      display: block;
+      font-size: 16px;
+      font-weight: 600;
+    }
+    a.politique small {
+      display: block;
+      font-size: 13px;
+      color: var(--lr-texte-secondaire);
+    }
+    a.politique .externe {
+      flex: none;
+      white-space: nowrap;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--lr-primaire);
+    }
+    .message.info {
+      margin: -8px 0 16px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--lr-sable);
+      color: var(--lr-texte);
+      font-size: 15px;
+    }
     .identifiant {
       padding: 12px 16px;
       border: 1px solid var(--lr-bordure);
@@ -55,6 +98,19 @@ import { BoutonRetourComponent } from '../../shared/bouton-retour/bouton-retour.
       </ion-toolbar>
     </ion-header>
     <ion-content class="ion-padding">
+      <app-consentements-interrupteurs />
+      <a class="politique" href="https://leurio.app/confidentialite" target="_blank" rel="noopener" (click)="ouvrirPolitique($event)">
+        <span>
+          <b>Politique de confidentialité</b>
+          <small>La version publique, en ligne</small>
+        </span>
+        <span class="externe">leurio.app <span aria-hidden="true">↗</span></span>
+      </a>
+      <div aria-live="polite">
+        @if (politiqueHorsLigne()) {
+          <p class="message info" role="status">Pas de réseau : la politique est sur leurio.app/confidentialite</p>
+        }
+      </div>
       <div class="texte">
         <p class="maj">Mise à jour le 13 novembre 2026</p>
 
@@ -182,6 +238,15 @@ export class ConfidentialitePage {
 
   /** L'identifiant du compte ; `null` pendant la lecture ou sans compte (ou si Firebase ne répond pas). */
   protected readonly uid = signal<string | null>(null);
+
+  protected readonly politiqueHorsLigne = signal(false);
+
+  /** Sans réseau, la page en ligne ne s'ouvrirait pas : on garde l'écran et on dit où la lire. */
+  protected ouvrirPolitique(evenement: Event): void {
+    const horsLigne = navigator.onLine === false;
+    if (horsLigne) evenement.preventDefault();
+    this.politiqueHorsLigne.set(horsLigne);
+  }
 
   constructor() {
     this.source.uidCourant().then(

@@ -61,70 +61,97 @@ interface Reconnexion {
       display: none;
     }
     .titre-groupe {
-      margin: 0 0 6px 4px;
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
+      margin: 0 0 4px;
+      font: 600 12px var(--lr-police-titre);
+      letter-spacing: 0.1em;
       text-transform: uppercase;
       color: var(--lr-texte-secondaire);
     }
-    .groupe {
-      margin: 0 0 16px;
+    .section {
+      margin: 0 0 18px;
+    }
+    .liste {
       border: 1px solid var(--lr-bordure);
       border-radius: 16px;
       background: var(--lr-surface);
       overflow: hidden;
     }
-    .rangee {
+    .ligne {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      min-height: 52px;
-      padding: 10px 16px;
-      border-top: 1px solid var(--lr-bordure);
-      font-size: 17px;
-      color: var(--lr-texte);
-      text-decoration: none;
-    }
-    .rangee:first-child {
-      border-top: none;
-    }
-    button.rangee {
-      appearance: none;
+      gap: 10px;
+      box-sizing: border-box;
       width: 100%;
+      min-height: 56px;
       margin: 0;
-      border-right: none;
-      border-bottom: none;
-      border-left: none;
+      padding: 8px 16px;
+      border: none;
+      border-top: 1px solid var(--lr-bordure);
       border-radius: 0;
       background: none;
+      color: var(--lr-texte);
       font: inherit;
-      font-size: 17px;
       text-align: left;
+      text-decoration: none;
       cursor: pointer;
     }
-    button.rangee:first-child {
+    .ligne:first-child {
       border-top: none;
     }
-    .rangee.action {
-      color: var(--lr-primaire);
-      font-weight: 600;
-    }
-    .rangee.action .ico {
-      flex: none;
-      font-size: 20px;
-    }
-    .rangee:disabled {
+    .ligne:disabled {
       opacity: 0.5;
     }
-    .rangee.danger {
-      color: var(--lr-danger);
-      font-weight: 600;
+    .ligne .texte {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
     }
-    .rangee.danger .ico {
+    .ligne b {
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 21px;
+    }
+    .ligne .sous {
+      font-size: 13px;
+      line-height: 17px;
+      color: var(--lr-texte-secondaire);
+    }
+    .ligne .valeur {
       flex: none;
-      font-size: 20px;
+      font-size: 15px;
+      color: var(--lr-texte-secondaire);
+    }
+    .ligne.danger,
+    .ligne.danger .sous {
+      color: var(--lr-danger);
+    }
+    .ico {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .ico.discret {
+      color: var(--lr-texte-secondaire);
+    }
+    .ico.accent {
+      color: var(--lr-primaire);
+    }
+    .externe {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--lr-primaire);
     }
     .voile {
       position: fixed;
@@ -208,7 +235,7 @@ interface Reconnexion {
       white-space: nowrap;
     }
     .message {
-      margin: -8px 0 16px;
+      margin: 10px 0 0;
       font-size: 15px;
     }
     .message.erreur {
@@ -221,52 +248,92 @@ interface Reconnexion {
       background: var(--lr-sable);
       color: var(--lr-texte);
     }
-    .chevron {
-      font-size: 22px;
-      color: var(--lr-texte-secondaire);
-    }
-    .valeur {
-      margin-left: auto;
-      font-size: 15px;
-      color: var(--lr-texte-secondaire);
-    }
-    .sous {
-      display: block;
-      font-size: 14px;
-      color: var(--lr-texte-secondaire);
-    }
-    .externe {
-      flex: none;
-      white-space: nowrap;
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--lr-primaire);
-    }
-    .compte {
-      margin: 0 0 16px;
-      padding: 14px 16px;
+    .carte {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin: 0 0 18px;
+      padding: 14px;
       border: 1px solid var(--lr-bordure);
       border-radius: 16px;
       background: var(--lr-surface);
     }
-    .compte h3 {
-      margin: 0 0 4px;
+    .carte .entete {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+    .carte .avatar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      width: 52px;
+      height: 52px;
+      border: 1.5px solid var(--lr-bordure);
+      border-radius: 26px;
+    }
+    .carte .avatar .ico {
+      width: 26px;
+      height: 26px;
+    }
+    .carte .textes {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .carte p {
+      margin: 0;
+    }
+    .carte .nom {
       font-size: 17px;
       font-weight: 700;
+      line-height: 22px;
     }
-    .compte p {
-      margin: 0;
-      font-size: 15px;
+    .carte .aide {
+      font-size: 14px;
+      line-height: 19px;
       color: var(--lr-texte-secondaire);
     }
-    .compte .adresse {
-      margin-top: 2px;
+    .carte .adresse {
       font-size: 16px;
-      color: var(--lr-texte);
+      line-height: 20px;
       overflow-wrap: anywhere;
     }
-    .compte .lien-donnees {
-      margin-top: 6px;
+    .carte .squelette {
+      display: block;
+      height: 14px;
+      border-radius: 6px;
+      background-color: var(--lr-sable);
+      background-image: repeating-linear-gradient(135deg, var(--lr-bordure) 0 2px, transparent 2px 7px);
+    }
+    .carte .squelette.court {
+      width: 60%;
+      height: 18px;
+    }
+    .carte .squelette.long {
+      width: 90%;
+    }
+    .carte .en-cours {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--lr-texte-secondaire);
+    }
+    .carte .erreur {
+      font-size: 14px;
+      line-height: 19px;
+      font-weight: 600;
+      color: var(--lr-danger);
+    }
+    .carte .info {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--lr-sable);
+      color: var(--lr-texte);
+      font-size: 14px;
+      line-height: 19px;
     }
     .fournisseur {
       display: flex;
@@ -274,11 +341,17 @@ interface Reconnexion {
       justify-content: center;
       width: 100%;
       min-height: 48px;
-      margin-top: 12px;
       border-radius: 12px;
-      font-size: 17px;
+      font-size: 16px;
       font-weight: 600;
       font-family: inherit;
+    }
+    .fournisseur.connexion {
+      border: 1.5px solid var(--lr-primaire);
+      border-radius: 14px;
+      background: transparent;
+      color: var(--lr-primaire);
+      font-weight: 700;
     }
     .fournisseur.apple {
       background: var(--lr-texte);
@@ -297,7 +370,6 @@ interface Reconnexion {
     }
     .champ {
       display: block;
-      margin-top: 12px;
     }
     .champ .libelle {
       display: block;
@@ -338,21 +410,6 @@ interface Reconnexion {
     .fournisseur:disabled {
       opacity: 0.5;
     }
-    .compte .en-cours {
-      margin-top: 10px;
-    }
-    .compte .erreur {
-      margin-top: 10px;
-      font-weight: 600;
-      color: var(--lr-danger);
-    }
-    .compte .info {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: var(--lr-sable);
-      color: var(--lr-texte);
-    }
   `,
   template: `
     @if (!enfantOuvert()) {
@@ -364,178 +421,179 @@ interface Reconnexion {
       </ion-header>
       <ion-content class="ion-padding">
         @if (!natif) {
-        <h2 class="titre-groupe">Ton compte</h2>
-        <div class="compte">
-          @if (compteLie(); as lie) {
-            <h3>Connecté avec {{ libelleFournisseur[lie.fournisseur] }}</h3>
-            @if (lie.email) {
-              <p class="adresse">{{ lie.email }}</p>
-            }
-            <p class="lien-donnees">Ta boîte et tes spots sont liés à ce compte.</p>
-          } @else if (lectureFaite()) {
-            <h3>Compte anonyme</h3>
-            <p>Lie-le à Google, à Apple ou à ton e-mail pour garder ta boîte et tes spots si tu changes de téléphone.</p>
-            <button type="button" class="fournisseur apple" [disabled]="enCours()" (click)="lier('apple')">Continuer avec Apple</button>
-            <button type="button" class="fournisseur google" [disabled]="enCours()" (click)="lier('google')">Continuer avec Google</button>
-            @if (formulaireEmail()) {
-              <label class="champ">
-                <span class="libelle">E-mail</span>
-                <input
-                  type="email"
-                  autocomplete="email"
-                  inputmode="email"
-                  placeholder="toi@exemple.fr"
-                  [class.en-erreur]="message() === 'email-invalide' || message() === 'adresse-utilisee'"
-                  [value]="email()"
-                  (input)="email.set($any($event.target).value)"
-                />
-              </label>
-              <label class="champ">
-                <span class="libelle">Mot de passe</span>
-                <input
-                  type="password"
-                  autocomplete="new-password"
-                  [class.en-erreur]="message() === 'mot-de-passe-court'"
-                  [value]="motDePasse()"
-                  (input)="motDePasse.set($any($event.target).value)"
-                />
-                <span class="aide">Au moins 6 caractères.</span>
-              </label>
-              <button type="button" class="fournisseur principal" [disabled]="enCours()" (click)="lierEmail()">Créer mon compte</button>
-            } @else {
-              <button type="button" class="fournisseur email" [disabled]="enCours()" (click)="ouvrirFormulaireEmail()">Continuer avec l’e-mail</button>
-            }
-            <div aria-live="polite">
-              @if (enCours()) {
-                <p class="en-cours">Connexion en cours…</p>
-              }
-              @if (message() === 'hors-ligne') {
-                <p class="info" role="status">Connecte-toi à internet pour te connecter.</p>
-              }
+          <section class="carte">
+            <div class="entete">
+              <span class="avatar">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 20c.8-4 3.8-6 7.5-6s6.7 2 7.5 6" /></svg>
+              </span>
+              <div class="textes">
+                @if (compteLie(); as lie) {
+                  <p class="nom">Connecté avec {{ libelleFournisseur[lie.fournisseur] }}</p>
+                  @if (lie.email) {
+                    <p class="adresse">{{ lie.email }}</p>
+                  }
+                  <p class="aide">Ta boîte et tes spots sont liés à ce compte.</p>
+                } @else if (lectureFaite()) {
+                  <p class="nom">Compte anonyme</p>
+                  <p class="aide">Lie-le à Google, à Apple ou à ton e-mail pour garder ta boîte et tes spots si tu changes de téléphone.</p>
+                } @else {
+                  <span class="squelette court"></span>
+                  <span class="squelette long"></span>
+                }
+              </div>
             </div>
-            @switch (message()) {
-              @case ('deja-associe') {
-                <p class="erreur" role="alert">Ce compte est déjà associé à un autre profil Leurio.</p>
+            @if (!compteLie() && lectureFaite()) {
+              @if (!connexionOuverte()) {
+                <button type="button" class="fournisseur connexion" [disabled]="enCours()" (click)="connexionOuverte.set(true)">Se connecter</button>
+              } @else {
+                <button type="button" class="fournisseur apple" [disabled]="enCours()" (click)="lier('apple')">Continuer avec Apple</button>
+                <button type="button" class="fournisseur google" [disabled]="enCours()" (click)="lier('google')">Continuer avec Google</button>
+                @if (formulaireEmail()) {
+                  <label class="champ">
+                    <span class="libelle">E-mail</span>
+                    <input
+                      type="email"
+                      autocomplete="email"
+                      inputmode="email"
+                      placeholder="toi@exemple.fr"
+                      [class.en-erreur]="message() === 'email-invalide' || message() === 'adresse-utilisee'"
+                      [value]="email()"
+                      (input)="email.set($any($event.target).value)"
+                    />
+                  </label>
+                  <label class="champ">
+                    <span class="libelle">Mot de passe</span>
+                    <input
+                      type="password"
+                      autocomplete="new-password"
+                      [class.en-erreur]="message() === 'mot-de-passe-court'"
+                      [value]="motDePasse()"
+                      (input)="motDePasse.set($any($event.target).value)"
+                    />
+                    <span class="aide">Au moins 6 caractères.</span>
+                  </label>
+                  <button type="button" class="fournisseur principal" [disabled]="enCours()" (click)="lierEmail()">Créer mon compte</button>
+                } @else {
+                  <button type="button" class="fournisseur email" [disabled]="enCours()" (click)="ouvrirFormulaireEmail()">Continuer avec l’e-mail</button>
+                }
               }
-              @case ('email-invalide') {
-                <p class="erreur" role="alert">Adresse e-mail invalide.</p>
-              }
-              @case ('mot-de-passe-court') {
-                <p class="erreur" role="alert">Le mot de passe doit contenir au moins 6 caractères.</p>
-              }
-              @case ('adresse-utilisee') {
-                <p class="erreur" role="alert">Cette adresse est déjà utilisée.</p>
-              }
-              @case ('echec') {
-                <p class="erreur" role="alert">La connexion n’a pas abouti. Réessaie.</p>
+              <div aria-live="polite">
+                @if (enCours()) {
+                  <p class="en-cours">Connexion en cours…</p>
+                }
+                @if (message() === 'hors-ligne') {
+                  <p class="info" role="status">Connecte-toi à internet pour te connecter.</p>
+                }
+              </div>
+              @switch (message()) {
+                @case ('deja-associe') {
+                  <p class="erreur" role="alert">Ce compte est déjà associé à un autre profil Leurio.</p>
+                }
+                @case ('email-invalide') {
+                  <p class="erreur" role="alert">Adresse e-mail invalide.</p>
+                }
+                @case ('mot-de-passe-court') {
+                  <p class="erreur" role="alert">Le mot de passe doit contenir au moins 6 caractères.</p>
+                }
+                @case ('adresse-utilisee') {
+                  <p class="erreur" role="alert">Cette adresse est déjà utilisée.</p>
+                }
+                @case ('echec') {
+                  <p class="erreur" role="alert">La connexion n’a pas abouti. Réessaie.</p>
+                }
               }
             }
-          }
-        </div>
+          </section>
         }
-        <h2 class="titre-groupe">Réglages</h2>
-        <div class="groupe">
-          <a class="rangee" [routerLink]="['/compte', 'preferences']">
-            <span>
-              Préférences
-              <span class="sous">Espèces, niveau, unités</span>
-            </span>
-            <span class="chevron" aria-hidden="true">›</span>
-          </a>
-          <a class="rangee" [routerLink]="['/compte', 'theme']">
-            <span>Thème</span>
-            <span class="valeur">{{ libelleTheme() }}</span>
-            <span class="chevron" aria-hidden="true">›</span>
-          </a>
-          <a class="rangee" [routerLink]="['/compte', 'consentements']">
-            <span>
-              Consentements
-              <span class="sous">Mesure d’audience, vidéos</span>
-            </span>
-            <span class="chevron" aria-hidden="true">›</span>
-          </a>
+        <div class="section">
+          <h2 class="titre-groupe">Réglages</h2>
+          <div class="liste">
+            <a class="ligne" [routerLink]="['/compte', 'preferences']">
+              <span class="texte">
+                <b>Préférences</b>
+                <span class="sous">Espèces, niveau, unités</span>
+              </span>
+              <svg class="ico discret" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            </a>
+            <a class="ligne" [routerLink]="['/compte', 'theme']">
+              <span class="texte"><b>Thème</b></span>
+              <span class="valeur">{{ libelleTheme() }}</span>
+              <svg class="ico discret" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            </a>
+          </div>
         </div>
-        <h2 class="titre-groupe">Informations</h2>
-        <div class="groupe">
-          <a class="rangee" [routerLink]="['/compte', 'a-propos']">
-            <span>À propos et sources</span>
-            <span class="chevron" aria-hidden="true">›</span>
-          </a>
-          <a class="rangee" [routerLink]="['/compte', 'confidentialite']">
-            <span>
-              Confidentialité
-              <span class="sous">Lisible sans réseau, avec ton identifiant</span>
-            </span>
-            <span class="chevron" aria-hidden="true">›</span>
-          </a>
-          <a class="rangee" href="https://leurio.app/confidentialite" target="_blank" rel="noopener" (click)="ouvrirPolitique($event)">
-            <span>
-              Politique de confidentialité
-              <span class="sous">La version publique, en ligne</span>
-            </span>
-            <span class="externe">leurio.app <span aria-hidden="true">↗</span></span>
-          </a>
+        <div class="section">
+          <h2 class="titre-groupe">Informations</h2>
+          <div class="liste">
+            <a class="ligne" [routerLink]="['/compte', 'a-propos']">
+              <span class="texte"><b>À propos et sources</b></span>
+              <svg class="ico discret" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            </a>
+            <a class="ligne" [routerLink]="['/compte', 'confidentialite']">
+              <span class="texte">
+                <b>Confidentialité et consentements</b>
+                <span class="sous">Mesure d’audience, vidéos, ton identifiant</span>
+              </span>
+              <svg class="ico discret" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            </a>
+            <a class="ligne" href="https://www.cartedepeche.fr" target="_blank" rel="noopener">
+              <span class="texte">
+                <b>Carte de pêche</b>
+                <span class="sous">Achète ta carte sur le site officiel</span>
+              </span>
+              <span class="externe">
+                cartedepeche.fr <span aria-hidden="true">↗</span>
+              </span>
+            </a>
+          </div>
         </div>
-        <div aria-live="polite">
-          @if (politiqueHorsLigne()) {
-            <p class="message info" role="status">Pas de réseau : la politique est sur leurio.app/confidentialite</p>
+        <div class="section">
+          <h2 class="titre-groupe">Mes données</h2>
+          <div class="liste">
+            <button type="button" class="ligne" [disabled]="exportEnCours()" (click)="exporter()">
+              <span class="texte">
+                <b>Exporter mes données</b>
+                <span class="sous">{{ exportEnCours() ? 'Préparation du fichier…' : 'Profil, boîte et spots dans un fichier' }}</span>
+              </span>
+              <svg class="ico accent" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" /></svg>
+            </button>
+            <button #boutonSuppression type="button" class="ligne danger" [disabled]="suppressionEnCours()" (click)="demanderSuppression()">
+              <span class="texte">
+                <b>Supprimer mon compte</b>
+                <span class="sous">{{ suppressionEnCours() ? 'Suppression en cours…' : 'Compte, boîte, spots et photos' }}</span>
+              </span>
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5" /></svg>
+            </button>
+          </div>
+          <div aria-live="polite">
+            @if (fichierExporte(); as nom) {
+              <p class="message info" role="status">
+                Fichier « {{ nom }} » téléchargé.
+                @if (exportHorsLigne()) {
+                  Hors ligne : il reprend les données gardées sur ce téléphone.
+                }
+              </p>
+            }
+          </div>
+          @if (exportEchec()) {
+            <p class="message erreur" role="alert">L’export n’a pas abouti. Réessaie.</p>
           }
-        </div>
-        <h2 class="titre-groupe">Mes données</h2>
-        <div class="groupe">
-          <button type="button" class="rangee action" [disabled]="exportEnCours()" (click)="exporter()">
-            <span>
-              Exporter mes données
-              <span class="sous">{{ exportEnCours() ? 'Préparation du fichier…' : 'Profil, boîte et spots dans un fichier' }}</span>
-            </span>
-            <span class="ico" aria-hidden="true">⤓</span>
-          </button>
-          <button #boutonSuppression type="button" class="rangee danger" [disabled]="suppressionEnCours()" (click)="demanderSuppression()">
-            <span>
-              Supprimer mon compte
-              <span class="sous">{{ suppressionEnCours() ? 'Suppression en cours…' : 'Compte, boîte, spots et photos' }}</span>
-            </span>
-            <span class="ico" aria-hidden="true">🗑</span>
-          </button>
-        </div>
-        <div aria-live="polite">
-          @if (fichierExporte(); as nom) {
-            <p class="message info" role="status">
-              Fichier « {{ nom }} » téléchargé.
-              @if (exportHorsLigne()) {
-                Hors ligne : il reprend les données gardées sur ce téléphone.
-              }
-            </p>
+          <div aria-live="polite">
+            @if (suppressionEnCours()) {
+              <p class="sr-seulement" role="status">Suppression en cours…</p>
+            }
+            @if (messageSuppression() === 'hors-ligne') {
+              <p class="message info" role="status">Connecte-toi à internet pour supprimer ton compte.</p>
+            }
+          </div>
+          @switch (messageSuppression()) {
+            @case ('mot-de-passe') {
+              <p class="message erreur" role="alert">Mot de passe incorrect.</p>
+            }
+            @case ('echec') {
+              <p class="message erreur" role="alert">La suppression n’a pas abouti. Réessaie.</p>
+            }
           }
-        </div>
-        @if (exportEchec()) {
-          <p class="message erreur" role="alert">L’export n’a pas abouti. Réessaie.</p>
-        }
-        <div aria-live="polite">
-          @if (suppressionEnCours()) {
-            <p class="sr-seulement" role="status">Suppression en cours…</p>
-          }
-          @if (messageSuppression() === 'hors-ligne') {
-            <p class="message info" role="status">Connecte-toi à internet pour supprimer ton compte.</p>
-          }
-        </div>
-        @switch (messageSuppression()) {
-          @case ('mot-de-passe') {
-            <p class="message erreur" role="alert">Mot de passe incorrect.</p>
-          }
-          @case ('echec') {
-            <p class="message erreur" role="alert">La suppression n’a pas abouti. Réessaie.</p>
-          }
-        }
-        <h2 class="titre-groupe">Réglementation</h2>
-        <div class="groupe">
-          <a class="rangee" href="https://www.cartedepeche.fr" target="_blank" rel="noopener">
-            <span>
-              Carte de pêche
-              <span class="sous">Achète ta carte sur le site officiel</span>
-            </span>
-            <span class="externe">cartedepeche.fr <span aria-hidden="true">↗</span></span>
-          </a>
         </div>
       </ion-content>
     }
@@ -621,14 +679,6 @@ export class ComptePage {
   protected readonly confirmation = signal(false);
   protected readonly reconnexion = signal<Reconnexion | null>(null);
   protected readonly suppressionEnCours = signal(false);
-  protected readonly politiqueHorsLigne = signal(false);
-
-  /** Sans réseau, la page en ligne ne s'ouvrirait pas : on garde l'écran et on dit où la lire. */
-  protected ouvrirPolitique(evenement: Event): void {
-    const horsLigne = navigator.onLine === false;
-    if (horsLigne) evenement.preventDefault();
-    this.politiqueHorsLigne.set(horsLigne);
-  }
 
   protected readonly messageSuppression = signal<MessageSuppression | null>(null);
   protected readonly motDePasseSuppression = signal('');
@@ -647,6 +697,8 @@ export class ComptePage {
   protected readonly lectureFaite = signal(false);
   protected readonly enCours = signal(false);
   protected readonly message = signal<MessageLiaison | null>(null);
+  /** Faux tant que « Se connecter » n'a pas été touché : les choix Apple, Google et e-mail sont alors repliés. */
+  protected readonly connexionOuverte = signal(false);
   protected readonly formulaireEmail = signal(false);
   protected readonly email = signal('');
   protected readonly motDePasse = signal('');
@@ -654,7 +706,7 @@ export class ComptePage {
 
   /**
    * Décision du propriétaire (US 95, réponse B) : la connexion se fait dans une fenêtre web ; la connexion native
-   * (plugin Capacitor) n'existe pas encore, donc le groupe « Ton compte » est masqué dans les apps iOS et Android.
+   * (plugin Capacitor) n'existe pas encore, donc le bloc du compte est masqué dans les apps iOS et Android.
    */
   protected readonly natif = Capacitor.isNativePlatform();
 
@@ -872,7 +924,7 @@ export class ComptePage {
   protected readonly libelleTheme = computed(() => CHOIX_THEME.find((c) => c.valeur === this.theme.choix())?.libelle);
 
   /**
-   * Vrai quand une page enfant (Préférences, Thème, Consentements, À propos et sources, Confidentialité) est ouverte : l'écran « Compte » lui laisse la place.
+   * Vrai quand une page enfant (Préférences, Thème, À propos et sources, Confidentialité) est ouverte : l'écran « Compte » lui laisse la place.
    * Piloté par l'activation de la sortie, pour masquer l'en-tête dans le même passage que l'apparition de l'enfant.
    */
   protected readonly enfantOuvert = signal(this.router.url.split(/[?#]/)[0].startsWith('/compte/'));

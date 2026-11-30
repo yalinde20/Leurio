@@ -1,7 +1,7 @@
 /*
  * US 97 : « Exporter mes données » dans l'écran Compte. Maquette : docs/maquettes/us-97-exporter-mes-donnees.html.
  * Interface attendue : voir l'en-tête de src/app/core/data/export.service.spec.ts (ExportService, SOURCE_EXPORT, ENREGISTREMENT_FICHIER).
- * Contrat du DOM : groupe « Mes données » entre « Informations » et « Réglementation » ; la rangée « Exporter mes données »
+ * Contrat du DOM : groupe « Mes données » après « Informations » (US 300 : « Réglementation » n'existe plus) ; la rangée « Exporter mes données »
  * est (ou est dans) un `button` ; pendant la préparation il est `disabled` et le sous-titre devient « Préparation du fichier… » ;
  * le message de succès est un `[role="status"]`, le message d'échec un `[role="alert"]`.
  */
@@ -52,7 +52,7 @@ afterEach(() => {
 });
 
 describe('US 97 : « Exporter mes données » dans Compte', () => {
-  it('given j\'ouvre Compte, when je le regarde, then le groupe « Mes données » est entre « Informations » et « Réglementation » avec la rangée « Exporter mes données » et son sous-titre', async () => {
+  it('given j\'ouvre Compte, when je le regarde, then le groupe « Mes données » vient après « Informations » (dont « Carte de pêche », US 300 : plus de « Réglementation ») avec la rangée « Exporter mes données » et son sous-titre', async () => {
     const { page } = await ouvrir();
     const texte = compact(page.querySelector('ion-content')!.textContent);
 
@@ -60,9 +60,11 @@ describe('US 97 : « Exporter mes données » dans Compte', () => {
     expect(texte).toContain(compact('Profil, boîte et spots dans un fichier'));
     const i = texte.indexOf(compact('Informations'));
     const m = texte.indexOf(compact('Mes données'));
-    const r = texte.indexOf(compact('Réglementation'));
+    const c = texte.indexOf(compact('Carte de pêche'));
     expect(m, 'groupe Mes données').toBeGreaterThan(i);
-    expect(r).toBeGreaterThan(m);
+    expect(c, 'Carte de pêche dans Informations').toBeGreaterThan(i);
+    expect(c).toBeLessThan(m);
+    expect(texte).not.toContain(compact('Réglementation'));
   });
 
   it('critère 1 : given j\'ai un profil, des leurres et des spots, when je touche « Exporter mes données », then le fichier « leurio-export-2026-11-16.json » est enregistré et l\'écran le confirme', async () => {

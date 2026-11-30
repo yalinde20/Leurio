@@ -15,7 +15,7 @@ afterEach(() => {
 describe('US 94 : Confidentialité', () => {
   it('given la page « Confidentialité », when je lis ce que Leurio garde en ligne, then les consentements sont « non » par défaut et modifiables dans Compte › Consentements, sans « tous sur « non » »', async () => {
     const { page, stabiliser } = await ouvrirCompte();
-    await toucher(page, 'Confidentialité', stabiliser);
+    await toucher(page, 'Confidentialité et consentements', stabiliser);
 
     const texte = compact(page.textContent);
     expect(texte).not.toContain(compact('tous sur « non »'));

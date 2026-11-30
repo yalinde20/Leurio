@@ -9,7 +9,8 @@
  *    « Lecteurs vidéo tiers », dans cet ordre. Chaque changement s'applique tout de suite (pas de bouton Enregistrer) via ConsentementsService.
  *    Mention pendant une écriture en attente : « Pas encore synchronisé : ce sera fait au retour du réseau. »
  *  - src/app/features/compte/compte.page.ts : ligne « Consentements » (sous-texte « Mesure d’audience, vidéos », lien `/compte/consentements`)
- *    dans « Réglages », après « Thème ».
+ *    dans « Réglages », après « Thème ». US 300 : cette ligne est remplacée par « Confidentialité et consentements » (sous « Informations »),
+ *    qui ouvre `/compte/confidentialite` avec les mêmes interrupteurs en haut ; la page `/compte/consentements` reste (messages du lecteur vidéo).
  *  - src/app/core/data/consentements.service.ts, SourceProfil.lireConsentements : voir consentements.service.spec.ts.
  * Les interrupteurs sont lus par leur propriété `checked` (ion-toggle) ou `aria-checked` ; on les change en y mettant `checked` et en émettant `ionChange`
  * (ion-toggle), ou par un clic (case ou interrupteur natif).
@@ -140,28 +141,40 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe('US 94 : Compte, ligne « Consentements »', () => {
-  it('given l\'onglet Compte, when je le regarde, then « Consentements » (sous-texte « Mesure d’audience, vidéos ») est dans « Réglages », après « Thème » et avant « Informations »', async () => {
+describe('US 94 : Compte, accès aux consentements (US 300 : la ligne « Consentements » est remplacée par « Confidentialité et consentements »)', () => {
+  it('given l\'onglet Compte, when je le regarde, then « Confidentialité et consentements » est dans « Informations », il n\'y a plus de ligne « Consentements » seule dans « Réglages »', async () => {
     const { page } = await ouvrir('/compte');
 
     const texte = compact(page.querySelector('ion-content')?.textContent);
-    const ordre = ['Réglages', 'Thème', 'Consentements', 'Mesure d’audience, vidéos', 'Informations'].map((t) => texte.indexOf(compact(t)));
+    const ordre = ['Réglages', 'Thème', 'Informations', 'Confidentialité et consentements', 'Mesure d’audience, vidéos'].map((t) => texte.indexOf(compact(t)));
     expect(ordre.every((i) => i >= 0), `tous présents : ${ordre}`).toBe(true);
     expect([...ordre].sort((a, b) => a - b)).toEqual(ordre);
+    expect(texte.replace(compact('Confidentialité et consentements'), '')).not.toContain(compact('Consentements'));
   });
 
-  it('given l\'onglet Compte, when je touche « Consentements », then la page « Consentements » s\'ouvre à l\'adresse /compte/consentements avec le retour « Compte »', async () => {
+  it('given l\'onglet Compte, when je touche « Confidentialité et consentements », then la page Confidentialité s\'ouvre à l\'adresse /compte/confidentialite avec le retour « Compte » et les deux interrupteurs', async () => {
     const { page, stabiliser, router } = await ouvrir('/compte');
 
-    const ligne = trouver(page.querySelector('ion-content') as HTMLElement, 'Consentements')?.closest<HTMLElement>('a');
-    expect(ligne, 'une ligne « Consentements » (lien)').toBeTruthy();
-    expect(ligne!.getAttribute('href') ?? '').toContain('/compte/consentements');
+    const ligne = trouver(page.querySelector('ion-content') as HTMLElement, 'Confidentialité et consentements')?.closest<HTMLElement>('a');
+    expect(ligne, 'une ligne « Confidentialité et consentements » (lien)').toBeTruthy();
+    expect(ligne!.getAttribute('href') ?? '').toContain('/compte/confidentialite');
     ligne!.click();
     await stabiliser();
 
-    expect(router.url).toBe('/compte/consentements');
-    expect(compact(page.querySelector('ion-toolbar ion-title')?.textContent)).toBe('Consentements');
+    expect(router.url).toBe('/compte/confidentialite');
+    expect(compact(page.querySelector('ion-toolbar ion-title')?.textContent)).toBe('Confidentialité');
     expect(page.querySelector('app-bouton-retour')?.textContent).toContain('Compte');
+    expect(page.querySelectorAll(SELECTEUR)).toHaveLength(2);
+  });
+
+  it('given la page Confidentialité, when j\'active « Mesure d’audience (Analytics) », then users/{uid} reçoit consentements.analytics vrai (comme sur la page Consentements)', async () => {
+    const { page, stabiliser, ecritures, service } = await ouvrir('/compte/confidentialite', { stocke: { analytics: false, video: false } });
+
+    await basculer(page, ANALYTICS, stabiliser);
+
+    expect(estActif(interrupteur(page, ANALYTICS))).toBe(true);
+    expect(ecritures.map((e) => e.champs)).toEqual([{ consentements: { analytics: true, video: false } }]);
+    expect(service.analytics()).toBe(true);
   });
 });
 

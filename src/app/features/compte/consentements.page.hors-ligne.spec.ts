@@ -63,9 +63,8 @@ describe('US 94 : Consentements hors ligne sans cache', () => {
     await router.navigateByUrl('/compte/consentements');
     await stabiliser();
 
-    const bascule = page.querySelector<HTMLElement & { checked: boolean }>('ion-toggle')!;
-    bascule.checked = true;
-    bascule.dispatchEvent(new CustomEvent('ionChange', { detail: { checked: true }, bubbles: true }));
+    // US 300 : l'interrupteur est un `input[role="switch"]` natif (un seul élément porte le nom accessible).
+    page.querySelector<HTMLInputElement>('input[role="switch"]')!.click();
     await stabiliser();
     expect(compact(page.textContent)).toContain(compact(MENTION));
     expect(ecritures).toEqual([]);

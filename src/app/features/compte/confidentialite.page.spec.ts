@@ -17,7 +17,7 @@ afterEach(() => {
 
 async function ouvrirConfidentialite(uid: string | null = 'uid-test-123') {
   const env = await ouvrirCompte({ uid });
-  await toucher(env.page, 'Confidentialité', env.stabiliser);
+  await toucher(env.page, 'Confidentialité et consentements', env.stabiliser);
   return env;
 }
 
