@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.63.0](https://github.com/yalinde20/Leurio/compare/v1.62.0...v1.63.0) (2026-11-29)
+
+
+### Features
+
+* **US 297:** le combo, détail du conseil et geste pas à pas ([10111b4](https://github.com/yalinde20/Leurio/commit/10111b40635870dfd0b342db64ec8e9ce1c3f610))
+* **US 297:** message dans la feuille vidéo quand il n'y a rien à lire ([8a5f0de](https://github.com/yalinde20/Leurio/commit/8a5f0dec1e081ede9ff6fbf2fc4b177a57524077))
+* **US 298:** la boîte en tuiles, avec les coups conseillés repérés ([66869f8](https://github.com/yalinde20/Leurio/commit/66869f84c515b94122de877d26cca608db60234a))
+
 ## [1.62.0](https://github.com/yalinde20/Leurio/compare/v1.61.0...v1.62.0) (2026-11-28)
 
 
