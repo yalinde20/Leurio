@@ -13,6 +13,7 @@ import { App } from '../../app';
 import { routes } from '../../app.routes';
 import { SOURCE_COMPTE, SourceCompte } from '../../core/data/compte.service';
 import { CompteLie, SOURCE_LIAISON } from '../../core/data/liaison-compte';
+import { SOURCE_PROFIL } from '../../core/data/profil.service';
 
 /** Contenu double : chaque fichier de assets/data est servi par ce double (jamais le vrai contenu). */
 export const CONTENU: Record<string, unknown> = {
@@ -64,6 +65,8 @@ export async function ouvrirCompte(options: OptionsApp = {}) {
     provideHttpClient(withInterceptors([interception])),
     { provide: SOURCE_COMPTE, useValue: source },
     { provide: SOURCE_LIAISON, useValue: { compteLie: async () => options.compteLie ?? null, lier: async () => Promise.reject(new Error('non prévu')) } },
+    // US 300 : « Confidentialité » affiche les interrupteurs de consentement, qui lisent le profil.
+    { provide: SOURCE_PROFIL, useValue: { lireConsentements: async () => ({ analytics: false, video: false }), mettreAJour: async () => undefined } },
     ...(options.providers ?? []),
   ];
   await TestBed.configureTestingModule({ imports: [App], providers }).compileComponents();

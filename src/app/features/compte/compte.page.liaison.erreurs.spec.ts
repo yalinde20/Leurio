@@ -1,5 +1,5 @@
 /*
- * US 95, cas limites de l'écran « Ton compte » : lecture du compte en cours, double toucher, fournisseur déjà lié,
+ * US 95, cas limites de la carte du compte : lecture du compte en cours, double toucher, fournisseur déjà lié,
  * aucun compte anonyme à lier. Complète compte.page.liaison.spec.ts (critères) avec des doubles de SOURCE_LIAISON.
  */
 import { TestBed } from '@angular/core/testing';
@@ -39,6 +39,12 @@ async function ouvrir(source: Omit<SourceLiaison, 'lierEmail'>) {
   return { page, stabiliser };
 }
 
+/** US 300 : « Se connecter » déplie les choix Apple, Google et e-mail. */
+async function deplier(page: HTMLElement, stabiliser: () => Promise<void>) {
+  bouton(page, 'Se connecter').click();
+  await stabiliser();
+}
+
 describe('US 95 : cas limites de la liaison du compte', () => {
   it("given la lecture du compte n'est pas terminée, when j'ouvre Compte, then aucun bouton de connexion ne s'affiche, puis « Connecté avec Google » sans bouton", async () => {
     let repondre!: (c: CompteLie) => void;
@@ -60,6 +66,7 @@ describe('US 95 : cas limites de la liaison du compte', () => {
         return new Promise<CompteLie>(() => undefined);
       },
     });
+    await deplier(page, stabiliser);
     const apple = bouton(page, 'Continuer avec Apple');
     apple.click();
     apple.click();
@@ -73,6 +80,7 @@ describe('US 95 : cas limites de la liaison du compte', () => {
       compteLie: async () => (lu++ === 0 ? null : { fournisseur: 'google', email: null }),
       lier: async () => Promise.reject(erreur('auth/provider-already-linked')),
     });
+    await deplier(page, stabiliser);
     bouton(page, 'Continuer avec Google').click();
     await stabiliser();
     expect(page.textContent).toContain('Connecté avec Google');
@@ -81,6 +89,7 @@ describe('US 95 : cas limites de la liaison du compte', () => {
 
   it("given aucun compte anonyme n'existe encore (auth/no-current-user), when je touche « Continuer avec Google », then le message générique s'affiche en role=\"alert\" et les boutons restent actifs", async () => {
     const { page, stabiliser } = await ouvrir({ compteLie: async () => null, lier: async () => Promise.reject(erreur('auth/no-current-user')) });
+    await deplier(page, stabiliser);
     bouton(page, 'Continuer avec Google').click();
     await stabiliser();
     expect(page.querySelector('[role="alert"]')?.textContent?.trim()).toBe('La connexion n’a pas abouti. Réessaie.');
@@ -89,12 +98,13 @@ describe('US 95 : cas limites de la liaison du compte', () => {
 });
 
 describe('US 95 : app native (décision du propriétaire, réponse B)', () => {
-  it('given l\'app native, when j\'ouvre Compte, then ni le groupe « Ton compte » ni les boutons « Continuer avec … » ne s\'affichent et le compte n\'est pas lu', async () => {
+  it('given l\'app native, when j\'ouvre Compte, then ni la carte du compte ni les boutons « Se connecter » et « Continuer avec … » ne s\'affichent et le compte n\'est pas lu', async () => {
     vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
     const compteLie = vi.fn(async () => null);
     const { page } = await ouvrir({ compteLie, lier: async () => Promise.reject(new Error('non prévu')) });
 
-    expect(page.textContent).not.toContain('Ton compte');
+    expect(page.textContent).not.toContain('Compte anonyme');
+    expect(page.textContent).not.toContain('Se connecter');
     expect(page.textContent).not.toContain('Continuer avec');
     expect(boutons(page)).toEqual([]);
     expect(page.textContent).toContain('Réglages');

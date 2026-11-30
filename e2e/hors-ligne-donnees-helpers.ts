@@ -92,6 +92,7 @@ export interface Identifiants {
 /** L'utilisateur lie son compte anonyme à une adresse e-mail depuis « Compte » (US 96) : même uid. */
 export async function lierAUnEmail(page: Page, id: Identifiants): Promise<void> {
   await onglet(page, 'Compte');
+  await page.getByRole('button', { name: 'Se connecter', exact: true }).click(); // US 300 : « Se connecter » déplie les choix
   await page.getByRole('button', { name: /Continuer avec l['’]e-mail/ }).click();
   await page.locator('input[type="email"]').fill(id.email);
   await page.locator('input[type="password"]').fill(id.motDePasse);
