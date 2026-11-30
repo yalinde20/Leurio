@@ -5,10 +5,11 @@
 // Pour que ces tests ne passent pas par les tuiles déjà vues à l'écran, la carte n'est jamais cadrée en ligne sur le zoom 16
 // autour du spot (la carte s'ouvre au zoom 13 au plus) : le zoom 16 n'existe hors ligne que si l'app l'a mis en cache elle-même.
 // Contrat du DOM : région « Carte des spots », `.leaflet-tile-loaded`, `.leaflet-marker-icon`, `.leaflet-control-zoom-in`, data-zoom, data-centre-lat/lng.
+// US 299 : le spot se choisit en touchant son point sur la carte (plus de liste) ; « Préparer ma sortie » s'appelle « Ma sortie » dans le panneau du bas.
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import { estLocal } from './firebase-helpers';
 import { onboardingTermine } from './onboarding-helpers';
-import { ajouterSpot, attendreCompte, modeAvion, ouvrirOnglet, ouvrirUneFoisEnLigne, onglet, titreVisible } from './hors-ligne-donnees-helpers';
+import { ajouterSpot, attendreCompte, choisirSpot, modeAvion, ouvrirOnglet, ouvrirUneFoisEnLigne, onglet, panneauSpot, pointSpot, titreVisible } from './hors-ligne-donnees-helpers';
 import { ecranConseil, top3Affiche } from './conseil-helpers';
 
 test.use({ viewport: { width: 390, height: 844 }, geolocation: { latitude: 47.47, longitude: -0.55 }, permissions: ['geolocation'] });
@@ -55,7 +56,6 @@ async function doublerLeReseau(context: BrowserContext): Promise<Reseau> {
 }
 
 const carte = (page: Page) => page.getByRole('region', { name: 'Carte des spots' });
-const rangee = (page: Page, nom: string) => page.locator('ul li button', { hasText: nom });
 
 /** Nombre de tuiles OpenStreetMap de zoom 16 gardées par le navigateur (Cache Storage du service worker). */
 const tuilesGardeesAuZoom16 = (page: Page) =>
@@ -88,14 +88,14 @@ async function tuilesSontDesImages(page: Page): Promise<boolean> {
   return page.locator('.leaflet-tile-loaded').evaluateAll((imgs) => imgs.length > 0 && imgs.every((i) => (i as HTMLImageElement).naturalWidth > 0));
 }
 
-/** Rouvre l'app en mode avion (page rechargée) sur l'onglet « Spots », la carte centrée sur le spot au zoom 16. */
+/** Rouvre l'app en mode avion (page rechargée) sur l'écran « Spots », la carte centrée sur le spot au zoom 16. */
 async function ouvrirLaCarteHorsLigne(page: Page, nomSpot: string): Promise<void> {
   await page.reload();
   await ecranConseil(page);
   await ouvrirOnglet(page, 'Spots');
   await expect(carte(page)).toBeVisible();
-  await expect(rangee(page, nomSpot)).toBeVisible();
-  await rangee(page, nomSpot).click();
+  await expect(pointSpot(page, nomSpot)).toBeVisible();
+  await choisirSpot(page, nomSpot);
   await zoomer(page, 16);
 }
 
@@ -114,7 +114,7 @@ async function ecrireUnSpot(page: Page, nom: string): Promise<void> {
 
 test.beforeEach(async ({ page }) => onboardingTermine(page));
 
-test('US 17 critère 1 : given un spot enregistré avec du réseau, when l\'utilisateur ouvre l\'onglet « Spots » en mode avion et centre la carte sur ce spot, then le fond de carte s\'affiche autour du spot', async ({ page, context }) => {
+test('US 17 critère 1 : given un spot enregistré avec du réseau, when l\'utilisateur ouvre l\'écran « Spots » en mode avion et centre la carte sur ce spot, then le fond de carte s\'affiche autour du spot', async ({ page, context }) => {
   test.setTimeout(120_000);
   const reseau = await doublerLeReseau(context);
   await ouvrirUneFoisEnLigne(page);
@@ -144,11 +144,11 @@ test('US 17 critère 2 : given une sortie préparée pour un spot, when l\'utili
   await top3Affiche(page);
   await ecrireUnSpot(page, 'Pont de Cé');
   await ouvrirOnglet(page, 'Spots');
-  await expect(rangee(page, 'Pont de Cé')).toBeVisible();
+  await expect(pointSpot(page, 'Pont de Cé')).toBeVisible();
   expect(await tuilesGardeesAuZoom16(page)).toBe(0);
 
-  await rangee(page, 'Pont de Cé').click();
-  await page.getByRole('button', { name: /^Préparer ma sortie$/ }).click();
+  await choisirSpot(page, 'Pont de Cé');
+  await panneauSpot(page).getByRole('button', { name: /^Ma sortie$/ }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Sortie prête' })).toBeVisible();
   await expect.poll(() => tuilesGardeesAuZoom16(page), { timeout: 30_000 }).toBeGreaterThan(0);
   await onglet(page, 'Conseil');

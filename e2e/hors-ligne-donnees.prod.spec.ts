@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 import { onboardingTermine } from './onboarding-helpers';
 import { ecranConseil } from './conseil-helpers';
 import {
-  ajouterLeurre, ajouterSpot, attendreCompte, bloquerLeReseauExterne, leurresSurEmulateur, tuileLeurre, phraseEnAttente, ligneSpot, modeAvion, ouvrirUneFoisEnLigne,
+  ajouterLeurre, ajouterSpot, attendreCompte, bloquerLeReseauExterne, leurresSurEmulateur, tuileLeurre, phraseEnAttente, pointSpot, pointEnAttente, panneauSpot, choisirSpot, PHRASE_SPOT_EN_ATTENTE, modeAvion, ouvrirUneFoisEnLigne,
   onglet, ouvrirOnglet, spotsSurEmulateur, titreVisible,
 } from './hors-ligne-donnees-helpers';
 
@@ -37,7 +37,7 @@ test('critère 1 : given la boîte et les spots chargés une fois avec du résea
   await ouvrirOnglet(rouverte, 'Boîte');
   await expect(tuileLeurre(rouverte)).toHaveCount(1);
   await ouvrirOnglet(rouverte, 'Spots');
-  await expect(ligneSpot(rouverte, 'Pont de Cé')).toHaveCount(1);
+  await expect(pointSpot(rouverte, 'Pont de Cé')).toHaveCount(1);
 });
 
 test('critère 2 : given l\'appareil en mode avion, when l\'utilisateur ajoute un spot puis ferme et rouvre l\'app, then le spot s\'affiche toujours et au retour du réseau il est enregistré sur son compte', async ({ page, context }) => {
@@ -48,18 +48,22 @@ test('critère 2 : given l\'appareil en mode avion, when l\'utilisateur ajoute u
 
   await modeAvion(page, true);
   await ajouterSpot(page, 'Mode avion');
-  await expect(ligneSpot(page, 'Mode avion')).toContainText('Pas encore synchronisé : il le sera au retour du réseau.');
+  await expect(pointEnAttente(page, 'Mode avion')).toHaveCount(1);
+  await choisirSpot(page, 'Mode avion');
+  await expect(panneauSpot(page)).toContainText(PHRASE_SPOT_EN_ATTENTE);
   await page.close();
 
   const rouverte = await context.newPage();
   await rouverte.goto('/');
   await ouvrirOnglet(rouverte, 'Spots');
-  await expect(ligneSpot(rouverte, 'Mode avion')).toContainText('Pas encore synchronisé : il le sera au retour du réseau.');
+  await expect(pointEnAttente(rouverte, 'Mode avion')).toHaveCount(1);
+  await choisirSpot(rouverte, 'Mode avion');
+  await expect(panneauSpot(rouverte)).toContainText(PHRASE_SPOT_EN_ATTENTE);
   expect(await spotsSurEmulateur(uid)).toHaveLength(0);
 
   await modeAvion(rouverte, false);
   await expect.poll(async () => (await spotsSurEmulateur(uid)).length, { timeout: 30_000 }).toBe(1);
-  await expect(ligneSpot(rouverte, 'Mode avion')).not.toContainText('Pas encore synchronisé');
+  await expect(panneauSpot(rouverte)).not.toContainText('Pas encore synchronisé');
 });
 
 test('critère 3 : given l\'appareil en mode avion, when l\'utilisateur ajoute un leurre puis ferme et rouvre l\'app, then le leurre s\'affiche toujours et au retour du réseau il est enregistré sur son compte', async ({ page, context }) => {

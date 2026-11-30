@@ -3,8 +3,10 @@ import { attendreFirebase, estLocal } from './firebase-helpers';
 import { onboardingTermine } from './onboarding-helpers';
 import { ouvrirEcran } from './dock-helpers';
 import { conseilAffiche, top3Affiche } from './conseil-helpers';
+import { choisirSpot, panneauSpot } from './hors-ligne-donnees-helpers';
 
 // US 15 : « Préparer ma sortie » depuis un spot (PLAN §3, §4). Maquette : docs/maquettes/us-15-preparer-ma-sortie-spot.html.
+// US 299 : le spot se choisit en touchant son point sur la carte ; « Préparer ma sortie » s'appelle « Ma sortie » et « Voir le conseil » « Pêcher ici » (panneau du bas).
 // Spot créé par l'interface (émulateurs, comme spots-ajout.spec.ts). Aucun service réel : Open-Meteo répond par une prévision
 // heure par heure fabriquée ici, tout autre hôte non local est coupé. Le mode avion est `context.setOffline(true)`.
 // Le temps est fixé au 24/11/2026 à 9 h (Paris, 08:00Z) : la sortie préparée court jusqu'au 26/11 à 9 h.
@@ -36,13 +38,13 @@ function reponseOpenMeteo(url: URL) {
 }
 
 const formulaire = (page: Page) => page.locator('[role="dialog"]');
-const boutonPreparer = (page: Page) => page.getByRole('button', { name: /^Préparer ma sortie$/ });
+const boutonPreparer = (page: Page) => panneauSpot(page).getByRole('button', { name: /^Ma sortie$/ });
 const reseau = async (page: Page, coupe: boolean) => {
   await page.context().setOffline(coupe);
   await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(!coupe);
 };
 
-/** Ouvre l'app, crée le spot « Pont de Cé » et l'ouvre dans la liste. */
+/** Ouvre l'app, crée le spot « Pont de Cé » et le choisit sur la carte. */
 async function ouvrirLeSpot(page: Page, requetesMeteo: string[] = []): Promise<void> {
   await page.clock.setFixedTime(MAINTENANT);
   await page.route((url) => !estLocal(url.toString()), (route) => {
@@ -66,11 +68,11 @@ async function ouvrirLeSpot(page: Page, requetesMeteo: string[] = []): Promise<v
   await expect(formulaire(page).getByRole('status')).toContainText('Département :');
   await formulaire(page).getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(formulaire(page)).toHaveCount(0);
-  await page.locator('ul li').filter({ hasText: 'Pont de Cé' }).getByRole('button').first().click();
+  await choisirSpot(page, 'Pont de Cé');
   await expect(boutonPreparer(page)).toBeVisible();
 }
 
-test("critère 1 : given le détail du spot « Pont de Cé » avec du réseau, when l'utilisateur touche « Préparer ma sortie », then « Sortie prête : conditions jusqu'au 26/11 à 9 h » s'affiche", async ({ page }) => {
+test("critère 1 : given le panneau du spot « Pont de Cé » avec du réseau, when l'utilisateur touche « Ma sortie », then « Sortie prête : conditions jusqu'au 26/11 à 9 h » s'affiche", async ({ page }) => {
   const requetesMeteo: string[] = [];
   await ouvrirLeSpot(page, requetesMeteo);
   const avant = requetesMeteo.length;
@@ -87,20 +89,20 @@ test("critère 1 : given le détail du spot « Pont de Cé » avec du réseau, w
   await expect(page.getByText('Bientôt disponible')).toHaveCount(0);
 });
 
-test("critère 2 : given une sortie préparée pour « Pont de Cé » puis le mode avion, when l'utilisateur touche « Voir le conseil » sur ce spot, then le top 3 s'affiche avec la mention « Conditions du 24/11 à 9 h »", async ({ page }) => {
+test("critère 2 : given une sortie préparée pour « Pont de Cé » puis le mode avion, when l'utilisateur touche « Pêcher ici » sur ce spot, then le top 3 s'affiche avec la mention « Conditions du 24/11 à 9 h »", async ({ page }) => {
   await ouvrirLeSpot(page);
   await boutonPreparer(page).click();
   await expect(page.getByRole('status').filter({ hasText: 'Sortie prête' })).toBeVisible();
 
   await reseau(page, true);
-  await page.getByRole('button', { name: 'Voir le conseil', exact: true }).click();
+  await panneauSpot(page).getByRole('button', { name: 'Pêcher ici', exact: true }).click();
 
   await conseilAffiche(page);
   await expect(page.getByText('Conditions du 24/11 à 9 h')).toBeVisible();
   await top3Affiche(page);
 });
 
-test("critère 3 : given le détail d'un spot sans réseau, when l'utilisateur touche « Préparer ma sortie », then « Pas de réseau : prépare ta sortie avant de partir » s'affiche", async ({ page }) => {
+test("critère 3 : given le panneau d'un spot sans réseau, when l'utilisateur touche « Ma sortie », then « Pas de réseau : prépare ta sortie avant de partir » s'affiche", async ({ page }) => {
   const requetesMeteo: string[] = [];
   await ouvrirLeSpot(page, requetesMeteo);
   await reseau(page, true);

@@ -8,7 +8,7 @@ import { onboardingTermine } from './onboarding-helpers';
 import { choisirMomentALaReglette, conditionsAffichees, conseilAffiche } from './conseil-helpers';
 import {
   ajouterLeurre, ajouterSpot, attendreCompte, bloquerLeReseauExterne, identifiantsUniques, leurresSurEmulateur, lierAUnEmail,
-  tuileLeurre, phraseEnAttente, ligneSpot, modeAvion, onglet, ouvrirOnglet, ouvrirSecondAppareil, spotsSurEmulateur,
+  tuileLeurre, phraseEnAttente, pointSpot, pointEnAttente, panneauSpot, choisirSpot, PHRASE_SPOT_EN_ATTENTE, modeAvion, onglet, ouvrirOnglet, ouvrirSecondAppareil, spotsSurEmulateur,
 } from './hors-ligne-donnees-helpers';
 
 test.use({
@@ -61,11 +61,13 @@ test('critère 1 : given la boîte et les spots chargés une fois avec du résea
   await expect(tuileLeurre(page)).toHaveCount(1);
   await expect(tuileLeurre(page)).not.toHaveClass(/\bsync\b/);
   await ouvrirOnglet(page, 'Spots');
-  await expect(ligneSpot(page, 'Pont de Cé')).toHaveCount(1);
-  await expect(ligneSpot(page, 'Pont de Cé')).not.toContainText('Pas encore synchronisé');
+  await expect(pointSpot(page, 'Pont de Cé')).toHaveCount(1);
+  await expect(pointEnAttente(page, 'Pont de Cé')).toHaveCount(0);
+  await choisirSpot(page, 'Pont de Cé');
+  await expect(panneauSpot(page)).not.toContainText('Pas encore synchronisé');
 });
 
-test('critère 2 : given l\'appareil en mode avion, when l\'utilisateur ajoute un spot, then le spot s\'affiche dans la liste, et au retour du réseau il est enregistré sur son compte et visible depuis un autre appareil connecté au même compte', async ({ page, browser }) => {
+test('critère 2 : given l\'appareil en mode avion, when l\'utilisateur ajoute un spot, then le spot s\'affiche sur la carte, et au retour du réseau il est enregistré sur son compte et visible depuis un autre appareil connecté au même compte', async ({ page, browser }) => {
   test.setTimeout(120_000);
   const uid = await ouvrir(page);
   const id = identifiantsUniques();
@@ -74,20 +76,23 @@ test('critère 2 : given l\'appareil en mode avion, when l\'utilisateur ajoute u
 
   await modeAvion(page, true);
   await ajouterSpot(page, 'Mode avion');
-  await expect(ligneSpot(page, 'Mode avion')).toContainText('Pas encore synchronisé : il le sera au retour du réseau.');
+  await expect(pointEnAttente(page, 'Mode avion')).toHaveCount(1);
+  await choisirSpot(page, 'Mode avion');
+  await expect(panneauSpot(page)).toContainText(PHRASE_SPOT_EN_ATTENTE);
   expect(await spotsSurEmulateur(uid)).toHaveLength(0);
 
   await modeAvion(page, false);
   await expect.poll(async () => (await spotsSurEmulateur(uid)).length, { timeout: 30_000 }).toBe(1);
   expect((await spotsSurEmulateur(uid))[0]['nom'].stringValue).toBe('Mode avion');
-  await expect(ligneSpot(page, 'Mode avion')).not.toContainText('Pas encore synchronisé');
+  await expect(panneauSpot(page)).not.toContainText('Pas encore synchronisé');
+  await expect(pointEnAttente(page, 'Mode avion')).toHaveCount(0);
 
   // Second appareil : même compte, autre stockage.
   const second = await ouvrirSecondAppareil(browser, id);
   try {
     expect(second.uid, 'même compte que le premier appareil').toBe(uid);
     await ouvrirOnglet(second.page, 'Spots');
-    await expect(ligneSpot(second.page, 'Mode avion')).toHaveCount(1, { timeout: 20_000 });
+    await expect(pointSpot(second.page, 'Mode avion')).toHaveCount(1, { timeout: 20_000 });
   } finally {
     await second.context.close();
   }
@@ -137,16 +142,19 @@ test('critère 4 : given une sortie préparée, puis le mode avion, when l\'util
   await ouvrirOnglet(page, 'Boîte');
   await expect(tuileLeurre(page)).toHaveCount(1);
   await ouvrirOnglet(page, 'Spots');
-  await expect(ligneSpot(page, 'Pont de Cé')).toHaveCount(1);
+  await expect(pointSpot(page, 'Pont de Cé')).toHaveCount(1);
   await onglet(page, 'Conseil');
   await conseilAffiche(page);
 
   // §11 dans un seul scénario : un spot ajouté sans réseau est enregistré au retour du réseau.
   await ouvrirOnglet(page, 'Spots');
   await ajouterSpot(page, 'Au bord de l\'eau');
-  await expect(ligneSpot(page, 'Au bord de l\'eau')).toContainText('Pas encore synchronisé');
+  await expect(pointEnAttente(page, 'Au bord de l\'eau')).toHaveCount(1);
+  await choisirSpot(page, 'Au bord de l\'eau');
+  await expect(panneauSpot(page)).toContainText('Pas encore synchronisé');
   expect(await spotsSurEmulateur(uid), 'hors ligne, le serveur n\'a toujours que le premier spot').toHaveLength(1);
   await modeAvion(page, false);
   await expect.poll(async () => (await spotsSurEmulateur(uid)).length, { timeout: 30_000 }).toBe(2);
-  await expect(ligneSpot(page, 'Au bord de l\'eau')).not.toContainText('Pas encore synchronisé');
+  await expect(panneauSpot(page)).not.toContainText('Pas encore synchronisé');
+  await expect(pointEnAttente(page, 'Au bord de l\'eau')).toHaveCount(0);
 });

@@ -2,7 +2,7 @@ import { Injectable, signal } from '@angular/core';
 import type { SpotEnregistre } from './spots.service';
 
 /**
- * Le spot que l'écran « Spots » demande comme lieu du conseil (« Voir le conseil »). L'écran « Conseil » le prend une seule fois,
+ * Le spot que l'écran « Spots » demande comme lieu du conseil (« Pêcher ici »). L'écran « Conseil » le prend une seule fois,
  * qu'il soit créé après la navigation ou déjà vivant dans les onglets. Rien n'est mémorisé : ni stockage ni URL.
  */
 @Injectable({ providedIn: 'root' })

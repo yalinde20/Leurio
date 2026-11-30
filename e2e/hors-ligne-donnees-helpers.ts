@@ -67,7 +67,18 @@ export async function ajouterLeurre(page: Page, couleur: string): Promise<void> 
   await expect(formulaire(page)).toHaveCount(0);
 }
 
-export const ligneSpot = (page: Page, nom: string) => page.locator('ul li').filter({ hasText: nom });
+/** Le point d'un spot sur la carte (US 299 : la liste « Mes spots » a disparu ; le spot se choisit en touchant son point). */
+export const pointSpot = (page: Page, nom: string) => page.locator(`.leaflet-marker-icon[title=${JSON.stringify(nom)}]`);
+/** Le panneau du bas, avec le spot choisi. */
+export const panneauSpot = (page: Page) => page.locator('[aria-label="Spot choisi"]');
+/** Le point d'un spot ajouté sans réseau est en pointillés tant qu'il n'est pas synchronisé ; son panneau le dit (US 299). */
+export const pointEnAttente = (page: Page, nom: string) => pointSpot(page, nom).locator('.point.attente');
+export const PHRASE_SPOT_EN_ATTENTE = 'Pas encore synchronisé : il le sera au retour du réseau.';
+/** Touche le point d'un spot (la zone de 48 px à gauche du nom) : son panneau s'affiche. */
+export async function choisirSpot(page: Page, nom: string): Promise<void> {
+  await pointSpot(page, nom).click({ position: { x: 24, y: 24 } });
+  await expect(panneauSpot(page).getByRole('heading', { name: nom, exact: true })).toBeVisible();
+}
 /** Les tuiles de la boîte (US 298) : elles ne montrent plus la couleur, les tests de cette suite n'ont qu'un leurre à la fois. */
 export const tuileLeurre = (page: Page) => page.locator('button.tuile');
 /** La phrase sous les tuiles quand un leurre n'est pas encore synchronisé ; la tuile concernée porte aussi la classe `sync`. */

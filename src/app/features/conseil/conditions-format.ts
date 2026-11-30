@@ -1,5 +1,6 @@
 import { Conditions } from '../../core/engine/conditions';
 import { ReleveActuel } from '../../core/data/conditions.service';
+import type { ResultatTempEau } from '../../core/data/temperature-eau.service';
 import { formaterTemperature, Unites } from '../../shared/unites';
 
 const INCONNUE = 'Inconnue';
@@ -26,14 +27,21 @@ export function formaterTempEau(tempEau: number | null, unites: Unites = 'metriq
   return tempEau === null ? INCONNUE : formaterTemperature(tempEau, unites).replace(/\s/g, ' ');
 }
 
+const SOURCE_ESTIMEE = "Estimée depuis l'air des derniers jours";
+const phraseStation = (nom: string, distanceKm: number): string => `Station Hub'Eau ${nom}, à ${nombre.format(distanceKm)} km`;
+
+/** La source d'une température de l'eau du service (US 299 : l'écran Spots), ou `null` quand elle est inconnue. */
+export function formaterSourceEau(eau: ResultatTempEau): string | null {
+  if (eau.statut !== 'connue') return null;
+  return eau.source === 'capteur' ? phraseStation(eau.station.nom, eau.distanceKm) : SOURCE_ESTIMEE;
+}
+
 /** La source de la température de l'eau, ou `null` quand il n'y a rien à dire. */
 export function formaterSourceTempEau(releve: ReleveActuel): string | null {
   const { sourceTempEau, tempEau } = releve.conditions;
   if (tempEau === null) return null;
-  if (sourceTempEau === 'capteur' && releve.stationEau) {
-    return `Station Hub'Eau ${releve.stationEau.nom}, à ${nombre.format(releve.stationEau.distanceKm)} km`;
-  }
-  if (sourceTempEau === 'estimation') return "Estimée depuis l'air des derniers jours";
+  if (sourceTempEau === 'capteur' && releve.stationEau) return phraseStation(releve.stationEau.nom, releve.stationEau.distanceKm);
+  if (sourceTempEau === 'estimation') return SOURCE_ESTIMEE;
   if (sourceTempEau === 'saisie' && releve.saisieA)
     return `Mesurée au thermomètre à ${formaterHeure(releve.saisieA)}`;
   return null;

@@ -1152,7 +1152,7 @@ export class ConseilPage implements OnInit {
     this.messageSortie.set({ type: 'prete', texte: sortie.texte });
   }
 
-  /** Le spot demandé par « Voir le conseil » devient le lieu, comme un choix dans la feuille « Lieu ». */
+  /** Le spot demandé par « Pêcher ici » devient le lieu, comme un choix dans la feuille « Lieu ». */
   private appliquerDemande(spot: SpotEnregistre): void {
     this.lieuOuvert.set(false);
     this.spotChoisi.set(spot);

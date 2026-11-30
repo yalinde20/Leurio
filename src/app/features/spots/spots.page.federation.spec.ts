@@ -10,8 +10,9 @@
  *    `[role="radiogroup"]` « Catégorie » et avant celui de « Type d'eau » ; `target="_blank"`, `rel` contenant `noopener` ;
  *  - département absent de la table : pas de lien, et le texte « Pas de lien pour ce département : cherche ta fédération départementale de pêche » ;
  *  - hors de France : l'erreur de la US 4, ni lien ni ce texte ;
- *  - liste « Mes spots » : toucher la ligne d'un spot (bouton) déploie le lien « Site de la fédération » (`target="_blank"`, `rel` avec `noopener`),
- *    hors du bouton ; un seul spot ouvert à la fois ; département absent de la table : pas de lien.
+ *  - carte des spots (US 299, qui remplace la liste « Mes spots ») : toucher le point d'un spot affiche, dans son panneau, le lien « Site de la
+ *    fédération » (`target="_blank"`, `rel` avec `noopener`), hors d'un bouton ; un seul spot choisi à la fois ; département absent de la
+ *    table : pas de lien.
  */
 import { TestBed } from '@angular/core/testing';
 import { provideIonicAngular } from '@ionic/angular';
@@ -19,6 +20,7 @@ import * as L from 'leaflet';
 import { CatalogService } from '../../core/data/catalog.service';
 import { Geolocalisation, GEOLOCALISATION } from '../../core/data/position.service';
 import { DocumentSpot, SOURCE_SPOTS } from '../../core/data/spots.service';
+import { TemperatureEauService } from '../../core/data/temperature-eau.service';
 import { SpotsPage } from './spots.page';
 
 const URL_49 = 'https://federation-49.example.test/';
@@ -70,6 +72,7 @@ async function ouvrir({ initiaux = [] }: { initiaux?: DocumentSpot[] } = {}) {
     imports: [SpotsPage],
     providers: [
       provideIonicAngular(),
+      { provide: TemperatureEauService, useValue: { temperatureEauProche: async () => ({ statut: "température de l'eau inconnue" }) } },
       { provide: GEOLOCALISATION, useValue: geolocalisation },
       { provide: SOURCE_SPOTS, useValue: source },
       { provide: CatalogService, useValue: catalogue },
@@ -99,7 +102,8 @@ const formulaire = (page: HTMLElement): HTMLElement => {
 const regionPosition = (page: HTMLElement) => formulaire(page).querySelector<HTMLElement>('[role="region"][aria-label="Position"]');
 
 async function ouvrirFormulaire(env: Env): Promise<void> {
-  const b = boutons(env.page).find((x) => !x.closest('[role="dialog"]') && compact(x.textContent) === compact('Ajouter un spot'));
+  // Le bouton du haut s'appelle « Ajouter un spot » (aria-label) et affiche « Ajouter ».
+  const b = boutons(env.page).find((x) => !x.closest('[role="dialog"]') && (x.getAttribute('aria-label') ?? texte(x)) === 'Ajouter un spot');
   if (!b) throw new Error('Aucun bouton « Ajouter un spot » hors du formulaire');
   b.click();
   await env.stabiliser();
@@ -139,6 +143,14 @@ async function toucher(env: Env, lieu: { lat: number; lng: number }): Promise<vo
 }
 
 /** Les liens dont le nom accessible contient le libellé. */
+/** Toucher le point d'un spot sur la carte des spots le choisit. */
+async function choisirSpot(env: Env, nom: string): Promise<HTMLElement> {
+  const m = [...env.page.querySelectorAll<HTMLElement>('.leaflet-marker-icon')].find((x) => x.getAttribute('title') === nom);
+  if (!m) throw new Error(`Aucun marqueur « ${nom} » sur la carte des spots`);
+  m.click();
+  await env.stabiliser();
+  return m;
+}
 const liens = (racine: ParentNode, libelle: string) => [...racine.querySelectorAll<HTMLAnchorElement>('a')].filter((a) => compact(a.textContent).includes(compact(libelle)));
 const lienFormulaire = (page: HTMLElement) => liens(formulaire(page), LIBELLE_FORMULAIRE)[0];
 
@@ -253,14 +265,11 @@ describe('SpotsPage : lien vers la fédération du département (US 5)', () => {
     expect(texte(formulaire(env.page))).not.toContain(SANS_LIEN);
   });
 
-  it('critère 5 : given un spot du 49 dans la liste « Mes spots », when l\'utilisateur touche sa ligne, then le lien « Site de la fédération » du 49 s\'affiche (target _blank, rel noopener), hors du bouton de la ligne', async () => {
+  it('critère 5 : given un spot du 49 sur la carte, when l\'utilisateur touche son point, then le lien « Site de la fédération » du 49 s\'affiche dans son panneau (target _blank, rel noopener), hors d\'un bouton', async () => {
     const env = await ouvrir({ initiaux: [SPOT_49, SPOT_44] });
     expect(liens(env.page, LIBELLE_LISTE)).toHaveLength(0);
 
-    const ligne = boutons(env.page).find((b) => texte(b).startsWith('Étang du moulin'))!;
-    expect(ligne).toBeDefined();
-    ligne.click();
-    await env.stabiliser();
+    const point = await choisirSpot(env, 'Étang du moulin');
 
     await vi.waitFor(() => expect(liens(env.page, LIBELLE_LISTE)).toHaveLength(1), { timeout: 2000 });
     const lien = liens(env.page, LIBELLE_LISTE)[0];
@@ -268,30 +277,27 @@ describe('SpotsPage : lien vers la fédération du département (US 5)', () => {
     expect(lien.getAttribute('target')).toBe('_blank');
     expect(lien.getAttribute('rel') ?? '').toContain('noopener');
     expect(lien.closest('button')).toBeNull();
-    expect(ligne.getAttribute('aria-current')).toBe('true');
+    expect(lien.closest('[aria-label="Spot choisi"]')).not.toBeNull();
+    expect(point.getAttribute('aria-current')).toBe('true');
   });
 
-  it('critère 5 : given un spot du 49 ouvert, when l\'utilisateur touche un spot du 44, then un seul lien reste affiché, celui du 44', async () => {
+  it('critère 5 : given un spot du 49 choisi, when l\'utilisateur touche un spot du 44, then un seul lien reste affiché, celui du 44', async () => {
     const env = await ouvrir({ initiaux: [SPOT_49, SPOT_44] });
-    boutons(env.page).find((b) => texte(b).startsWith('Étang du moulin'))!.click();
-    await env.stabiliser();
+    await choisirSpot(env, 'Étang du moulin');
     await vi.waitFor(() => expect(liens(env.page, LIBELLE_LISTE)).toHaveLength(1), { timeout: 2000 });
 
-    boutons(env.page).find((b) => texte(b).startsWith('Erdre amont'))!.click();
-    await env.stabiliser();
+    await choisirSpot(env, 'Erdre amont');
 
     await vi.waitFor(() => expect(liens(env.page, LIBELLE_LISTE).map((a) => a.getAttribute('href'))).toEqual([URL_44]), { timeout: 2000 });
   });
 
-  it('critère 5 : given un spot dont le département (33) n\'est pas dans la table, when l\'utilisateur touche sa ligne, then aucun lien « Site de la fédération » n\'est affiché', async () => {
+  it('critère 5 : given un spot dont le département (33) n\'est pas dans la table, when l\'utilisateur touche son point, then aucun lien « Site de la fédération » n\'est affiché', async () => {
     const env = await ouvrir({ initiaux: [SPOT_49, SPOT_33] });
     // Contrôle de la cause : le spot du 49 montre bien son lien.
-    boutons(env.page).find((b) => texte(b).startsWith('Étang du moulin'))!.click();
-    await env.stabiliser();
+    await choisirSpot(env, 'Étang du moulin');
     await vi.waitFor(() => expect(liens(env.page, LIBELLE_LISTE)).toHaveLength(1), { timeout: 2000 });
 
-    boutons(env.page).find((b) => texte(b).startsWith('Bassin de Bordeaux'))!.click();
-    await env.stabiliser();
+    await choisirSpot(env, 'Bassin de Bordeaux');
     await attendre();
     await env.stabiliser();
 

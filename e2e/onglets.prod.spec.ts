@@ -32,6 +32,6 @@ test('given le build de production, when on ouvre directement l\'adresse d\'un o
   await context.setOffline(true);
   await page.goto('/spots');
 
-  await expect(titreVisible(page)).toHaveText('Spots');
+  await expect(titreVisible(page)).toHaveText('Mes spots');
   await expect(page).toHaveURL(/\/spots$/);
 });

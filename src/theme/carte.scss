@@ -1,5 +1,5 @@
-/* Carte Leaflet de l'onglet Spots (US 3) : les éléments sont créés par Leaflet, hors de l'encapsulation d'Angular.
-   Couleurs uniquement par les tokens --lr-*. */
+/* Carte Leaflet de l'écran Spots (US 3, US 299) : les éléments sont créés par Leaflet, hors de l'encapsulation d'Angular.
+   Couleurs uniquement par les tokens --lr-* ; le rendu sobre vient d'un filtre de couleur posé sur les tuiles OpenStreetMap. */
 @use 'sass:meta';
 
 @include meta.load-css('leaflet/dist/leaflet.css');
@@ -9,7 +9,12 @@
   font: inherit;
 }
 
-/* Thème sombre : les tuiles OpenStreetMap sont assombries par un filtre. */
+/* Thème clair : les tuiles OpenStreetMap sont désaturées. */
+.leaflet-tile-pane {
+  filter: grayscale(0.55) contrast(0.92) brightness(1.03);
+}
+
+/* Thème sombre : les tuiles OpenStreetMap sont inversées et assombries par un filtre. */
 @mixin tuiles-sombres {
   .leaflet-tile-pane {
     filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
@@ -60,13 +65,79 @@ html[data-theme='sombre'] {
 .leaflet-container .leaflet-control-attribution {
   background: var(--lr-surface);
   color: var(--lr-texte-secondaire);
+  font-size: 12px;
 
   a {
     color: var(--lr-primaire);
+    text-decoration: underline;
   }
 }
 
-/* Marqueurs : épingle aux couleurs du thème. */
+/* Marqueurs de la carte des spots (US 299) : un point de 16 px et le nom en capitales ; le spot choisi porte un réticule. */
+.marqueur-carte {
+  background: transparent;
+  border: none;
+
+  .spot-carte {
+    display: flex;
+    align-items: center;
+    height: 48px;
+    color: var(--lr-texte);
+    white-space: nowrap;
+  }
+
+  .zone {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+  }
+
+  .point {
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    border: 2.5px solid var(--lr-trait);
+    border-radius: 8px;
+    background: var(--lr-surface);
+
+    &.attente {
+      border-style: dashed;
+      border-color: var(--lr-texte-secondaire);
+    }
+  }
+
+  .reticule {
+    fill: none;
+    stroke: var(--lr-primaire);
+    stroke-width: 2;
+    stroke-linecap: round;
+
+    .centre {
+      fill: var(--lr-primaire);
+      stroke: none;
+    }
+  }
+
+  .nom {
+    margin-left: -8px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--lr-surface);
+    color: var(--lr-texte);
+    font: 700 15px var(--lr-police-titre);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  &[aria-current='true'] .nom {
+    box-shadow: 0 0 0 1.5px var(--lr-primaire);
+  }
+}
+
+/* Marqueur du formulaire d'ajout : épingle aux couleurs du thème. */
 .marqueur-spot {
   display: flex;
   align-items: flex-end;

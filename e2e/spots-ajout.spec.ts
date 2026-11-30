@@ -4,6 +4,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { EMULATEURS, PROJET, attendreFirebase, estLocal } from './firebase-helpers';
 import { onboardingTermine } from './onboarding-helpers';
 import { ouvrirEcran } from './dock-helpers';
+import { choisirSpot, panneauSpot, pointEnAttente, pointSpot, PHRASE_SPOT_EN_ATTENTE } from './hors-ligne-donnees-helpers';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -18,7 +19,7 @@ const lireUid = (page: Page) => page.evaluate(() => ((window as any).leurioFireb
 const formulaire = (page: Page) => page.locator('[role="dialog"]');
 const ajouter = (page: Page) => page.getByRole('button', { name: 'Ajouter un spot', exact: true });
 
-/** Ouvre l'app, attend le compte anonyme créé en silence (US 90) et ouvre l'onglet « Spots ». */
+/** Ouvre l'app, attend le compte anonyme créé en silence (US 90) et ouvre l'écran « Spots ». */
 async function ouvrirSpots(page: Page): Promise<string> {
   await page.goto('/');
   await attendreFirebase(page);
@@ -47,14 +48,14 @@ async function remplir(page: Page, nom: string): Promise<void> {
   await expect(formulaire(page).getByRole('status')).toContainText('Département :');
 }
 
-test('critère 5 : given un compte connecté, when j\'enregistre un spot, then il est dans la liste et écrit privé dans users/{uid}/spots', async ({ page }) => {
+test('critère 5 : given un compte connecté, when j\'enregistre un spot, then il est sur la carte et écrit privé dans users/{uid}/spots', async ({ page }) => {
   const uid = await ouvrirSpots(page);
   await ajouter(page).click();
   await remplir(page, 'Pont de Cé');
   await formulaire(page).getByRole('button', { name: 'Enregistrer', exact: true }).click();
 
   await expect(formulaire(page)).toHaveCount(0);
-  await expect(page.locator('ul li').filter({ hasText: 'Pont de Cé' })).toHaveCount(1);
+  await expect(pointSpot(page, 'Pont de Cé')).toHaveCount(1);
   await expect.poll(async () => (await spotsSurEmulateur(uid)).length, { timeout: 20_000 }).toBe(1);
   const champs = (await spotsSurEmulateur(uid))[0];
   expect(Object.keys(champs).sort()).toEqual(['categorie', 'departement', 'lat', 'lng', 'milieu', 'nom', 'prive']);
@@ -72,17 +73,18 @@ test('critère 9 : given je n\'ai pas de réseau, when j\'enregistre un spot, th
   await formulaire(page).getByRole('button', { name: 'Enregistrer', exact: true }).click();
 
   await expect(formulaire(page)).toHaveCount(0);
-  const ligne = page.locator('ul li').filter({ hasText: 'Hors ligne' });
-  await expect(ligne).toContainText('Pas encore synchronisé : il le sera au retour du réseau.');
+  await expect(pointEnAttente(page, 'Hors ligne')).toHaveCount(1);
+  await choisirSpot(page, 'Hors ligne');
+  await expect(panneauSpot(page)).toContainText(PHRASE_SPOT_EN_ATTENTE);
 
   await context.setOffline(false);
   await expect.poll(async () => (await spotsSurEmulateur(uid)).length, { timeout: 30_000 }).toBe(1);
-  await expect(ligne).not.toContainText('Pas encore synchronisé');
+  await expect(panneauSpot(page)).not.toContainText('Pas encore synchronisé');
 });
 
-test('given l\'onglet « Spots » ouvert avant que le compte anonyme existe, when le compte apparaît et que j\'enregistre un spot, then il apparaît dans la liste', async ({ page }) => {
+test('given l\'onglet « Spots » ouvert avant que le compte anonyme existe, when le compte apparaît et que j\'enregistre un spot, then il apparaît sur la carte', async ({ page }) => {
   test.setTimeout(90_000);
-  // Le compte anonyme est retardé : la liste s'ouvre sans utilisateur, puis doit suivre le compte qui arrive.
+  // Le compte anonyme est retardé : l'écran s'ouvre sans utilisateur, puis doit suivre le compte qui arrive.
   let bloque = true;
   await page.route(/accounts:signUp/, async (route) => {
     while (bloque) await new Promise((r) => setTimeout(r, 200));
@@ -100,7 +102,7 @@ test('given l\'onglet « Spots » ouvert avant que le compte anonyme existe, whe
   await formulaire(page).getByRole('button', { name: 'Enregistrer', exact: true }).click();
 
   await expect(formulaire(page)).toHaveCount(0);
-  await expect(page.locator('ul li').filter({ hasText: 'Tardif' })).toHaveCount(1);
+  await expect(pointSpot(page, 'Tardif')).toHaveCount(1);
   await expect.poll(async () => (await spotsSurEmulateur(uid)).length, { timeout: 20_000 }).toBe(1);
 });
 
