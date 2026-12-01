@@ -148,7 +148,8 @@ test('critère 4 : given une sortie préparée, puis le mode avion, when l\'util
 
   // §11 dans un seul scénario : un spot ajouté sans réseau est enregistré au retour du réseau.
   await ouvrirOnglet(page, 'Spots');
-  await ajouterSpot(page, 'Au bord de l\'eau');
+  // Ailleurs sur la carte que « Pont de Cé » : deux points au même endroit se superposeraient.
+  await ajouterSpot(page, 'Au bord de l\'eau', { x: 260, y: 170 });
   await expect(pointEnAttente(page, 'Au bord de l\'eau')).toHaveCount(1);
   await choisirSpot(page, 'Au bord de l\'eau');
   await expect(panneauSpot(page)).toContainText('Pas encore synchronisé');
