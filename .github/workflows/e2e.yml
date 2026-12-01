@@ -1,0 +1,55 @@
+# Tests de bout en bout (Playwright, projets dev et prod) : navigateur réel, émulateurs Firebase (projet demo-leurio,
+# aucun appel au vrai projet), doubles du réseau comme en local. Un e2e en échec fait échouer le job.
+# Les e2e dépendaient jusqu'ici de la machine de chacun : plusieurs étaient en échec sans que personne ne le voie.
+# Pas de reprise automatique (--retries) : un test instable doit être corrigé, pas masqué.
+# Fichier séparé de ci.yml : les tests d'acceptation du CI simulent toutes les étapes de ci.yml en local,
+# où Java, l'émulateur et le navigateur ne sont pas garantis (même choix que « Règles Firestore »).
+# Pour qu'un échec bloque la fusion : rendre le check « e2e » obligatoire dans la protection de la branche main.
+# Le déploiement (deploy.yml) n'attend pas encore ce workflow : à décider par le propriétaire.
+name: E2E
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Installation
+        run: npm ci
+      - name: Navigateur Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Tests de bout en bout
+        run: npm run test:e2e -- --trace off --reporter=line,html
+      - name: Rapport des tests de bout en bout
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-e2e
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
