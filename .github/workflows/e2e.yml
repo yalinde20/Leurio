@@ -5,7 +5,7 @@
 # Fichier séparé de ci.yml : les tests d'acceptation du CI simulent toutes les étapes de ci.yml en local,
 # où Java, l'émulateur et le navigateur ne sont pas garantis (même choix que « Règles Firestore »).
 # Pour qu'un échec bloque la fusion : rendre le check « e2e » obligatoire dans la protection de la branche main.
-# Le déploiement (deploy.yml) n'attend pas encore ce workflow : à décider par le propriétaire.
+# Le déploiement (deploy.yml) attend ce workflow comme les autres : un e2e en échec bloque le déploiement.
 name: E2E
 
 on:

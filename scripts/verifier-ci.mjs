@@ -9,7 +9,7 @@ import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 // Noms des workflows qui tournent sur pull_request.
-export const REQUIS = ['CI', 'Android', 'Règles Firestore'];
+export const REQUIS = ['CI', 'Android', 'Règles Firestore', 'E2E'];
 
 export function decider({ evenement, branche, sha, teteMain, runs, requis }) {
   if (evenement !== 'push') return { deployer: false, raison: `Pas de déploiement : l'événement est « ${evenement} », pas un push.` };
