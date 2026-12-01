@@ -1,5 +1,6 @@
 // US 16 : aides communes aux tests e2e « boîte et spots hors ligne » (dev et prod).
 // Le mode avion est `context.setOffline(true)` : il coupe aussi les émulateurs locaux (Firestore, Auth).
+import { attendreCacheDeLApp } from './service-worker-helpers';
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { EMULATEURS, PROJET, attendreFirebase, estLocal } from './firebase-helpers';
 import { ouvrirEcran, titreDe, titreVisible } from './dock-helpers';
@@ -136,18 +137,6 @@ export async function ouvrirUneFoisEnLigne(page: Page, base = ''): Promise<void>
   });
   await page.reload();
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker?.controller), { timeout: 30_000 }).toBe(true);
-  await expect
-    .poll(
-      () =>
-        page.evaluate(async () => {
-          for (const nom of await caches.keys()) {
-            const requetes = await (await caches.open(nom)).keys();
-            if (requetes.some((r) => new URL(r.url).pathname === '/index.html')) return true;
-          }
-          return false;
-        }),
-      { timeout: 30_000 },
-    )
-    .toBe(true);
+  await attendreCacheDeLApp(page);
 }
 
