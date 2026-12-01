@@ -24,8 +24,8 @@ interface Reseau {
   tuiles: string[];
 }
 
-function prevision(url: URL) {
-  const debut = Math.floor(Date.now() / HEURE_MS) * HEURE_MS;
+function prevision(url: URL, maintenant: number) {
+  const debut = Math.floor(maintenant / HEURE_MS) * HEURE_MS;
   const heures = Array.from({ length: 193 }, (_, i) => new Date(debut + (i - 96) * HEURE_MS));
   if (url.searchParams.has('current')) return { current: { temperature_2m: 8, cloud_cover: 60, wind_speed_10m: 9, pressure_msl: 1014 } };
   return {
@@ -39,7 +39,8 @@ function prevision(url: URL) {
   };
 }
 
-async function doublerLeReseau(context: BrowserContext): Promise<Reseau> {
+/** `maintenant` : l'instant que l'app croit vivre (horloge fixée de la page) ; la prévision doit couvrir ses 48 h. */
+async function doublerLeReseau(context: BrowserContext, maintenant = Date.now()): Promise<Reseau> {
   const reseau: Reseau = { tuilesRepondent: true, tuiles: [] };
   await context.route((url) => !estLocal(url.toString()), (route) => {
     const url = new URL(route.request().url());
@@ -49,7 +50,7 @@ async function doublerLeReseau(context: BrowserContext): Promise<Reseau> {
         ? route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PNG })
         : route.abort();
     }
-    if (url.hostname === 'api.open-meteo.com') return route.fulfill({ json: prevision(url) });
+    if (url.hostname === 'api.open-meteo.com') return route.fulfill({ json: prevision(url, maintenant) });
     return route.abort();
   });
   return reseau;
@@ -137,7 +138,10 @@ test('US 17 critère 1 : given un spot enregistré avec du réseau, when l\'util
 
 test('US 17 critère 2 : given une sortie préparée pour un spot, when l\'utilisateur ouvre la carte en mode avion autour de ce spot, then le fond de carte s\'affiche autour du spot', async ({ page, context }) => {
   test.setTimeout(120_000);
-  const reseau = await doublerLeReseau(context);
+  // Moment fixé au 9 novembre 2026 à 13 h (Paris), dans les heures légales d'Angers : le coup « 01 » s'affiche quelle que soit l'heure réelle.
+  const maintenant = new Date('2026-11-09T12:00:00Z');
+  await page.clock.setFixedTime(maintenant);
+  const reseau = await doublerLeReseau(context, maintenant.getTime());
   await ouvrirUneFoisEnLigne(page);
   await attendreCompte(page);
   // Le conseil d'accueil charge le contenu du moteur en ligne (comme pour un vrai utilisateur) avant d'aller sur « Spots ».

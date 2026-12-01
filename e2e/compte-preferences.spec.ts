@@ -106,6 +106,9 @@ test('critère 1 : given j\'ai terminé l\'onboarding (Débutant, Sandre et Broc
 });
 
 test('critère 2 : given « Préférences » est ouvert en « Débutant », when je choisis « Intermédiaire », then users/{uid} contient niveau intermediaire et la copie de l\'appareil aussi', async ({ page }) => {
+  // Le moment est fixé au 9 novembre 2026 à 13 h (Paris), dans les heures légales d'Angers : sans cela, le test dépend de l'heure réelle
+  // et l'écran Conseil final affiche « hors des heures légales » (donc pas de coup « 01 ») le soir et la nuit.
+  await page.clock.setFixedTime(new Date('2026-11-09T12:00:00Z'));
   const uid = await avecProfil(page);
   await ouvrirPreferences(page);
 

@@ -46,12 +46,13 @@ async function documents(uid: string, collection: 'spots' | 'tackleBox'): Promis
 export const spotsSurEmulateur = (uid: string) => documents(uid, 'spots');
 export const leurresSurEmulateur = (uid: string) => documents(uid, 'tackleBox');
 
-export async function ajouterSpot(page: Page, nom: string): Promise<void> {
+/** `position` : le point touché sur la carte du formulaire ; deux spots ajoutés au même endroit se superposeraient (le point du dessus capterait les touchers de l'autre). */
+export async function ajouterSpot(page: Page, nom: string, position = { x: 100, y: 100 }): Promise<void> {
   await page.getByRole('button', { name: 'Ajouter un spot', exact: true }).click();
   await formulaire(page).getByLabel('Nom').fill(nom);
   await formulaire(page).getByRole('radio', { name: '2e catégorie' }).click();
   await formulaire(page).getByRole('radio', { name: 'Rivière' }).click();
-  await formulaire(page).getByRole('region', { name: 'Position' }).click({ position: { x: 100, y: 100 } });
+  await formulaire(page).getByRole('region', { name: 'Position' }).click({ position });
   await expect(formulaire(page).getByRole('status')).toContainText('Département :');
   await formulaire(page).getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(formulaire(page)).toHaveCount(0);
