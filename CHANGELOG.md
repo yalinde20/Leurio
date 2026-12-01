@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.64.0](https://github.com/yalinde20/Leurio/compare/v1.63.0...v1.64.0) (2026-12-01)
+
+
+### Features
+
+* **US 300:** l'écran Compte rangé en sections ([380caf4](https://github.com/yalinde20/Leurio/commit/380caf4a8185e59d984206cd264cb5aed713ba34))
+
+
+### Bug Fixes
+
+* **US 299:** focus rendu après le rendu à la fermeture du formulaire, spot choisi supprimé ailleurs ([6b279ab](https://github.com/yalinde20/Leurio/commit/6b279abc40d846ea8b930ca18efca4ad58dd57c1))
+
 ## [1.63.0](https://github.com/yalinde20/Leurio/compare/v1.62.0...v1.63.0) (2026-11-29)
 
 
