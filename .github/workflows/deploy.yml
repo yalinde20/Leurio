@@ -1,7 +1,7 @@
 # Déploiement sur Firebase Hosting (PLAN §10) : chaque fusion sur main déploie l'app
 # (build de production réel) si les trois vérifications CI ont réussi. Jamais sur une pull request.
 # Workflow séparé de ci.yml : les tests de ci.yml simulent chacune de ses étapes `run:`.
-# Il attend la fin de tous les workflows de vérification (CI, Android, Règles Firestore) ;
+# Il attend la fin de tous les workflows de vérification (CI, Android, Règles Firestore, E2E) ;
 # scripts/verifier-ci.mjs décide, et le dernier à finir déclenche le déploiement.
 # Secrets à créer dans le dépôt :
 # - FIREBASE_SERVICE_ACCOUNT : JSON d'un compte de service avec le rôle « Firebase Hosting Admin » ;
@@ -13,7 +13,7 @@ name: Déploiement
 
 on:
   workflow_run:
-    workflows: [CI, Android, Règles Firestore]
+    workflows: [CI, Android, Règles Firestore, E2E]
     types: [completed]
     branches: [main]
 
