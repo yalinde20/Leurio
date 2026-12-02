@@ -11,9 +11,6 @@ import { ComptePage } from './compte.page';
 
 afterEach(() => vi.restoreAllMocks());
 
-const erreur = (code: string) => Object.assign(new Error(code), { code });
-/** Un bouton par son nom accessible : le bouton de retour « Conseil » (US 294) précède les boutons de connexion dans l'écran. */
-const bouton = (page: HTMLElement, nom: string) => Array.from(page.querySelectorAll('button')).find((b) => b.textContent?.trim() === nom)!;
 /** Les boutons de connexion seulement : le bouton « Exporter mes données » (US 97) est aussi sur l'écran (décision du propriétaire, US 97). */
 const boutons = (page: HTMLElement) =>
   Array.from(page.querySelectorAll('button'))
@@ -39,12 +36,6 @@ async function ouvrir(source: Omit<SourceLiaison, 'lierEmail'>) {
   return { page, stabiliser };
 }
 
-/** US 300 : « Se connecter » déplie les choix Apple, Google et e-mail. */
-async function deplier(page: HTMLElement, stabiliser: () => Promise<void>) {
-  bouton(page, 'Se connecter').click();
-  await stabiliser();
-}
-
 describe('US 95 : cas limites de la liaison du compte', () => {
   it("given la lecture du compte n'est pas terminée, when j'ouvre Compte, then aucun bouton de connexion ne s'affiche, puis « Connecté avec Google » sans bouton", async () => {
     let repondre!: (c: CompteLie) => void;
@@ -55,45 +46,6 @@ describe('US 95 : cas limites de la liaison du compte', () => {
     await stabiliser();
     expect(page.textContent).toContain('Connecté avec Google');
     expect(boutons(page)).toEqual([]);
-  });
-
-  it('given une connexion en cours, when je touche de nouveau un bouton, then une seule fenêtre de connexion est ouverte', async () => {
-    const appels: string[] = [];
-    const { page, stabiliser } = await ouvrir({
-      compteLie: async () => null,
-      lier: (f) => {
-        appels.push(f);
-        return new Promise<CompteLie>(() => undefined);
-      },
-    });
-    await deplier(page, stabiliser);
-    const apple = bouton(page, 'Continuer avec Apple');
-    apple.click();
-    apple.click();
-    await stabiliser();
-    expect(appels).toEqual(['apple']);
-  });
-
-  it('given le compte est déjà lié à ce fournisseur (auth/provider-already-linked), when je valide, then l\'état lié s\'affiche sans erreur', async () => {
-    let lu = 0;
-    const { page, stabiliser } = await ouvrir({
-      compteLie: async () => (lu++ === 0 ? null : { fournisseur: 'google', email: null }),
-      lier: async () => Promise.reject(erreur('auth/provider-already-linked')),
-    });
-    await deplier(page, stabiliser);
-    bouton(page, 'Continuer avec Google').click();
-    await stabiliser();
-    expect(page.textContent).toContain('Connecté avec Google');
-    expect(page.querySelector('[role="alert"]')).toBeNull();
-  });
-
-  it("given aucun compte anonyme n'existe encore (auth/no-current-user), when je touche « Continuer avec Google », then le message générique s'affiche en role=\"alert\" et les boutons restent actifs", async () => {
-    const { page, stabiliser } = await ouvrir({ compteLie: async () => null, lier: async () => Promise.reject(erreur('auth/no-current-user')) });
-    await deplier(page, stabiliser);
-    bouton(page, 'Continuer avec Google').click();
-    await stabiliser();
-    expect(page.querySelector('[role="alert"]')?.textContent?.trim()).toBe('La connexion n’a pas abouti. Réessaie.');
-    expect(Array.from(page.querySelectorAll('button')).every((b) => !b.disabled)).toBe(true);
   });
 });
 

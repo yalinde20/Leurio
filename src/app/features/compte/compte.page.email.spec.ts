@@ -17,10 +17,10 @@
  *  src/app/core/firebase/source-liaison.ts : versCompteLie rend 'email' pour le providerId 'password'
  *    (testé dans source-liaison.email.spec.ts).
  *
- *  src/app/features/compte/compte.page.ts, carte du compte (anonyme) ; US 300 : les trois boutons ne se déplient qu'après « Se connecter »
+ *  src/app/features/compte/compte.page.ts, carte du compte (anonyme) ; US 300 : le bouton e-mail ne se déplie qu'après « Se connecter »
  *  (option `deplie` de `ouvrir`, vrai par défaut) :
- *   - Explication : « Lie-le à Google, à Apple ou à ton e-mail pour garder ta boîte et tes spots si tu changes de téléphone. »
- *   - Trois boutons dans l'ordre « Continuer avec Apple », « Continuer avec Google », « Continuer avec l’e-mail ».
+ *   - Explication : « Lie-le à ton e-mail pour garder ta boîte et tes spots si tu changes de téléphone. »
+ *   - Un seul bouton : « Continuer avec l’e-mail » (les boutons Apple et Google ont été retirés de l'écran).
  *   - Toucher « Continuer avec l’e-mail » : ce bouton est remplacé par les champs libellés « E-mail » (input type=email)
  *     et « Mot de passe » (input type=password, aide « Au moins 6 caractères. ») et par le bouton « Créer mon compte ».
  *   - « Créer mon compte » : l'adresse et le mot de passe sont vérifiés sur l'appareil AVANT l'envoi (lierEmail n'est
@@ -50,7 +50,7 @@ import { SOURCE_TACKLE_BOX } from '../../core/data/tackle-box.service';
 import { CONTENU, compact } from './compte-informations.doubles';
 
 const UID = 'uid-anonyme-96';
-const EXPLICATION = 'Lie-le à Google, à Apple ou à ton e-mail pour garder ta boîte et tes spots si tu changes de téléphone.';
+const EXPLICATION = 'Lie-le à ton e-mail pour garder ta boîte et tes spots si tu changes de téléphone.';
 const INVALIDE = 'Adresse e-mail invalide.';
 const COURT = 'Le mot de passe doit contenir au moins 6 caractères.';
 const DEJA_UTILISEE = 'Cette adresse est déjà utilisée.';
@@ -149,7 +149,7 @@ const boutonParNom = (page: HTMLElement, nom: string | RegExp) =>
 const estDesactive = (b: HTMLElement) => b.hasAttribute('disabled') || (b as HTMLButtonElement).disabled === true || b.getAttribute('aria-disabled') === 'true';
 const erreur = (code: string) => Object.assign(new Error(code), { code });
 
-/** US 300 : « Se connecter » déplie les choix Apple, Google et e-mail. */
+/** US 300 : « Se connecter » déplie le choix e-mail. */
 async function deplier(page: HTMLElement, stabiliser: () => Promise<void>) {
   const b = boutonParNom(page, 'Se connecter');
   if (!b) throw new Error('bouton introuvable : « Se connecter »');
@@ -216,16 +216,14 @@ afterEach(() => {
 });
 
 describe('US 96 : lier mon compte anonyme à mon adresse e-mail', () => {
-  it("état de départ : given mon compte est anonyme, when j'ouvre Compte, then l'explication cite l'e-mail, et après « Se connecter » « Continuer avec l'e-mail » vient après Apple et Google, sans champ", async () => {
+  it("état de départ : given mon compte est anonyme, when j'ouvre Compte, then l'explication cite l'e-mail, et après « Se connecter » « Continuer avec l'e-mail » est le seul choix, sans champ", async () => {
     const { page, stabiliser } = await ouvrir({ deplie: false });
 
     exigerAnonyme(page);
     expect(libelles(page).filter((l) => l.startsWith(compact('Continuer avec')))).toEqual([]);
     await deplier(page, stabiliser);
-    const attendus = [compact('Continuer avec Apple'), compact('Continuer avec Google')];
     const continuer = libelles(page).filter((l) => l.startsWith(compact('Continuer avec')));
-    expect(continuer.slice(0, 2)).toEqual(attendus);
-    expect(continuer).toHaveLength(3);
+    expect(continuer).toEqual([compact('Continuer avec l’e-mail')]);
     expect(boutonParNom(page, BOUTON_EMAIL), 'bouton e-mail').toBeDefined();
     expect(page.querySelector('input[type="email"], input[type="password"]')).toBeNull();
     expect(boutonParNom(page, 'Créer mon compte')).toBeUndefined();
@@ -286,9 +284,7 @@ describe('US 96 : lier mon compte anonyme à mon adresse e-mail', () => {
     await creer(page, stabiliser, ADRESSE, MOT_DE_PASSE);
 
     expect(texte(page)).toContain(compact('Connexion en cours…'));
-    for (const nom of ['Continuer avec Apple', 'Continuer avec Google', 'Créer mon compte']) {
-      expect(estDesactive(boutonParNom(page, nom)!), nom).toBe(true);
-    }
+    expect(estDesactive(boutonParNom(page, 'Créer mon compte')!)).toBe(true);
 
     finir({ fournisseur: 'email', email: ADRESSE });
     await stabiliser();
@@ -340,7 +336,6 @@ describe('US 96 : lier mon compte anonyme à mon adresse e-mail', () => {
     exigerAnonyme(page);
     expect(texte(page)).not.toContain(compact('Connexion en cours…'));
     expect(estDesactive(boutonParNom(page, 'Créer mon compte')!)).toBe(false);
-    expect(estDesactive(boutonParNom(page, 'Continuer avec Google')!)).toBe(false);
     expect(ecritures).toEqual([]);
     expect(await TestBed.inject(SOURCE_COMPTE).uidCourant()).toBe(UID);
   });

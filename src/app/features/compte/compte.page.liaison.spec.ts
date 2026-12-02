@@ -29,6 +29,9 @@
  *   - Déjà associé ailleurs : état anonyme + message role="alert". Annulation : état anonyme, aucun message (ni alert ni status).
  *   - Le composant n'écrit jamais dans la boîte, les spots ni le profil, et ne supprime rien.
  *
+ * RETRAIT (demande du propriétaire) : les boutons « Continuer avec Apple » et « Continuer avec Google » ne sont plus sur l'écran ;
+ * les tests de leur parcours (connexion, déjà associé, annulation, hors ligne, en cours) ont été supprimés. Le code de liaison reste.
+ *
  * Les tests passent par l'app réelle (App + routes) avec des doubles ; aucun service réel.
  */
 import { HttpInterceptorFn, HttpResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
@@ -46,10 +49,9 @@ import { CONTENU, compact, trouver } from './compte-informations.doubles';
 
 const UID = 'uid-anonyme-95';
 // US 96 : l'explication cite aussi l'e-mail (maquette validée).
-const EXPLICATION = 'Lie-le à Google, à Apple ou à ton e-mail pour garder ta boîte et tes spots si tu changes de téléphone.';
+const EXPLICATION = 'Lie-le à ton e-mail pour garder ta boîte et tes spots si tu changes de téléphone.';
 const DEJA_ASSOCIE = 'Ce compte est déjà associé à un autre profil Leurio.';
 const HORS_LIGNE = 'Connecte-toi à internet pour te connecter.';
-const LIE = 'Ta boîte et tes spots sont liés à ce compte.';
 
 const contenu: HttpInterceptorFn = (req) => {
   const m = /assets\/data\/([^/]+)\.json$/.exec(req.url);
@@ -59,9 +61,6 @@ const contenu: HttpInterceptorFn = (req) => {
 
 interface Options {
   dejaLie?: CompteLie | null;
-  /** Comportement de `lier` ; par défaut : succès avec l'adresse donnée. */
-  lier?: (f: FournisseurLiaison) => Promise<CompteLie>;
-  horsLigne?: boolean;
   /** US 300 : touche « Se connecter » pour déplier les choix (vrai par défaut, sauf si le compte est déjà lié). */
   deplie?: boolean;
 }
@@ -73,7 +72,7 @@ async function ouvrir(options: Options = {}) {
     compteLie: async () => options.dejaLie ?? null,
     lier: (f) => {
       appels.push(f);
-      return (options.lier ?? (async (x) => ({ fournisseur: x, email: 'camille@example.test' })))(f);
+      return Promise.reject(new Error('non prévu : plus de bouton Google ni Apple'));
     },
     lierEmail: async () => Promise.reject(new Error('non prévu (US 96)')),
   };
@@ -129,8 +128,6 @@ async function ouvrir(options: Options = {}) {
 const texte = (page: HTMLElement) => compact(page.querySelector('ion-content')?.textContent);
 const bouton = (page: HTMLElement, libelle: string) =>
   Array.from(page.querySelectorAll<HTMLElement>('button, ion-button')).find((b) => compact(b.textContent).includes(compact(libelle)));
-const estDesactive = (b: HTMLElement) => b.hasAttribute('disabled') || (b as HTMLButtonElement).disabled === true || b.getAttribute('aria-disabled') === 'true';
-const erreur = (code: string) => Object.assign(new Error(code), { code });
 
 /** US 300 : « Se connecter » déplie les choix Apple, Google et e-mail. */
 async function deplier(page: HTMLElement, stabiliser: () => Promise<void>) {
@@ -140,14 +137,7 @@ async function deplier(page: HTMLElement, stabiliser: () => Promise<void>) {
   await stabiliser();
 }
 
-async function toucher(page: HTMLElement, libelle: string, stabiliser: () => Promise<void>) {
-  const b = bouton(page, libelle);
-  if (!b) throw new Error(`bouton introuvable : « ${libelle} »`);
-  b.click();
-  await stabiliser();
-}
-
-/** L'état anonyme complet : titre, explication, deux boutons dans l'ordre Apple puis Google. */
+/** L'état anonyme complet : titre, explication, un seul choix de connexion : l'e-mail. */
 function exigerEtatAnonyme(page: HTMLElement) {
   const t = texte(page);
   expect(t, 'titre anonyme').toContain(compact('Compte anonyme'));
@@ -156,8 +146,7 @@ function exigerEtatAnonyme(page: HTMLElement) {
   const labels = Array.from(page.querySelectorAll<HTMLElement>('button, ion-button'))
     .map((b) => compact(b.textContent))
     .filter((x) => x.startsWith(compact('Continuer avec')));
-  // US 96 : un troisième bouton, « Continuer avec l’e-mail », vient après Apple et Google (maquette validée).
-  expect(labels).toEqual([compact('Continuer avec Apple'), compact('Continuer avec Google'), compact('Continuer avec l’e-mail')]);
+  expect(labels).toEqual([compact('Continuer avec l’e-mail')]);
 }
 
 const aucunMessage = (page: HTMLElement) => {
@@ -182,8 +171,8 @@ afterEach(() => {
   if (proprieteEnLigne) Object.defineProperty(Navigator.prototype, 'onLine', proprieteEnLigne);
 });
 
-describe('US 95 : lier mon compte anonyme à Google ou Apple', () => {
-  it('état de départ : given mon compte est anonyme, when j\'ouvre Compte, then la carte du compte est au-dessus de « Réglages » avec « Compte anonyme », l\'explication et « Se connecter », sans les boutons Apple et Google', async () => {
+describe('US 95 : carte du compte anonyme et compte déjà lié', () => {
+  it('état de départ : given mon compte est anonyme, when j\'ouvre Compte, then la carte du compte est au-dessus de « Réglages » avec « Compte anonyme », l\'explication et « Se connecter », sans le choix de connexion', async () => {
     const { page, stabiliser } = await ouvrir({ deplie: false });
 
     const t = texte(page);
@@ -198,123 +187,12 @@ describe('US 95 : lier mon compte anonyme à Google ou Apple', () => {
     aucunMessage(page);
   });
 
-  it('critère 1 : given mon compte est anonyme et ma boîte et mes spots ne sont pas vides, when je touche « Continuer avec Google » et je valide la connexion, then Compte affiche « Connecté avec Google » et mon adresse, et ma boîte et mes spots sont inchangés', async () => {
-    const { page, stabiliser, appels, ecritures } = await ouvrir();
-
-    await toucher(page, 'Continuer avec Google', stabiliser);
-
-    expect(appels).toEqual(['google']);
-    const t = texte(page);
-    expect(t).toContain(compact('Connecté avec Google'));
-    expect(t).toContain(compact('camille@example.test'));
-    expect(t).toContain(compact(LIE));
-    expect(t).not.toContain(compact('Compte anonyme'));
-    expect(bouton(page, 'Continuer avec')).toBeUndefined();
-    expect(bouton(page, 'Déconnexion') ?? bouton(page, 'Se déconnecter')).toBeUndefined();
-    // Boîte et spots inchangés : le compte est lié (même uid), rien n'est écrit ni supprimé.
-    expect(ecritures).toEqual([]);
-    expect(await TestBed.inject(SOURCE_COMPTE).uidCourant()).toBe(UID);
-  });
-
   it('critère 1 (suite) : given mon compte est déjà lié à Google, when je rouvre Compte, then « Connecté avec Google », mon adresse et aucun bouton de connexion', async () => {
     const { page } = await ouvrir({ dejaLie: { fournisseur: 'google', email: 'camille@example.test' } });
 
     expect(texte(page)).toContain(compact('Connecté avec Google'));
     expect(texte(page)).toContain(compact('camille@example.test'));
     expect(bouton(page, 'Continuer avec')).toBeUndefined();
-  });
-
-  it('critère 2 : given mon compte est anonyme, when je touche « Continuer avec Apple » et je valide la connexion, then Compte affiche « Connecté avec Apple » et ma boîte et mes spots sont inchangés', async () => {
-    const { page, stabiliser, appels, ecritures } = await ouvrir({ lier: async () => ({ fournisseur: 'apple', email: null }) });
-
-    await toucher(page, 'Continuer avec Apple', stabiliser);
-
-    expect(appels).toEqual(['apple']);
-    const t = texte(page);
-    expect(t).toContain(compact('Connecté avec Apple'));
-    expect(t).toContain(compact(LIE));
-    expect(t).not.toContain('@'); // pas d'adresse quand le fournisseur n'en donne pas
-    expect(bouton(page, 'Continuer avec')).toBeUndefined();
-    expect(ecritures).toEqual([]);
-  });
-
-  it('critère 2 (suite) : given je suis en train de me connecter, when la fenêtre est ouverte, then les deux boutons sont désactivés et « Connexion en cours… » s\'affiche', async () => {
-    let finir!: (c: CompteLie) => void;
-    const { page, stabiliser } = await ouvrir({ lier: () => new Promise<CompteLie>((r) => (finir = r)) });
-
-    await toucher(page, 'Continuer avec Google', stabiliser);
-
-    expect(texte(page)).toContain(compact('Connexion en cours…'));
-    expect(estDesactive(bouton(page, 'Continuer avec Apple')!)).toBe(true);
-    expect(estDesactive(bouton(page, 'Continuer avec Google')!)).toBe(true);
-
-    finir({ fournisseur: 'google', email: null });
-    await stabiliser();
-    expect(texte(page)).toContain(compact('Connecté avec Google'));
-    expect(texte(page)).not.toContain(compact('Connexion en cours…'));
-  });
-
-  for (const [libelle, fournisseur] of [
-    ['Continuer avec Google', 'google'],
-    ['Continuer avec Apple', 'apple'],
-  ] as const) {
-    it(`critère 3 : given le compte ${fournisseur} choisi est déjà lié à un autre profil Leurio, when je valide la connexion, then « ${DEJA_ASSOCIE} » s'affiche (role="alert") et mes données restent sur le compte anonyme`, async () => {
-      const { page, stabiliser, appels, ecritures } = await ouvrir({ lier: async () => Promise.reject(erreur('auth/credential-already-in-use')) });
-
-      await toucher(page, libelle, stabiliser);
-
-      expect(appels).toEqual([fournisseur]);
-      const alerte = page.querySelector('[role="alert"]');
-      expect(alerte, 'message role="alert"').not.toBeNull();
-      expect(compact(alerte!.textContent)).toBe(compact(DEJA_ASSOCIE));
-      exigerEtatAnonyme(page);
-      expect(texte(page)).not.toContain(compact('Connexion en cours…'));
-      expect(estDesactive(bouton(page, 'Continuer avec Google')!)).toBe(false);
-      expect(ecritures).toEqual([]);
-      expect(await TestBed.inject(SOURCE_COMPTE).uidCourant()).toBe(UID);
-    });
-  }
-
-  for (const code of ['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled']) {
-    it(`critère 4 : given la fenêtre de connexion est ouverte, when je l'annule (${code}), then le compte reste anonyme sans message d'erreur`, async () => {
-      const { page, stabiliser, appels } = await ouvrir({ lier: async () => Promise.reject(erreur(code)) });
-
-      await toucher(page, 'Continuer avec Google', stabiliser);
-
-      expect(appels).toEqual(['google']);
-      exigerEtatAnonyme(page);
-      aucunMessage(page);
-      expect(texte(page)).not.toContain(compact('Connexion en cours…'));
-      expect(estDesactive(bouton(page, 'Continuer avec Apple')!)).toBe(false);
-      expect(estDesactive(bouton(page, 'Continuer avec Google')!)).toBe(false);
-    });
-  }
-
-  for (const [libelle, fournisseur] of [
-    ['Continuer avec Google', 'google'],
-    ['Continuer avec Apple', 'apple'],
-  ] as const) {
-    it(`critère 5 : given je n'ai pas de réseau, when je touche « ${libelle} », then « ${HORS_LIGNE} » s'affiche (role="status") et aucune fenêtre de connexion ne s'ouvre (${fournisseur})`, async () => {
-      const { page, stabiliser, appels } = await ouvrir();
-      simulerEnLigne(false);
-
-      await toucher(page, libelle, stabiliser);
-
-      const statut = page.querySelector('[role="status"]');
-      expect(statut, 'message role="status"').not.toBeNull();
-      expect(compact(statut!.textContent)).toBe(compact(HORS_LIGNE));
-      expect(appels, 'la fenêtre de connexion ne s\'ouvre pas').toEqual([]);
-      exigerEtatAnonyme(page);
-    });
-  }
-
-  it('critère 5 (suite) : given le réseau tombe pendant la connexion (auth/network-request-failed), when je touche « Continuer avec Google », then « Connecte-toi à internet pour te connecter. » s\'affiche et le compte reste anonyme', async () => {
-    const { page, stabiliser } = await ouvrir({ lier: async () => Promise.reject(erreur('auth/network-request-failed')) });
-
-    await toucher(page, 'Continuer avec Google', stabiliser);
-
-    expect(compact(page.querySelector('[role="status"]')?.textContent)).toBe(compact(HORS_LIGNE));
-    exigerEtatAnonyme(page);
   });
 
   it('critère 6 : given un utilisateur existe, when on lit users/{uid}, then il contient un champ plan (« free ») et aucun écran ne propose de fonctionnalité payante', async () => {

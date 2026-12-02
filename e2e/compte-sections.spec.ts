@@ -37,7 +37,7 @@ test("critère 1 : given un compte anonyme, when j'ouvre Compte depuis l'avatar,
   await expect(carte.getByRole('button', { name: /Continuer avec/ })).toHaveCount(0);
 
   await carte.getByRole('button', { name: 'Se connecter', exact: true }).click();
-  for (const choix of ['Continuer avec Apple', 'Continuer avec Google', 'Continuer avec l’e-mail']) {
+  for (const choix of ['Continuer avec l’e-mail']) {
     await expect(carte.getByRole('button', { name: choix })).toBeVisible();
   }
 });

@@ -10,20 +10,12 @@ import { ConseilChoixStore } from '../conseil/conseil-choix.store';
 import { PortailDirective } from '../../shared/portail/portail.directive';
 import { CHOIX_THEME, ThemeService } from '../../shared/theme.service';
 
-type MessageLiaison = 'deja-associe' | 'hors-ligne' | 'echec' | 'email-invalide' | 'mot-de-passe-court' | 'adresse-utilisee';
+type MessageLiaison = 'hors-ligne' | 'echec' | 'email-invalide' | 'mot-de-passe-court' | 'adresse-utilisee';
 
 const MOT_DE_PASSE_MIN = 6;
 const FORMAT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const ANNULATIONS = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled'];
-
-/** Le message à montrer pour une erreur de liaison ; `null` quand l'utilisateur a simplement fermé la fenêtre. */
-function messagePourErreur(code: string | undefined): MessageLiaison | null {
-  if (code === 'auth/credential-already-in-use' || code === 'auth/email-already-in-use') return 'deja-associe';
-  if (code === 'auth/network-request-failed') return 'hors-ligne';
-  if (code && ANNULATIONS.includes(code)) return null;
-  return 'echec';
-}
 
 /** Le message à montrer pour une erreur de liaison par e-mail (US 96). */
 function messagePourErreurEmail(code: string | undefined): MessageLiaison {
@@ -353,16 +345,6 @@ interface Reconnexion {
       color: var(--lr-primaire);
       font-weight: 700;
     }
-    .fournisseur.apple {
-      background: var(--lr-texte);
-      color: var(--lr-fond);
-      border: 1px solid var(--lr-texte);
-    }
-    .fournisseur.google {
-      background: var(--lr-surface);
-      color: var(--lr-texte);
-      border: 1px solid var(--lr-bordure);
-    }
     .fournisseur.email {
       background: var(--lr-surface);
       color: var(--lr-texte);
@@ -435,7 +417,7 @@ interface Reconnexion {
                   <p class="aide">Ta boîte et tes spots sont liés à ce compte.</p>
                 } @else if (lectureFaite()) {
                   <p class="nom">Compte anonyme</p>
-                  <p class="aide">Lie-le à Google, à Apple ou à ton e-mail pour garder ta boîte et tes spots si tu changes de téléphone.</p>
+                  <p class="aide">Lie-le à ton e-mail pour garder ta boîte et tes spots si tu changes de téléphone.</p>
                 } @else {
                   <span class="squelette court"></span>
                   <span class="squelette long"></span>
@@ -446,8 +428,6 @@ interface Reconnexion {
               @if (!connexionOuverte()) {
                 <button type="button" class="fournisseur connexion" [disabled]="enCours()" (click)="connexionOuverte.set(true)">Se connecter</button>
               } @else {
-                <button type="button" class="fournisseur apple" [disabled]="enCours()" (click)="lier('apple')">Continuer avec Apple</button>
-                <button type="button" class="fournisseur google" [disabled]="enCours()" (click)="lier('google')">Continuer avec Google</button>
                 @if (formulaireEmail()) {
                   <label class="champ">
                     <span class="libelle">E-mail</span>
@@ -486,9 +466,6 @@ interface Reconnexion {
                 }
               </div>
               @switch (message()) {
-                @case ('deja-associe') {
-                  <p class="erreur" role="alert">Ce compte est déjà associé à un autre profil Leurio.</p>
-                }
                 @case ('email-invalide') {
                   <p class="erreur" role="alert">Adresse e-mail invalide.</p>
                 }
@@ -697,7 +674,7 @@ export class ComptePage {
   protected readonly lectureFaite = signal(false);
   protected readonly enCours = signal(false);
   protected readonly message = signal<MessageLiaison | null>(null);
-  /** Faux tant que « Se connecter » n'a pas été touché : les choix Apple, Google et e-mail sont alors repliés. */
+  /** Faux tant que « Se connecter » n'a pas été touché : le choix e-mail est alors replié. */
   protected readonly connexionOuverte = signal(false);
   protected readonly formulaireEmail = signal(false);
   protected readonly email = signal('');
@@ -893,29 +870,6 @@ export class ComptePage {
       this.compteLie.set(await this.liaison.lierEmail(adresse, this.motDePasse()));
     } catch (erreur) {
       this.message.set(messagePourErreurEmail((erreur as { code?: string } | null)?.code));
-    } finally {
-      this.enCours.set(false);
-    }
-  }
-
-  protected async lier(fournisseur: 'google' | 'apple'): Promise<void> {
-    if (this.enCours()) return;
-    this.message.set(null);
-    if (navigator.onLine === false) {
-      this.message.set('hors-ligne');
-      return;
-    }
-    this.enCours.set(true);
-    try {
-      this.compteLie.set(await this.liaison.lier(fournisseur));
-    } catch (erreur) {
-      const code = (erreur as { code?: string } | null)?.code;
-      if (code === 'auth/provider-already-linked') {
-        // Le compte est déjà lié à ce fournisseur : on montre l'état lié au lieu d'une erreur.
-        this.compteLie.set(await this.liaison.compteLie().catch(() => null));
-      } else {
-        this.message.set(messagePourErreur(code));
-      }
     } finally {
       this.enCours.set(false);
     }

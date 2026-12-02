@@ -4,7 +4,7 @@
  *
  * Contrat du DOM (dans `ion-content` de l'écran Compte, hors natif) :
  *  - carte du haut : `section.carte` avec le titre « Compte anonyme » (ou « Connecté avec … »), la phrase d'aide et UN bouton « Se connecter » ;
- *    les trois choix « Continuer avec Apple », « … Google », « … l’e-mail » n'apparaissent qu'après avoir touché « Se connecter ».
+ *    le choix « Continuer avec l’e-mail » n'apparaît qu'après avoir touché « Se connecter ».
  *  - sections : un `h2` par section (« Réglages », « Informations », « Mes données »), puis ses lignes.
  *  - ligne : un `a` ou un `button` de classe `ligne` (le « .liste » est son conteneur) ; la ligne de danger porte aussi la classe `danger`
  *    et sa couleur calculée est `var(--lr-danger)` ; `min-height` calculé d'au moins 48px (maquette : 56px).
@@ -43,7 +43,7 @@ describe('US 300 : Compte, critère 1 (en-tête du compte anonyme)', () => {
 
     expect(carte, 'carte du compte (section.carte)').toBeTruthy();
     expect(compact(carte.textContent)).toContain(compact('Compte anonyme'));
-    expect(compact(carte.textContent)).toContain(compact('Lie-le à Google, à Apple ou à ton e-mail pour garder ta boîte et tes spots si tu changes de téléphone.'));
+    expect(compact(carte.textContent)).toContain(compact('Lie-le à ton e-mail pour garder ta boîte et tes spots si tu changes de téléphone.'));
     const bouton = Array.from(carte.querySelectorAll('button')).filter((b) => compact(b.textContent) === compact('Se connecter'));
     expect(bouton).toHaveLength(1);
     // La carte est tout en haut : avant la première section.
@@ -51,12 +51,12 @@ describe('US 300 : Compte, critère 1 (en-tête du compte anonyme)', () => {
     expect(carte.compareDocumentPosition(premiereSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('given un compte anonyme, when on touche « Se connecter », then les trois choix Apple, Google et e-mail se déplient (et ne sont pas visibles avant)', async () => {
+  it('given un compte anonyme, when on touche « Se connecter », then le choix e-mail se déplie (et n’est pas visible avant)', async () => {
     const { page, stabiliser } = await ouvrirCompte({ compteLie: null });
     const carte = () => contenu(page).querySelector('section.carte') as HTMLElement;
 
     expect(carte(), 'carte du compte (section.carte)').toBeTruthy();
-    for (const choix of ['Continuer avec Apple', 'Continuer avec Google', 'Continuer avec l’e-mail']) {
+    for (const choix of ['Continuer avec l’e-mail']) {
       expect(compact(carte().textContent), `${choix} avant`).not.toContain(compact(choix));
     }
     const bouton = Array.from(carte().querySelectorAll('button')).find((b) => compact(b.textContent) === compact('Se connecter'));
@@ -64,7 +64,7 @@ describe('US 300 : Compte, critère 1 (en-tête du compte anonyme)', () => {
     bouton!.click();
     await stabiliser();
 
-    for (const choix of ['Continuer avec Apple', 'Continuer avec Google', 'Continuer avec l’e-mail']) {
+    for (const choix of ['Continuer avec l’e-mail']) {
       expect(compact(carte().textContent), `${choix} après`).toContain(compact(choix));
     }
   });
