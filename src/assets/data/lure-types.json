@@ -655,5 +655,118 @@
       2,
       4
     ]
+  },
+  {
+    "id": "twister",
+    "nom": "Twister",
+    "article": "un",
+    "famille": "souples",
+    "especes": [
+      "PER",
+      "SAN",
+      "BRO",
+      "BBG"
+    ],
+    "techniques": [
+      "lineaire",
+      "tiree-relachee",
+      "verticale"
+    ],
+    "zoneNage": "mi-eau",
+    "interditFermetureBrochet": true,
+    "sources": [
+      "Fiche ajoutée à la demande du propriétaire (catalogue des types de leurres) ; espèces, animations et zone de nage proposées d'après les usages courants, non relues en ligne ; à confirmer par le propriétaire",
+      "Légifrance, Code de l'environnement, article R436-33 (leurres artificiels susceptibles de capturer le brochet interdits en 2e catégorie pendant la fermeture du brochet ; non relu en ligne pendant l'US 43) ; décision du propriétaire (US 43) : types à carnassier interdits, à vérifier dans l'arrêté de ton département",
+      "Gamme de taille (ou de poids) : gammes courantes des catalogues de leurres, non relues en ligne ; à confirmer par le propriétaire",
+      "Famille : regroupement des familles de lure-families.json (US 100), non relu en ligne"
+    ],
+    "dateVerif": "2026-12-08",
+    "tailleCm": [
+      5,
+      10
+    ]
+  },
+  {
+    "id": "buzzbait",
+    "nom": "Buzzbait",
+    "article": "un",
+    "famille": "surface",
+    "faibleLumiere": true,
+    "especes": [
+      "BBG",
+      "BRO"
+    ],
+    "techniques": [
+      "lineaire"
+    ],
+    "zoneNage": "surface",
+    "interditFermetureBrochet": true,
+    "sources": [
+      "Fiche ajoutée à la demande du propriétaire (catalogue des types de leurres) ; espèces, animations et zone de nage proposées d'après les usages courants, non relues en ligne ; à confirmer par le propriétaire",
+      "Légifrance, Code de l'environnement, article R436-33 (leurres artificiels susceptibles de capturer le brochet interdits en 2e catégorie pendant la fermeture du brochet ; non relu en ligne pendant l'US 43) ; décision du propriétaire (US 43) : types à carnassier interdits, à vérifier dans l'arrêté de ton département",
+      "Gamme de taille (ou de poids) : gammes courantes des catalogues de leurres, non relues en ligne ; à confirmer par le propriétaire",
+      "Famille : regroupement des familles de lure-families.json (US 100), non relu en ligne"
+    ],
+    "dateVerif": "2026-12-08",
+    "poidsG": [
+      7,
+      21
+    ]
+  },
+  {
+    "id": "prop-bait",
+    "nom": "Leurre à hélices",
+    "article": "un",
+    "famille": "surface",
+    "faibleLumiere": true,
+    "especes": [
+      "BBG",
+      "CHE",
+      "ASP"
+    ],
+    "techniques": [
+      "stop-and-go",
+      "twitching"
+    ],
+    "zoneNage": "surface",
+    "interditFermetureBrochet": true,
+    "sources": [
+      "Fiche ajoutée à la demande du propriétaire (catalogue des types de leurres) ; espèces, animations et zone de nage proposées d'après les usages courants, non relues en ligne ; à confirmer par le propriétaire",
+      "Légifrance, Code de l'environnement, article R436-33 (leurres artificiels susceptibles de capturer le brochet interdits en 2e catégorie pendant la fermeture du brochet ; non relu en ligne pendant l'US 43) ; décision du propriétaire (US 43) : types à carnassier interdits, à vérifier dans l'arrêté de ton département",
+      "Gamme de taille (ou de poids) : gammes courantes des catalogues de leurres, non relues en ligne ; à confirmer par le propriétaire",
+      "Famille : regroupement des familles de lure-families.json (US 100), non relu en ligne"
+    ],
+    "dateVerif": "2026-12-08",
+    "tailleCm": [
+      7,
+      12
+    ]
+  },
+  {
+    "id": "glide-bait",
+    "nom": "Glide bait",
+    "article": "un",
+    "famille": "durs",
+    "especes": [
+      "BRO",
+      "BBG"
+    ],
+    "techniques": [
+      "lineaire",
+      "stop-and-go"
+    ],
+    "zoneNage": "mi-eau",
+    "interditFermetureBrochet": true,
+    "sources": [
+      "Fiche ajoutée à la demande du propriétaire (catalogue des types de leurres) ; espèces, animations et zone de nage proposées d'après les usages courants, non relues en ligne ; à confirmer par le propriétaire",
+      "Légifrance, Code de l'environnement, article R436-33 (leurres artificiels susceptibles de capturer le brochet interdits en 2e catégorie pendant la fermeture du brochet ; non relu en ligne pendant l'US 43) ; décision du propriétaire (US 43) : types à carnassier interdits, à vérifier dans l'arrêté de ton département",
+      "Gamme de taille (ou de poids) : gammes courantes des catalogues de leurres, non relues en ligne ; à confirmer par le propriétaire",
+      "Famille : regroupement des familles de lure-families.json (US 100), non relu en ligne"
+    ],
+    "dateVerif": "2026-12-08",
+    "tailleCm": [
+      12,
+      20
+    ]
   }
 ]
