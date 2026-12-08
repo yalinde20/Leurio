@@ -7,7 +7,7 @@ import { ROOT, run } from '../helpers/run.mjs';
 import { creerDossierDonnees, supprimerDossierDonnees } from '../helpers/dossier-donnees.mjs';
 
 const lire = (f) => JSON.parse(readFileSync(join(ROOT, f), 'utf8'));
-const SURFACE = ['stickbait', 'popper', 'frog', 'insecte-surface'];
+const SURFACE = ['stickbait', 'popper', 'frog', 'insecte-surface', 'buzzbait', 'prop-bait'];
 
 /** Copie du contenu réel dans un dossier temporaire, modifié par `mutate(fichiers)`, puis validé. */
 function valider(mutate) {
