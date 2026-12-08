@@ -13,7 +13,7 @@ const texte = (v) => typeof v === 'string' && v.trim().length > 0;
 const ZONES = ['surface', 'mi-eau', 'fond'];
 
 function exigeVingtaine(liste) {
-  assert.ok(liste.length >= 18 && liste.length <= 22, `18 à 22 types attendus, ${liste.length} trouvé(s)`);
+  assert.ok(liste.length >= 18 && liste.length <= 26, `18 à 26 types attendus, ${liste.length} trouvé(s)`);
 }
 
 test('critère 2 : given chaque type de leurre, when on le lit, then il cite au moins une espèce de species.json et une animation de techniques.json, et porte une zone de nage, interditFermetureBrochet, des sources et une dateVerif', () => {

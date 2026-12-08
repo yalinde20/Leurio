@@ -23,9 +23,9 @@ function valider(mutate) {
 }
 
 const FAMILLES = {
-  souples: ['shad', 'ver-finesse', 'creature', 'swimbait', 'shad-silure', 'micro-leurre-souple'],
-  durs: ['crankbait', 'jerkbait-minnow', 'lipless', 'micro-crankbait'],
-  surface: ['stickbait', 'popper', 'frog', 'insecte-surface'],
+  souples: ['shad', 'ver-finesse', 'creature', 'swimbait', 'shad-silure', 'micro-leurre-souple', 'twister'],
+  durs: ['crankbait', 'jerkbait-minnow', 'lipless', 'micro-crankbait', 'glide-bait'],
+  surface: ['stickbait', 'popper', 'frog', 'insecte-surface', 'buzzbait', 'prop-bait'],
   metalliques: ['cuillere-tournante', 'cuillere-ondulante', 'micro-cuillere', 'tailspinner', 'jig-metal'],
   'a-jupe': ['jig', 'spinnerbait', 'chatterbait'],
 };
@@ -35,6 +35,7 @@ const ORDRE_TYPES = [
   'shad', 'ver-finesse', 'creature', 'jig', 'spinnerbait', 'chatterbait', 'cuillere-tournante', 'cuillere-ondulante', 'crankbait',
   'jerkbait-minnow', 'lipless', 'stickbait', 'popper', 'frog', 'swimbait', 'tailspinner', 'jig-metal', 'shad-silure',
   'micro-leurre-souple', 'micro-cuillere', 'micro-crankbait', 'insecte-surface',
+  'twister', 'buzzbait', 'prop-bait', 'glide-bait',
 ];
 
 test('US 100 contenu : given lure-types.json, when on lit les types, then chacun a une `famille` texte non vide', () => {
