@@ -17,6 +17,7 @@ Une story qui modifie la vue le dit dans ses notes : « Maquette HTML à valider
 
 ## La validation
 
-- La maquette est montrée au propriétaire par un lien qu'il peut ouvrir depuis son téléphone, puis la question est posée avec `ask_user` : valider, ou dire quoi changer.
+- La maquette est **toujours publiée comme artifact** (outil `Artifact`, action `publish`), jamais seulement comme lien GitHub : on prépare une copie du fichier hors du dépôt (sans `<!doctype>`, `<html>`, `<head>` ni `<body>`, avec un `<title>` et des tokens de page clair/sombre), on la publie, et le lien de l'artifact est celui donné au propriétaire (il l'ouvre depuis son téléphone). Une révision republie le **même artifact** (même fichier, même URL). Le fichier du dépôt reste la source ; le lien GitHub n'est qu'un repli si l'outil `Artifact` est vraiment indisponible, et on le dit.
+- Le lien de l'artifact est donné avec `ask_user` : valider, ou dire quoi changer.
 - Tant qu'il demande des changements, on corrige la maquette et on repose la question.
 - Une fois validée, elle est la référence de la story : les tests, le code et la revue s'y conforment. Un écart nécessaire pendant le développement est soumis au propriétaire avant d'être fait.
