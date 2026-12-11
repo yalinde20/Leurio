@@ -9,6 +9,7 @@ import { AstroService } from '../../core/data/astro.service';
 import { CatalogService, Espece, FamilleLeurre, Federation, TypeLeurre } from '../../core/data/catalog.service';
 import { ConditionsService, ReleveActuel } from '../../core/data/conditions.service';
 import { FeedbackService } from '../../core/data/feedback.service';
+import { PresenceEspecesProvider, ResultatPresenceEspeces } from '../../core/data/presence-especes-provider';
 import { LieuDemandeService } from '../../core/data/lieu-demande.service';
 import { MesureAudienceService } from '../../core/data/mesure-audience.service';
 import { OnboardingStore } from '../../core/data/onboarding.store';
@@ -36,7 +37,7 @@ import {
 } from './conditions-format';
 import { ConseilChoixStore, MomentChoisi, SortiePrete } from './conseil-choix.store';
 import { ConseilDetailStore } from './conseil-detail.store';
-import { detailDuConseil, formaterTaille, LigneBoite, libelleTaille, lireTempSaisie } from './conseil-format';
+import { detailDuConseil, formaterDateObservations, formaterTaille, LigneBoite, libelleTaille, lireTempSaisie } from './conseil-format';
 import { AvisDonne, CoupRiviere, DemandeDetail, RiviereEnCoupeComponent, VueRiviere, ZoneNage } from './riviere-en-coupe.component';
 import { FeuilleConseilComponent } from './feuille-conseil.component';
 import { ChoixEspece, EspeceFeuilleComponent } from './espece-feuille.component';
@@ -756,6 +757,8 @@ addIcons({ bagHandleOutline, briefcaseOutline, checkmarkOutline, locationOutline
       <app-espece-feuille
         [choix]="choixEspeces()"
         [choisie]="espece()?.code ?? null"
+        [mention]="mentionPresence()"
+        [mentionAlerte]="presence()?.statut === 'indisponible'"
         (choisir)="choisirEspece($event)"
         (annuler)="fermerChoixEspece()"
       />
@@ -777,6 +780,7 @@ export class ConseilPage implements OnInit {
   private readonly unites = inject(UnitesService);
   private readonly router = inject(Router);
   private readonly lieuDemande = inject(LieuDemandeService);
+  private readonly presenceEspeces = inject(PresenceEspecesProvider, { optional: true });
   private readonly feedback = inject(FeedbackService);
   private readonly sortie = inject(SortieService);
   private readonly choix = inject(ConseilChoixStore);
@@ -880,6 +884,18 @@ export class ConseilPage implements OnInit {
   protected readonly espece = this.choix.espece;
   protected readonly choixOuvert = signal(false);
   protected readonly choixEspeces = signal<ChoixEspece[]>([]);
+  /** Présence des espèces près du lieu (US 72) : `'chargement'` pendant la requête, `null` sans lieu connu. */
+  protected readonly presence = signal<ResultatPresenceEspeces | { statut: 'chargement' } | null>(null);
+  protected readonly mentionPresence = computed(() => {
+    const presence = this.presence();
+    if (presence === null) return null;
+    if (presence.statut === 'chargement') return 'Recherche des espèces observées…';
+    if (presence.statut === 'indisponible') return "Hub'Eau ne répond pas : présence non vérifiée.";
+    if (presence.enCache) return `Hors ligne : observations du ${formaterDateObservations(new Date(presence.obtenuesA))}.`;
+    return `Observations près de « ${this.nomLieu()} ».`;
+  });
+  /** Numéro de la dernière demande de présence : une réponse plus ancienne est ignorée. */
+  private demandePresence = 0;
   private readonly bouton = viewChild.required<ElementRef<HTMLElement>>('boutonEspece');
   /** Les fiches du contenu, lues au chargement d'un moment (bandeau « Toutes les espèces ») et à l'ouverture du choix. */
   protected readonly especes = signal<Espece[]>([]);
@@ -928,12 +944,45 @@ export class ConseilPage implements OnInit {
     } catch {
       // Sans contenu, la liste ne propose que « Toutes les espèces ».
     }
+    this.especes.set(especes);
+    this.presence.set(this.lieu && this.presenceEspeces ? { statut: 'chargement' } : null);
+    this.construireChoix();
+    this.choixOuvert.set(true);
+    void this.chargerPresence();
+  }
+
+  /** Les lignes de la feuille, dans l'ordre du contenu, avec le repère de présence quand on le connaît. */
+  private construireChoix(): void {
+    const presence = this.presence();
+    const repere = (code: string): ChoixEspece['repere'] => {
+      if (presence?.statut === 'indisponible') return 'non-verifie';
+      if (presence?.statut === 'observees' && presence.codes.includes(code)) return 'observe';
+      return undefined;
+    };
     this.choixEspeces.set([
       { code: null, nom: TOUTES },
-      ...especes.map((e) => ({ code: e.code, nom: e.nom })),
+      ...this.especes().map((e) => {
+        const r = repere(e.code);
+        return r ? { code: e.code, nom: e.nom, repere: r } : { code: e.code, nom: e.nom };
+      }),
     ]);
-    this.choixOuvert.set(true);
-    this.especes.set(especes);
+  }
+
+  /** Demande les espèces observées près du lieu affiché ; une panne donne « présence non vérifiée », jamais une erreur. */
+  private async chargerPresence(): Promise<void> {
+    const lieu = this.lieu;
+    // Sans fournisseur (page créée hors de l'app) ou sans lieu : aucun repère, aucune mention.
+    if (!lieu || !this.presenceEspeces) return;
+    const numero = ++this.demandePresence;
+    let resultat: ResultatPresenceEspeces;
+    try {
+      resultat = await this.presenceEspeces.observees({ latitude: lieu.latitude, longitude: lieu.longitude });
+    } catch {
+      resultat = { statut: 'indisponible' };
+    }
+    if (this.detruit || numero !== this.demandePresence) return;
+    this.presence.set(resultat);
+    this.construireChoix();
   }
 
   /** Sans contenu des espèces (panne, double sans `especes`), le bandeau n'a simplement pas d'alerte d'espèce. */

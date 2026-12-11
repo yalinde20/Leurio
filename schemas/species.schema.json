@@ -13,6 +13,7 @@
       "tailleMinCm",
       "fermetureAvecBrochet",
       "verifDepartementPrintemps",
+      "codesSandre",
       "sources",
       "dateVerif"
     ],
@@ -97,6 +98,17 @@
       "fermetureNationale2e": {
         "type": "boolean",
         "description": "Vrai quand la fermeture de l'espèce est la règle nationale de la 2e catégorie, déjà affichée par la ligne de fermeture du bandeau : pas d'avertissement « probablement fermé » en plus."
+      },
+      "codesSandre": {
+        "type": "array",
+        "description": "Codes du référentiel Sandre de l'espèce (champ code_alternatif_taxon des observations de Hub'Eau, API État piscicole).",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
       },
       "sources": {
         "type": "array",

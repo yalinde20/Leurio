@@ -11,6 +11,8 @@ import { FEATURE_FLAGS } from './core/firebase/feature-flags';
 import { GestionnaireErreurs } from './core/firebase/gestionnaire-erreurs';
 import { BUILD_APP, initialiserPlantages, PLANTAGES, VERSION_APP } from './core/firebase/plantages';
 import { OpenMeteoService } from './core/data/open-meteo.service';
+import { HubeauPoissonService } from './core/data/hubeau-poisson.service';
+import { PresenceEspecesProvider } from './core/data/presence-especes-provider';
 import { WeatherProvider } from './core/data/weather-provider';
 import { ThemeService } from './shared/theme.service';
 
@@ -22,6 +24,8 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes),
     // La météo du moment vient de WeatherProvider ; le service derrière se change ici seulement (PLAN §4).
     { provide: WeatherProvider, useClass: OpenMeteoService },
+    // Les espèces observées près du lieu viennent de PresenceEspecesProvider ; le service derrière se change ici seulement (PLAN §4).
+    { provide: PresenceEspecesProvider, useClass: HubeauPoissonService },
     // Applique le thème choisi dès le démarrage.
     provideAppInitializer(() => {
       inject(ThemeService);

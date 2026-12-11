@@ -4,6 +4,8 @@ import { AfterViewInit, Component, ElementRef, input, output, viewChild } from '
 export interface ChoixEspece {
   code: string | null;
   nom: string;
+  /** Repère de présence (US 72) : `observe` = « observé près de toi », `non-verifie` = « Présence non vérifiée ». Rien pour « Toutes les espèces ». */
+  repere?: 'observe' | 'non-verifie';
 }
 
 /**
@@ -61,6 +63,39 @@ export interface ChoixEspece {
       font-size: 17px;
       text-align: left;
     }
+    .nom {
+      flex: 1;
+    }
+    .repere {
+      margin-left: 8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--lr-sable);
+      color: var(--lr-primaire);
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .repere.neutre {
+      padding: 0;
+      background: transparent;
+      color: var(--lr-texte-secondaire);
+      font-weight: 500;
+    }
+    .coche {
+      min-width: 20px;
+      margin-left: 8px;
+      text-align: right;
+    }
+    .mention {
+      margin: 0 0 8px;
+      color: var(--lr-texte-secondaire);
+      font-size: 14px;
+    }
+    .mention.alerte {
+      color: var(--lr-danger);
+      font-weight: 600;
+    }
     .option:first-child {
       border-top: none;
     }
@@ -88,6 +123,9 @@ export interface ChoixEspece {
     <div #dialogue tabindex="-1" class="feuille" role="dialog" aria-modal="true" aria-labelledby="titre-espece">
       <div class="poignee"></div>
       <h2 id="titre-espece">Espèce visée</h2>
+      @if (mention(); as texte) {
+        <p class="mention" [class.alerte]="mentionAlerte()">{{ texte }}</p>
+      }
       <div role="radiogroup" aria-labelledby="titre-espece">
         @for (choix of choix(); track choix.code) {
           <button
@@ -97,8 +135,13 @@ export interface ChoixEspece {
             [attr.aria-checked]="choix.code === choisie()"
             (click)="choisir.emit(choix.code)"
           >
-            <span>{{ choix.nom }}</span>
-            <span aria-hidden="true">{{ choix.code === choisie() ? '✓' : '' }}</span>
+            <span class="nom">{{ choix.nom }}</span>
+            @if (choix.repere === 'observe') {
+              <span class="repere">observé près de toi</span>
+            } @else if (choix.repere === 'non-verifie') {
+              <span class="repere neutre">Présence non vérifiée</span>
+            }
+            <span class="coche" aria-hidden="true">{{ choix.code === choisie() ? '✓' : '' }}</span>
           </button>
         }
       </div>
@@ -110,6 +153,9 @@ export class EspeceFeuilleComponent implements AfterViewInit {
   readonly choix = input.required<ChoixEspece[]>();
   /** Code de l'espèce choisie, `null` pour « Toutes les espèces ». */
   readonly choisie = input<string | null>(null);
+  /** Mention sous le titre : d'où viennent les observations (US 72). */
+  readonly mention = input<string | null>(null);
+  readonly mentionAlerte = input(false);
   readonly choisir = output<string | null>();
   readonly annuler = output<void>();
 

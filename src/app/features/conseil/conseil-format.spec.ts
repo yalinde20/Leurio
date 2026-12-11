@@ -236,3 +236,11 @@ describe('la fiche du combo (US 297)', () => {
     ).toBe('Trajectoire : 1, lance ; 2, laisse couler');
   });
 });
+
+describe('formaterDateObservations (US 72)', () => {
+  it('given un instant UTC, when on le formate, then la date et l\'heure de Paris sont rendues avec l\'année', async () => {
+    const { formaterDateObservations } = await import('./conseil-format');
+    expect(formaterDateObservations(new Date('2026-10-27T17:00:00.000Z'))).toBe('27/10/2026 à 18 h');
+    expect(formaterDateObservations(new Date('2026-12-01T08:30:00.000Z'))).toBe('01/12/2026 à 9 h 30');
+  });
+});

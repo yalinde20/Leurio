@@ -144,3 +144,19 @@ export function ligneDeLaBoite(correspondance: Correspondance, contenu: { types:
     texte: formaterLeurreDeBoite(correspondance.leurre, contenu.types, unites),
   };
 }
+
+/** « 27/10/2026 à 18 h » (ou « à 18 h 30 »), à l'heure de Paris : la date des observations gardées hors ligne (US 72). */
+export function formaterDateObservations(date: Date): string {
+  const parties = new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Europe/Paris',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const valeur = (type: string) => parties.find((p) => p.type === type)?.value ?? '';
+  const minutes = valeur('minute');
+  return `${valeur('day')}/${valeur('month')}/${valeur('year')} à ${Number(valeur('hour'))} h${minutes === '00' ? '' : ` ${minutes}`}`;
+}

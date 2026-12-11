@@ -23,6 +23,8 @@ export interface Espece extends Fiche {
   verifDepartementPrintemps: boolean;
   /** Sa fermeture est la règle nationale de 2e catégorie, déjà affichée par la ligne de fermeture du bandeau (pas d'avertissement « probablement fermé »). */
   fermetureNationale2e?: boolean;
+  /** Codes du référentiel Sandre de l'espèce, tels que Hub'Eau les donne aux observations (US 72). */
+  codesSandre?: string[];
 }
 
 /** Le schéma des types de leurres est ouvert : d'autres champs de contenu sont permis. */
