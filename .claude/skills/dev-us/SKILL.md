@@ -42,7 +42,7 @@ Check out the branch: `git fetch origin`, then `git checkout <branchName>` when 
 If the story changes a view (a screen, a displayed component, a text, a style, a visible state), follow `.claude/rules/maquettes.md`; when in doubt, it does. Otherwise skip to step 4.
 
 1. Write the HTML mockup at `docs/maquettes/us-<issue-number>-<slug>.html`, commit it (`docs: maquette …`) and push the branch.
-2. Make it viewable from a phone: publish it with the Artifact tool when this session has it and give its link; otherwise give the GitHub link of the file on the branch and say it is to be downloaded and opened in a browser.
+2. Make it viewable from a phone: always publish it as an artifact with the Artifact tool (see `.claude/rules/maquettes.md`) and give its link; republish the same artifact on each revision. Only if the tool is truly unavailable, give the GitHub link of the file on the branch and say it is to be downloaded and opened in a browser.
 3. Call `ask_user` with the link, the states the mockup shows, and the question: validate it, or say what to change. Wait with `get_answer`.
 4. If changes are asked, revise the mockup, commit, push, republish and ask again. Repeat until it is validated.
 
