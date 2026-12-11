@@ -76,7 +76,7 @@ jobs:
             echo "::error::Ce commit n'est pas sur main : rien n'est envoyé aux testeurs."
             exit 1
           fi
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
