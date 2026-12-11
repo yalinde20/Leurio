@@ -37,7 +37,8 @@ describe('species.json : codes Sandre des espèces (US 72)', () => {
 
   it('critère 1 : given une fiche sans codesSandre, when on la valide avec le schéma, then elle est refusée', () => {
     const validate = validateur();
-    const { codesSandre: _retire, ...sans } = FICHES[0] as Fiche & { codesSandre?: unknown };
+    const sans: Record<string, unknown> = { ...FICHES[0] };
+    delete sans['codesSandre'];
     expect(validate([sans])).toBe(false);
     expect(JSON.stringify(validate.errors)).toContain('codesSandre');
   });

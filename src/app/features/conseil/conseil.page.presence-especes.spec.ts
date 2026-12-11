@@ -102,7 +102,7 @@ type Env = Awaited<ReturnType<typeof afficher>>;
 
 afterEach(() => vi.useRealTimers());
 
-const compact = (texte: string | null | undefined): string => (texte ?? '').replace(/[\s  ]/g, '');
+const compact = (texte: string | null | undefined): string => (texte ?? '').replace(/[\s\u00a0\u202f]/g, '');
 const feuille = (page: HTMLElement): HTMLElement | null => page.querySelector<HTMLElement>('app-espece-feuille [role="dialog"]');
 const lignes = (page: HTMLElement): HTMLElement[] => [...(feuille(page)?.querySelectorAll<HTMLElement>('[role="radiogroup"] [role="radio"]') ?? [])];
 const ligne = (page: HTMLElement, nom: string): HTMLElement => {

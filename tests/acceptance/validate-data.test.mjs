@@ -15,7 +15,7 @@ const uid = `${process.pid}-${Date.now()}`;
 
 const base = () => ({
   'species.json': [{
-    code: 'SAN', nom: 'Sandre',
+    code: 'SAN', nom: 'Sandre', codesSandre: ['SAN'],
     tempEauC: { active: [12, 22], ralentie: [6, 12], quasiNulle: [0, 6] },
     postes: ['bordure', 'herbier'], proies: ['gardon'],
     tailleMinCm: 50, fermetureAvecBrochet: true, fermetureSpecifique: null, verifDepartementPrintemps: false,

@@ -13,7 +13,7 @@ const DATE = '2026-10-28';
 // ---------- jeu de données conforme à plusieurs entrées, propre à ces tests ----------
 
 const espece = (code, nom) => ({
-  code, nom,
+  code, nom, codesSandre: [code],
   tempEauC: { active: [12, 22], ralentie: [6, 12], quasiNulle: [0, 6] },
   postes: ['bordure'], proies: ['gardon'],
   tailleMinCm: 50, fermetureAvecBrochet: true, fermetureSpecifique: null, verifDepartementPrintemps: false,
