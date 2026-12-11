@@ -37,7 +37,7 @@
     "@capacitor/filesystem": "^8.1.5",
     "@capacitor/geolocation": "^8.2.4",
     "@capacitor/ios": "^8.6.0",
-    "@capacitor/share": "^8.0.3",
+    "@capacitor/share": "^9.0.2",
     "@ionic/angular": "^9.0.10",
     "firebase": "^13.1.0",
     "ionicons": "^8.1.0",
