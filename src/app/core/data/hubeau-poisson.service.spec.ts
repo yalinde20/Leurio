@@ -203,3 +203,36 @@ describe('HubeauPoissonService : espèces observées près du lieu (US 72)', () 
     expect(await configurer().service.observees(ANGERS)).toEqual({ statut: 'indisponible' });
   });
 });
+
+describe('HubeauPoissonService : réponses paginées et mémoire de session (US 72)', () => {
+  const page = (suivante: boolean, ...codes: string[]) => ({ ...lignes(...codes), count: 8527, next: suivante ? 'https://hubeau.eaufrance.fr/api/v1/etat_piscicole/observations?page=2' : null });
+
+  it('critère 1 : given une réponse dont count dépasse les lignes reçues (next présent), when l\'espèce rare est sur la page 2, then elle est marquée observée', async () => {
+    const { service, http } = installer();
+    const resultat = service.observees(ANGERS);
+    const premiere = await requeteHubeau(http);
+    expect(premiere.request.params.get('page')).toBe('1');
+    premiere.flush(page(true, 'X01', 'X01'));
+    const seconde = await requeteHubeau(http);
+    expect(seconde.request.params.get('page')).toBe('2');
+    seconde.flush(page(false, 'X03'));
+    expect(await resultat).toMatchObject({ statut: 'observees', codes: ['BRO', 'BBG'], enCache: false });
+  });
+
+  it('critère 3 : given que la page 2 échoue, when on demande, then la réponse est « indisponible » et non une réponse partielle', async () => {
+    const { service, http } = installer();
+    const resultat = service.observees(ANGERS);
+    (await requeteHubeau(http)).flush(page(true, 'X01'));
+    (await requeteHubeau(http)).flush('panne', { status: 500, statusText: 'Server Error' });
+    expect(await resultat).toEqual({ statut: 'indisponible' });
+  });
+
+  it('given une réponse déjà obtenue pour ce lieu pendant la session, when on redemande en ligne, then Hub\'Eau n\'est pas rappelé', async () => {
+    const { service, http } = installer();
+    const r1 = service.observees(ANGERS);
+    (await requeteHubeau(http)).flush(lignes('X01'));
+    const premiere = await r1;
+    expect(await service.observees(ANGERS)).toEqual(premiere);
+    http.expectNone(estPoisson);
+  });
+});

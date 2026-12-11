@@ -9,8 +9,10 @@ import { Lieu } from './weather-provider';
 const URL_OBSERVATIONS = 'https://hubeau.eaufrance.fr/api/v1/etat_piscicole/observations';
 /** Rayon de recherche autour du lieu, en km. */
 const DISTANCE_KM = 10;
-/** Nombre maximal de lignes demandées : une ligne par lot observé, seul le code du taxon est demandé. */
-const TAILLE_MAX = 5000;
+/** Lignes par page : une ligne par lot observé, seul le code du taxon est demandé. */
+const TAILLE_PAGE = 5000;
+/** Garde-fou : Hub'Eau limite la profondeur de pagination ; au-delà, on dit « indisponible » plutôt que de répondre à moitié. */
+const PAGES_MAX = 4;
 /** Au-delà, la requête est abandonnée : un réseau faible ne bloque jamais le conseil (PLAN §4). */
 const DELAI_MAX_MS = 10_000;
 
@@ -43,6 +45,8 @@ export class HubeauPoissonService extends PresenceEspecesProvider {
   private readonly http = inject(HttpClient);
   private readonly catalogue = inject(CatalogService);
   private readonly indexedDb = inject(INDEXED_DB);
+  /** Dernière réponse obtenue en ligne par lieu, pour la durée de la session. */
+  private readonly memoire = new Map<string, ResultatPresenceEspeces>();
 
   async observees(lieu: Lieu): Promise<ResultatPresenceEspeces> {
     // La date est celle de la demande : la réponse décrit les observations connues à cet instant.
@@ -51,8 +55,31 @@ export class HubeauPoissonService extends PresenceEspecesProvider {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         return await this.depuisLeCache(lieu);
       }
+      // Déjà obtenue pendant cette session : pas de nouvel appel à chaque ouverture du choix de l'espèce.
+      const connue = this.memoire.get(cleDuLieu(lieu));
+      if (connue) return connue;
       const especes = await this.catalogue.especes();
       const codesSandre = especes.flatMap((e) => e.codesSandre ?? []);
+      const observes = await this.lireObservations(lieu, codesSandre);
+      if (observes === null) return { statut: 'indisponible' };
+      const codes = especes.filter((e) => (e.codesSandre ?? []).some((c) => observes.has(c))).map((e) => e.code);
+      await this.ecrire(lieu, { codes, obtenuesA });
+      const resultat: ResultatPresenceEspeces = { statut: 'observees', codes, obtenuesA, enCache: false };
+      this.memoire.set(cleDuLieu(lieu), resultat);
+      return resultat;
+    } catch {
+      return { statut: 'indisponible' };
+    }
+  }
+
+  /**
+   * Les codes observés, en lisant toutes les pages tant que Hub'Eau en annonce une suivante (une ligne par lot observé :
+   * une seule page peut ne pas contenir une espèce rare). `null` si une page échoue, est illisible ou si les pages sont trop nombreuses :
+   * jamais de réponse partielle présentée comme complète.
+   */
+  private async lireObservations(lieu: Lieu, codesSandre: string[]): Promise<Set<string> | null> {
+    const observes = new Set<string>();
+    for (let page = 1; page <= PAGES_MAX; page++) {
       const reponse = await firstValueFrom(
         this.http
           .get<unknown>(URL_OBSERVATIONS, {
@@ -62,19 +89,19 @@ export class HubeauPoissonService extends PresenceEspecesProvider {
               distance: DISTANCE_KM,
               code_alternatif_taxon: codesSandre.join(','),
               fields: 'code_alternatif_taxon',
-              size: TAILLE_MAX,
+              size: TAILLE_PAGE,
+              page,
             },
           })
           .pipe(timeout(DELAI_MAX_MS)),
       );
-      const observes = lireCodes(reponse);
-      if (observes === null) return { statut: 'indisponible' };
-      const codes = especes.filter((e) => (e.codesSandre ?? []).some((c) => observes.has(c))).map((e) => e.code);
-      await this.ecrire(lieu, { codes, obtenuesA });
-      return { statut: 'observees', codes, obtenuesA, enCache: false };
-    } catch {
-      return { statut: 'indisponible' };
+      const codes = lireCodes(reponse);
+      if (codes === null) return null;
+      codes.forEach((c) => observes.add(c));
+      const suivante = (reponse as { next?: unknown }).next;
+      if (typeof suivante !== 'string' || suivante === '') return observes;
     }
+    return null;
   }
 
   private async depuisLeCache(lieu: Lieu): Promise<ResultatPresenceEspeces> {
