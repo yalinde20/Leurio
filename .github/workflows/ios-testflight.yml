@@ -48,7 +48,7 @@ jobs:
       # Lancement manuel : la balise choisie dans « Use workflow from », sinon version 0.0.0.
       TAG: ${{ inputs.tag || github.event.release.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           # Historique complet : balises (version d'un lancement manuel) et vérification « depuis main ».
           fetch-depth: 0
