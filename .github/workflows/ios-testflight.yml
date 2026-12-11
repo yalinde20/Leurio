@@ -182,7 +182,7 @@ jobs:
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Leurio.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export"
           cp "$RUNNER_TEMP/export/App.ipa" "$RUNNER_TEMP/Leurio.ipa"
       - name: .ipa en artefact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: leurio-release-ipa
           path: ${{ runner.temp }}/Leurio.ipa
