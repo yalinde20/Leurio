@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.65.0](https://github.com/yalinde20/Leurio/compare/v1.64.0...v1.65.0) (2026-12-11)
+
+
+### Features
+
+* add .github/dependabot.yml (Cockpit) ([98775a2](https://github.com/yalinde20/Leurio/commit/98775a2beb7c8b0ec0aecc1f6338ba0b1906fa3f))
+* **contenu:** ajoute les types twister, buzzbait, leurre à hélices et glide bait ([9eb287f](https://github.com/yalinde20/Leurio/commit/9eb287fe7a6bc24b8bcf66ebcd2f36c78f8fdbd8))
+* **contenu:** ajoute les types twister, buzzbait, leurre à hélices et glide bait ([c11ca09](https://github.com/yalinde20/Leurio/commit/c11ca09531ae9595145876ddb904088803f7737e))
+* US 72 espèces observées près du spot ([d78316c](https://github.com/yalinde20/Leurio/commit/d78316c043610e8b5cfa3af1376591e66d86f943))
+
+
+### Bug Fixes
+
+* US 72 pagination des observations et mémoire de session ([f9c7661](https://github.com/yalinde20/Leurio/commit/f9c7661eb961d07d069bff21a8b9bc5ea14d4ad5))
+
 ## [1.64.0](https://github.com/yalinde20/Leurio/compare/v1.63.0...v1.64.0) (2026-12-01)
 
 
