@@ -54,7 +54,7 @@ Leurio répond à la question « **quel leurre, quelle animation, maintenant, ic
 5. **Compte** : connexion Google ou e-mail, ou mode anonyme converti plus tard en compte. Suppression du compte et export des données depuis l'app.
 
 **Hors MVP, dans l'ordre conseillé** :
-1. carnet de prises avec conditions enregistrées automatiquement ;
+1. carnet de prises avec conditions enregistrées automatiquement (en cours : US 331 et 332), puis partage anonyme des prises et des 👍 / 👎 avec consentement (US 333) et recalcul des poids du moteur à partir de ces retours (US 334), voir §4, §7 et §8 (amendement du 14/12/2026) ;
 2. bibliothèque complète des leurres et animations ;
 3. Hub'Eau Poisson (espèces présentes près de toi) ;
 4. notifications du type « conditions top sur ton spot demain » ;
@@ -72,12 +72,13 @@ Leurio répond à la question « **quel leurre, quelle animation, maintenant, ic
 | Écran | Contenu |
 |---|---|
 | **Onboarding** (3 pages, au 1er lancement) | 1. Ce que fait Leurio. 2. Tes espèces préférées et ton niveau. 3. Autorisation GPS expliquée, puis compte anonyme créé en silence. |
-| **Conseil** | La rivière vue en coupe, sur un seul écran sans défilement : lieu et espèce en haut ; ligne d'état réglementaire (pêche ouverte, fermeture proche, fermée) qui ouvre la réglementation ; température de l'eau et sa source, avec une ligne qui ouvre les conditions complètes (tendance du débit, pression, ciel, vent, lune, heures légales) ; le meilleur coup posé à la profondeur où le pêcher (zone de nage du leurre), les 2 autres coups à un tap ; réglette du moment qui montre les heures légales ; bouton thermomètre ; dock |
+| **Conseil** | La rivière vue en coupe, sur un seul écran sans défilement : lieu et espèce en haut ; ligne d'état réglementaire (pêche ouverte, fermeture proche, fermée) qui ouvre la réglementation ; température de l'eau et sa source, avec une ligne qui ouvre les conditions complètes (tendance du débit, pression, ciel, vent, lune, heures légales) ; le meilleur coup posé à la profondeur où le pêcher (zone de nage du leurre), les 2 autres coups à un tap ; réglette du moment qui montre les heures légales ; bouton thermomètre ; bouton « J'ai pris un poisson » qui ouvre la saisie d'une prise ; dock |
 | **Détail d'un conseil** | Le pourquoi complet (chaque règle déclenchée), la couleur, la taille, le poids de tête, le poste où le lancer, le lien vers la fiche animation, le leurre de ta boîte ou « Il te manque » |
 | **Fiche animation** | Geste en étapes numérotées avec sa trajectoire, vitesse, erreur à éviter, vidéo lue dans l'app (boucle courte hors ligne, vidéo complète en ligne) |
 | **Boîte** | Liste filtrable par famille ; formulaire d'ajout ; kit de départ |
 | **Spots** | Carte Leaflet ; liste ; formulaire ; « Préparer ma sortie » sur un spot |
-| **Compte** | Connexion, préférences (espèces, unités), À propos et sources, confidentialité, export, suppression du compte |
+| **Compte** | Connexion, section « Ma pêche » (carnet de prises), préférences (espèces, unités), À propos et sources, confidentialité et consentements (mesure d'audience, vidéos, partage anonyme), export, suppression du compte |
+| **Carnet de prises** | Ouvert depuis Compte ou depuis la confirmation d'une prise : prises de la plus récente à la plus ancienne, avec espèce, taille, leurre, date, lieu et conditions ; modification et suppression |
 
 **Ergonomie au bord de l'eau** :
 - gros boutons (48 px minimum), utilisables avec des mains mouillées ou des gants ;
@@ -110,17 +111,19 @@ Leurio répond à la question « **quel leurre, quelle animation, maintenant, ic
 - **Firebase** :
   - Auth ;
   - Firestore avec `persistentLocalCache` (le hors ligne et la synchronisation se font automatiquement) ;
-  - Storage pour les photos de leurres, compressées à ~200 Ko côté app ;
+  - Storage pour les photos de leurres et de prises, compressées à ~200 Ko côté app ;
   - App Check, contre les abus ;
   - Crashlytics, pour les plantages ;
-  - Analytics, seulement si l'utilisateur l'accepte.
+  - Analytics, seulement si l'utilisateur l'accepte ;
+  - fonction d'agrégation des retours anonymes, côté serveur (US 334) : **emplacement à trancher par le propriétaire**, voir « Poids du moteur publiés » plus bas.
 - **Carte** : Leaflet avec OpenStreetMap, et des tuiles en cache autour des spots
 - **suncalc** : soleil, lune et heures légales calculés en local
 
 **Hors ligne :**
 - La base JSON de leurres et d'animations est embarquée dans le bundle.
 - « Préparer ma sortie » télécharge les conditions sur 48 h et les met en cache (IndexedDB). Le moteur tourne ensuite en local.
-- La boîte et les spots passent par le cache Firestore et se synchronisent au retour du réseau.
+- La boîte, les spots et les prises passent par le cache Firestore et se synchronisent au retour du réseau (« En attente de synchronisation »). La photo d'une prise notée hors ligne attend sur l'appareil et part vers Storage au retour du réseau.
+- Les enregistrements anonymes (`feedback`, `prisesAnonymes`) ne partent qu'avec le consentement au partage anonyme et le réseau.
 - Les boucles vidéo courtes (voir §9 bis) sont embarquées ou téléchargées à l'avance : elles marchent sans réseau. Les vidéos complètes de YouTube et des autres plateformes demandent du réseau.
 
 **Prêt pour une app publique** : ces choix évitent de tout refaire le jour où Leurio sort sur les stores.
@@ -128,13 +131,17 @@ Leurio répond à la question « **quel leurre, quelle animation, maintenant, ic
 - **Météo** : l'accès passe par une interface `WeatherProvider`. Aujourd'hui, Open-Meteo gratuit ; demain, l'offre commerciale d'Open-Meteo ou l'API Météo-France, sans toucher au moteur. Le changement est nécessaire dès que l'app rapporte de l'argent (offre gratuite non commerciale).
 - **Contenu** : séparé du code (JSON validés), il peut grandir sans nouvelle version de l'app, et passer plus tard dans Firestore ou un petit back-office.
 - **Comptes** : connexion Apple ajoutée dès qu'il y a la connexion Google (Apple l'exige sur iOS).
-- **Données utilisateur** : suppression et export du compte dès le MVP, exigés par les deux stores.
+- **Données utilisateur** : suppression et export du compte dès le MVP, exigés par les deux stores. Les prises et leurs photos sont dans l'export et supprimées avec le compte. Ce qui a été partagé anonymement ne peut pas être retrouvé ni supprimé, et l'app le dit au moment du retrait du consentement.
+- **Partage anonyme** (US 333) : un troisième consentement, « Améliorer les conseils », refusé par défaut comme la mesure d'audience. Sans lui, ni les prises ni les 👍 / 👎 ne sont envoyés : **les 👍 / 👎 passent donc eux aussi sous consentement**, alors qu'ils partaient sans consentement jusqu'ici.
+- **Poids du moteur publiés** (US 334) : une fonction d'agrégation, côté serveur, lit `feedback` et `prisesAnonymes` avec des droits d'administration (les règles client restent en création seule) et publie un fichier de poids conforme au schéma de `engine-weights.json`. Une règle qui a trop peu de retours (seuil proposé : 30) garde son poids d'origine. L'app lit le fichier publié au démarrage en ligne et le garde en cache ; elle ignore un poids hors bornes (non conforme au schéma, ou hors de la moitié au double du poids embarqué). Seuls les poids des facteurs sont recalculés, jamais les seuils (`seuilPression`, `seuilCielCouvert`, `phasesLuneBonus`).
+  **À trancher par le propriétaire avant US 334** : où tourne l'agrégation et où le fichier est publié. Pistes : Cloud Function planifiée (forfait Blaze payant, publication dans Storage en lecture publique), GitHub Actions planifiée avec un compte de service (publication sur Firebase Hosting avec le déploiement), ou script lancé à la main par le propriétaire (poids relus avant publication).
 - **Monétisation future** (Pro, affiliation) : un champ `plan` sur l'utilisateur et des fonctionnalités activables (feature flags via Firebase Remote Config), sans les construire maintenant.
 
 **Si une API est en panne** :
 - Hub'Eau ne répond pas : l'app estime la température de l'eau depuis l'air.
 - Open-Meteo ne répond pas : l'app reprend les dernières conditions en cache, avec la mention « conditions du 27/10 à 18 h ».
 - Rien n'est disponible : conseil basé sur la saison et la température saisie, signalé comme moins précis.
+- Les poids publiés sont illisibles ou inaccessibles : le moteur utilise le dernier cache, sinon `engine-weights.json` embarqué ; le conseil reste affiché.
 
 ---
 
@@ -217,15 +224,25 @@ Codes Hub'Eau, à vérifier dans le référentiel Sandre :
 
 **Firestore :**
 ```
-users/{uid}                     { niveau, especesFavorites[], consentements{analytics, video}, createdAt }
+users/{uid}                     { niveau, especesFavorites[], consentements{analytics, video, partageAnonyme}, createdAt }
 users/{uid}/tackleBox/{lureId}  { typeId, tailleCm, poidsG, couleur, marque?, photoUrl?, createdAt }
 users/{uid}/spots/{spotId}      { nom, lat, lng, categorie: 1|2, milieu, departement, prive: true }
+users/{uid}/prises/{priseId}    { espece, tailleCm, lureId?, typeId?, techniqueId?, photoUrl?, date, lieu, lat, lng, spotId?, departement?,
+                                  conditions{tempEau, sourceTempEau, pression, nuages, vent, lune} | null, createdAt }
 feedback/{id}                   { conseilId, typeId, techniqueId, utile: bool, conditions (arrondies), date }
+prisesAnonymes/{id}             { espece, tailleCm, typeId?, conditions (arrondies) | null, date (au jour) }
 ```
 
+- `prises` (US 331) : `espece` et `tailleCm` sont obligatoires, le leurre est facultatif (`lureId` pointe vers la boîte, `typeId` est recopié pour rester lisible si le leurre est supprimé). Date, lieu et conditions sont enregistrés automatiquement ; `conditions` vaut `null` quand elles sont indisponibles (« Conditions inconnues »). La photo est dans Storage, `users/{uid}/prises/{fichier}`, compressée à ~200 Ko.
+- `prisesAnonymes` (US 333) : créée seulement avec `consentements.partageAnonyme`, sur le modèle de `feedback` : ni uid, ni lieu, ni coordonnées, ni photo ; conditions arrondies (eau et vent à l'entier, pression, ciel, lune, tendances, département).
+- `feedback` : n'est plus créé qu'avec `consentements.partageAnonyme` (US 333).
+
 Règles d'accès :
-- `users/**` : lecture et écriture seulement si `request.auth.uid == uid` ;
-- `feedback` : création seulement, sans uid ni coordonnées exactes.
+- `users/**` : lecture et écriture seulement si `request.auth.uid == uid` (prises comprises) ;
+- `feedback` et `prisesAnonymes` : création seulement, sans uid ni coordonnées exactes ; lecture réservée à la fonction d'agrégation (droits d'administration) ;
+- Storage `users/{uid}/prises/**` : lecture et écriture seulement par le propriétaire.
+
+**Poids publiés** (US 334) : un fichier conforme à `schemas/engine-weights.schema.json`, en lecture publique, écrit seulement par la fonction d'agrégation ; `engine-weights.json` embarqué reste la valeur de repli (voir §4).
 
 ---
 
@@ -260,7 +277,7 @@ Il est écrit en TypeScript pur, sans dépendance Angular, et testé unitairemen
    | Difficulté de l'animation | pénalité si elle dépasse le niveau de l'utilisateur |
 4. **Filtre réglementaire** : les leurres interdits pendant une fermeture sont exclus, avec l'explication. Hors des heures légales, l'app avertit au lieu de conseiller.
 5. **Matcher** : pour chacun des 3 meilleurs types, on cherche dans la boîte le leurre de même type dont la taille et le poids sont les plus proches. Si la boîte n'en contient pas, le moteur cherche un leurre de substitution de la même zone de nage, puis affiche « Il te manque ».
-6. **Poids des règles** : ils sont stockés dans un fichier de configuration (`engine-weights.json`), pour pouvoir les ajuster d'après les 👍 / 👎 sans toucher au code.
+6. **Poids des règles** : ils sont stockés dans un fichier de configuration (`engine-weights.json`), pour pouvoir les ajuster d'après les 👍 / 👎 sans toucher au code. Le moteur reçoit les poids en entrée : publiés (§4, US 334) s'ils sont valides, sinon du cache, sinon embarqués. Il ne sait pas d'où ils viennent.
 
 ---
 
@@ -338,5 +355,8 @@ Durée totale estimée : 12 à 15 semaines à temps partiel.
 - **Vidéos** : chaque `provider` (youtube, vimeo, self) se lit dans la fiche ; en mode avion, la boucle courte s'affiche à la place.
 - **Thèmes** : chaque écran est vérifié en mode clair et en mode sombre, et suit le changement de réglage du téléphone.
 - **Ajout d'espèce** : ajouter une 8e espèce de test dans les JSON doit la faire apparaître dans l'app et le moteur sans modifier le code.
+- **Prises** : une prise notée en mode avion apparaît « En attente de synchronisation » et se synchronise au retour du réseau ; un autre utilisateur ne peut pas lire `users/{uid}/prises` ; l'export contient les prises et la suppression du compte efface prises et photos.
+- **Partage anonyme** : sans consentement, aucun document `feedback` ni `prisesAnonymes` n'est créé ; avec, ils ne contiennent ni uid, ni lieu, ni coordonnées ; un client ne peut ni les lire ni les modifier.
+- **Poids publiés** : un fichier publié illisible, absent ou hors bornes laisse le moteur sur le cache ou l'embarqué, et le conseil reste affiché.
 - **PWA** : Lighthouse doit indiquer une app installable avec service worker actif.
 - **Terrain** : comparer les conseils à l'avis de 2 ou 3 pêcheurs expérimentés pendant la bêta.
