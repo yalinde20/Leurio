@@ -18,9 +18,9 @@
 
 ## Données et vie privée (§4, §7)
 
-- Firestore suit le modèle du §7 : `users/{uid}`, `users/{uid}/tackleBox`, `users/{uid}/spots`, `feedback`. `users/**` n'est lisible et modifiable que par son propriétaire ; `feedback` est en création seule, sans uid ni coordonnées exactes.
+- Firestore suit le modèle du §7 : `users/{uid}`, `users/{uid}/tackleBox`, `users/{uid}/spots`, `users/{uid}/prises`, `feedback`, `prisesAnonymes`. `users/**` n'est lisible et modifiable que par son propriétaire ; `feedback` et `prisesAnonymes` sont en création seule, sans uid ni coordonnées exactes, et ne sont envoyés qu'avec le consentement au partage anonyme.
 - Les spots sont privés par défaut.
-- Analytics et lecteurs vidéo tiers ne se chargent qu'après consentement.
+- Analytics et lecteurs vidéo tiers ne se chargent qu'après consentement ; le partage anonyme (prises et 👍 / 👎) n'envoie rien sans le sien.
 - Les photos sont compressées à ~200 Ko côté app avant envoi vers Storage.
 - Aucune vidéo tierce n'est téléchargée ou réhébergée sans l'accord écrit de son auteur (§9 bis).
 
