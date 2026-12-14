@@ -52,6 +52,7 @@ import {
   motDuJour,
   pasValidesDuJour,
 } from './moment-format';
+import { ContexteSaisiePrise, PriseEnregistree, PriseFeuilleComponent } from './prise-feuille.component';
 import { RegletteTempsComponent } from './reglette-temps.component';
 
 const TOUTES = 'Toutes les espèces';
@@ -150,6 +151,7 @@ addIcons({ bagHandleOutline, briefcaseOutline, checkmarkOutline, locationOutline
     RegletteTempsComponent,
     EspeceFeuilleComponent,
     LieuFeuilleComponent,
+    PriseFeuilleComponent,
     RouterOutlet,
     IonIcon,
   ],
@@ -489,6 +491,57 @@ addIcons({ bagHandleOutline, briefcaseOutline, checkmarkOutline, locationOutline
     .message-sortie.echec {
       color: var(--lr-danger);
     }
+    .confirmation-prise {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: calc(96px + var(--ion-safe-area-bottom, 0px));
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 56px;
+      padding: 8px 8px 8px 14px;
+      border: 1px solid var(--lr-bordure);
+      border-radius: 14px;
+      background: var(--lr-surface);
+      box-shadow: 0 6px 20px var(--lr-voile);
+      color: var(--lr-texte);
+    }
+    .confirmation-prise .ic {
+      color: var(--lr-ok);
+      stroke-width: 2.2;
+    }
+    .confirmation-prise .ic.attente {
+      color: var(--lr-texte-secondaire);
+      stroke-width: 1.75;
+    }
+    .confirmation-prise .texte {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .confirmation-prise b {
+      font-size: 16px;
+      line-height: 20px;
+    }
+    .confirmation-prise small {
+      color: var(--lr-texte-secondaire);
+      font-size: 13px;
+      line-height: 17px;
+    }
+    .confirmation-prise button {
+      min-height: 48px;
+      padding: 0 8px;
+      border: 0;
+      background: none;
+      color: var(--lr-primaire);
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+    }
     .dock {
       display: grid;
       grid-template-columns: 1fr 1.4fr 1fr;
@@ -622,6 +675,7 @@ addIcons({ bagHandleOutline, briefcaseOutline, checkmarkOutline, locationOutline
           [avisDonnes]="avisDonnes()"
           (detail)="ouvrirDetail($event)"
           (avis)="donnerAvis($event)"
+          (prise)="ouvrirPrise()"
         />
         <app-reglette-temps
           [moment]="moment()?.date ?? null"
@@ -753,6 +807,28 @@ addIcons({ bagHandleOutline, briefcaseOutline, checkmarkOutline, locationOutline
         (annuler)="fermerChoixLieu()"
       />
     }
+    @if (priseOuverte(); as contextePrise) {
+      <app-prise-feuille
+        [contexte]="contextePrise"
+        [especeInitiale]="espece()?.code ?? null"
+        (ferme)="priseOuverte.set(null)"
+        (enregistree)="confirmerPrise($event)"
+      />
+    }
+    @if (confirmationPrise(); as p) {
+      <div class="confirmation-prise" role="status">
+        @if (p.gardee) {
+          <svg class="ic attente" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+        } @else {
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        }
+        <span class="texte">
+          <b>{{ p.gardee ? 'Prise gardée sur ton téléphone' : 'Prise enregistrée' }}</b>
+          <small>{{ p.gardee ? 'En attente de synchronisation' : p.libelle }}</small>
+        </span>
+        <button type="button" (click)="voirCarnet()">Voir le carnet</button>
+      </div>
+    }
     @if (choixOuvert()) {
       <app-espece-feuille
         [choix]="choixEspeces()"
@@ -815,7 +891,10 @@ export class ConseilPage implements OnInit {
 
   constructor() {
     const destruction = inject(DestroyRef);
-    destruction.onDestroy(() => (this.detruit = true));
+    destruction.onDestroy(() => {
+      this.detruit = true;
+      clearTimeout(this.minuteurConfirmation);
+    });
     // L'état réglementaire de « Maintenant » suit l'horloge : chaque minute, et à la reprise de l'app (iOS).
     const minuteur = setInterval(() => this.passerLeTemps(), 60_000);
     const reprise = () => {
@@ -883,6 +962,13 @@ export class ConseilPage implements OnInit {
   /** L'espèce visée ; `null` pour « Toutes les espèces ». Gardée en mémoire par le store le temps de l'app, jamais sur le téléphone. */
   protected readonly espece = this.choix.espece;
   protected readonly choixOuvert = signal(false);
+  /** La saisie d'une prise (US 68) : ouverte avec le lieu et le relevé du moment ; `null` fermée. */
+  protected readonly priseOuverte = signal<ContexteSaisiePrise | null>(null);
+  /** Le message qui confirme une prise enregistrée ; il disparaît seul. */
+  protected readonly confirmationPrise = signal<PriseEnregistree | null>(null);
+  private minuteurConfirmation: ReturnType<typeof setTimeout> | undefined;
+  /** Le relevé affiché, gardé pour les conditions d'une prise ; `null` tant qu'il n'est pas lu. */
+  private releveAffiche: ReleveActuel | null = null;
   protected readonly choixEspeces = signal<ChoixEspece[]>([]);
   /** Présence des espèces près du lieu (US 72) : `'chargement'` pendant la requête, `null` sans lieu connu. */
   protected readonly presence = signal<ResultatPresenceEspeces | { statut: 'chargement' } | null>(null);
@@ -932,6 +1018,33 @@ export class ConseilPage implements OnInit {
   private legalDuMoment: { moment: Date; heures: HeuresLegales; demain: HeuresLegales | null; legale: boolean } | null = null;
   /** Numéro du dernier calcul demandé (moment ou espèce) : un résultat plus ancien est ignoré. */
   private calcul = 0;
+
+  /** Ouvre la saisie d'une prise : possible quoi qu'il arrive au conseil, dès que le lieu est connu. */
+  protected ouvrirPrise(): void {
+    const lieu = this.lieu;
+    if (!lieu) return;
+    this.confirmationPrise.set(null);
+    this.priseOuverte.set({
+      lieu: this.nomLieu(),
+      latitude: lieu.latitude,
+      longitude: lieu.longitude,
+      ...(lieu.spot ? { spotId: lieu.spot.id } : {}),
+      ...(this.releveAffiche?.conditions.departement ? { departement: this.releveAffiche.conditions.departement } : {}),
+      releve: this.releveAffiche,
+    });
+  }
+
+  protected confirmerPrise(prise: PriseEnregistree): void {
+    this.priseOuverte.set(null);
+    this.confirmationPrise.set(prise);
+    clearTimeout(this.minuteurConfirmation);
+    this.minuteurConfirmation = setTimeout(() => this.confirmationPrise.set(null), 6000);
+  }
+
+  protected voirCarnet(): void {
+    this.confirmationPrise.set(null);
+    void this.router.navigateByUrl('/carnet');
+  }
 
   protected nomEspece(): string {
     return this.espece()?.nom ?? TOUTES;
@@ -1325,6 +1438,8 @@ export class ConseilPage implements OnInit {
     this.lieu = null;
     this.lieuPret.set(false);
     this.relancable = null;
+    this.releveAffiche = null;
+    this.priseOuverte.set(null);
     this.detailStore.details.set([]);
     this.detailStore.pourLaBoite.set(null);
     this.fermerSaisieSansFocus();
@@ -1392,6 +1507,7 @@ export class ConseilPage implements OnInit {
       saisieTempEau: this.saisieMemoire ?? this.saisieTempEau.lire() ?? undefined,
     });
     if (perime()) return;
+    this.releveAffiche = releve;
     const federation = await this.catalogue.federation(releve.conditions.departement);
     if (perime()) return;
     const texteHeures = heures ? formaterHeuresLegales(heures.debut, heures.fin) : 'Indisponible';

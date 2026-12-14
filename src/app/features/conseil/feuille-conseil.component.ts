@@ -34,6 +34,35 @@ import { AfterViewInit, Component, DestroyRef, ElementRef, inject, input, output
       border-radius: 3px;
       background: var(--lr-bordure);
     }
+    .tete {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .tete h2 {
+      flex: 1;
+    }
+    .croix {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      width: 48px;
+      height: 48px;
+      padding: 0;
+      border: 0;
+      border-radius: 24px;
+      background: transparent;
+      color: var(--lr-texte);
+    }
+    .croix svg {
+      width: 20px;
+      height: 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+    }
     h2 {
       margin: 0 0 6px;
       font-family: var(--lr-police-titre);
@@ -57,14 +86,27 @@ import { AfterViewInit, Component, DestroyRef, ElementRef, inject, input, output
   template: `
     <div #dialogue tabindex="-1" class="feuille" role="dialog" aria-modal="true" [attr.aria-label]="titre()">
       <div class="poignee"></div>
-      <h2>{{ titre() }}</h2>
+      @if (croix()) {
+        <div class="tete">
+          <h2>{{ titre() }}</h2>
+          <button type="button" class="croix" aria-label="Fermer" (click)="ferme.emit()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+      } @else {
+        <h2>{{ titre() }}</h2>
+      }
       <ng-content />
-      <button type="button" class="fermer" (click)="ferme.emit()">Fermer</button>
+      @if (!croix()) {
+        <button type="button" class="fermer" (click)="ferme.emit()">Fermer</button>
+      }
     </div>
   `,
 })
 export class FeuilleConseilComponent implements AfterViewInit {
   readonly titre = input.required<string>();
+  /** Une croix en haut à droite du titre ferme la feuille, à la place du bouton « Fermer » en bas (feuille de saisie, US 68). */
+  readonly croix = input(false);
   readonly ferme = output<void>();
 
   /**

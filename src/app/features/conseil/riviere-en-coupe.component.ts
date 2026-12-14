@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, ElementRef, input, output, signal, viewChild } from '@angular/core';
 import type { FamilleLeurre } from '../../core/data/catalog.types';
 import { PictogrammeFamilleComponent } from '../../shared/pictogramme-famille/pictogramme-famille.component';
@@ -48,7 +49,7 @@ export interface AvisDonne {
  */
 @Component({
   selector: 'app-riviere-en-coupe',
-  imports: [PictogrammeFamilleComponent, AvisCoupComponent, FeuilleConseilComponent],
+  imports: [NgTemplateOutlet, PictogrammeFamilleComponent, AvisCoupComponent, FeuilleConseilComponent],
   styles: `
     :host {
       flex: 1 1 auto;
@@ -228,6 +229,33 @@ export interface AvisDonne {
       width: 16px;
       height: 16px;
     }
+    .prise {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 0 16px 0 14px;
+      border: 1.5px solid var(--lr-primaire);
+      border-radius: 24px;
+      background: var(--lr-surface);
+      color: var(--lr-primaire);
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .prise .icone {
+      width: 20px;
+      height: 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .rangee-prise {
+      display: flex;
+      justify-content: flex-end;
+    }
     .message {
       align-self: center;
       max-width: 300px;
@@ -282,6 +310,12 @@ export interface AvisDonne {
     }
   `,
   template: `
+    <ng-template #boutonPrise>
+      <button type="button" class="prise" aria-haspopup="dialog" (click)="prise.emit()">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c3-5 8-6 12-3l3-2v10l-3-2c-4 3-9 2-12-3z" /><circle cx="15" cy="11" r=".6" /></svg>
+        J'ai pris un poisson
+      </button>
+    </ng-template>
     <section class="riviere" aria-label="Rivière en coupe">
       @for (z of zones; track z.id) {
         <div class="zone" [class]="z.id" [class.avec-contenu]="z.id === zoneContenu()" role="group" [attr.aria-label]="z.libelle">
@@ -341,11 +375,19 @@ export interface AvisDonne {
                   </button>
                 }
                 <app-avis-coup [rang]="c.rang" [donne]="avisDonnes().has(c.rang)" (avis)="avis.emit({ rang: c.rang, utile: $event })" />
+                @if (z.id === 'fond') {
+                  <ng-container [ngTemplateOutlet]="boutonPrise" />
+                }
               </div>
               @if (autres().length === 0 && explications().length > 0) {
                 <p class="note note-riviere" role="note">{{ explications().join(' ') }}</p>
               }
             }
+          }
+          @if (z.id === 'fond' && premier()?.zone !== 'fond') {
+            <div class="rangee-prise">
+              <ng-container [ngTemplateOutlet]="boutonPrise" />
+            </div>
           }
         </div>
       }
@@ -387,6 +429,8 @@ export class RiviereEnCoupeComponent {
   readonly avisDonnes = input<ReadonlySet<number>>(new Set());
   readonly detail = output<DemandeDetail>();
   readonly avis = output<AvisDonne>();
+  /** « J'ai pris un poisson » (US 68) : toujours proposé, dans la zone « Fond ». */
+  readonly prise = output<void>();
 
   protected readonly zones = ZONES;
   protected readonly autresOuvert = signal(false);
