@@ -4,9 +4,10 @@ import { CatalogService, Couleur, Espece, TypeLeurre } from '../../core/data/cat
 import { ReleveActuel } from '../../core/data/conditions.service';
 import { AccesPhotoRefuse, EchecEnvoiPhoto, SOURCE_PHOTO } from '../../core/data/photo-leurre';
 import { ConditionsPrise, PrisesService } from '../../core/data/prises.service';
+import { FEATURE_FLAGS } from '../../core/firebase/feature-flags';
 import { TackleBoxService } from '../../core/data/tackle-box.service';
 import { UnitesService } from '../../shared/unites.service';
-import { formaterHeure, formaterMeteo, formaterTempEau } from './conditions-format';
+import { formaterHeure, formaterTempEau, formaterVent, motCiel } from './conditions-format';
 import { formaterTaille } from './conseil-format';
 import { FeuilleConseilComponent } from './feuille-conseil.component';
 
@@ -199,9 +200,22 @@ const TAILLE_MAX_CM = 300;
       color: var(--lr-texte-secondaire);
     }
     .hors-ligne {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
       margin: 0;
       color: var(--lr-texte-secondaire);
       font: 500 13px/18px var(--lr-police-texte);
+    }
+    .hors-ligne svg {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      margin-top: 1px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
     }
     .enregistrer {
       width: 100%;
@@ -264,6 +278,7 @@ const TAILLE_MAX_CM = 300;
             </select>
           </div>
         </div>
+        @if (photosActives) {
         <div class="groupe" role="group" aria-labelledby="prise-photo">
           <p class="etiquette" id="prise-photo">Photo <span class="facultatif">(facultatif)</span></p>
           <div class="photo">
@@ -284,6 +299,7 @@ const TAILLE_MAX_CM = 300;
             <p class="erreur" role="alert">{{ message }}</p>
           }
         </div>
+        }
         <div class="auto">
           <p class="etiquette">Ajouté automatiquement</p>
           <p>{{ quand }} · {{ contexte().lieu }}</p>
@@ -293,12 +309,15 @@ const TAILLE_MAX_CM = 300;
             <p class="inconnu">Conditions : inconnues pour l'instant.</p>
           }
         </div>
-        @if (horsLigne) {
-          <p class="hors-ligne">Pas de réseau : ta prise sera gardée sur ton téléphone et envoyée plus tard.</p>
-        }
         <button type="button" class="enregistrer" [disabled]="enCours()" (click)="enregistrer()">Enregistrer la prise</button>
         @if (erreurEcriture(); as message) {
           <p class="erreur" role="alert">{{ message }}</p>
+        }
+        @if (horsLigne) {
+          <p class="hors-ligne">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8v.2" /></svg>
+            Pas de réseau : ta prise sera gardée sur ton téléphone et envoyée plus tard.
+          </p>
         }
       </div>
     </app-feuille-conseil>
@@ -317,6 +336,8 @@ export class PriseFeuilleComponent implements OnInit {
   private readonly astro = inject(AstroService);
   private readonly unites = inject(UnitesService);
   private readonly sourcePhoto = inject(SOURCE_PHOTO);
+  /** Sans stockage (flag `photosLeurres` désactivé), la ligne Photo n'est pas proposée (maquette J, US 288). */
+  protected readonly photosActives = inject(FEATURE_FLAGS).estActif('photosLeurres');
 
   /** L'instant de la prise : celui où la feuille s'ouvre. */
   private readonly instant = new Date();
@@ -364,11 +385,9 @@ export class PriseFeuilleComponent implements OnInit {
     const parties: string[] = [];
     if (c.tempEau !== null) parties.push(`Eau ${formaterTempEau(c.tempEau, this.unites.choix())}`);
     if (c.pression !== null) parties.push(`${nombre.format(c.pression)} hPa`);
-    if (c.nuages !== null || c.vent !== null) {
-      const meteo = formaterMeteo(c.nuages, c.vent);
-      parties.push(meteo.charAt(0).toLowerCase() + meteo.slice(1));
-    }
-    parties.push(`lune : ${c.lune.toLowerCase()}`);
+    if (c.nuages !== null) parties.push(motCiel(c.nuages).toLowerCase());
+    if (c.vent !== null) parties.push(`vent ${formaterVent(c.vent)}`);
+    if (c.lune) parties.push(`lune ${c.lune.toLowerCase()}`);
     return parties.join(' · ');
   });
 

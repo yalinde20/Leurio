@@ -18,8 +18,8 @@ export interface SourceSuppression {
   /** Reconnexion par mot de passe ; rejette avec un objet portant `code`. */
   reconnecterEmail(motDePasse: string): Promise<void>;
   /**
-   * Supprime les photos de `users/{uid}/lures` dans Storage (seulement si le flag `photosLeurres` est activé : sur le forfait Spark,
-   * Storage n'existe pas), les documents de `users/{uid}/tackleBox` et `users/{uid}/spots`, puis `users/{uid}`.
+   * Supprime les photos de `users/{uid}/lures` et `users/{uid}/prises` dans Storage (seulement si le flag `photosLeurres` est activé : sur le forfait Spark,
+   * Storage n'existe pas), les documents de `users/{uid}/tackleBox`, `users/{uid}/spots` et `users/{uid}/prises`, puis `users/{uid}`.
    */
   supprimerDonnees(): Promise<void>;
   /** Supprime le compte d'authentification ; rejette avec `{ code: 'auth/requires-recent-login' }` si la connexion n'est plus récente. */

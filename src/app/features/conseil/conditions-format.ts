@@ -87,7 +87,7 @@ export function formaterHeuresLegales(debut: Date, fin: Date): string {
 }
 
 /** Le ciel en un mot, d'après la couverture nuageuse (pourcentage). */
-function motCiel(nuages: number): string {
+export function motCiel(nuages: number): string {
   if (nuages < 25) return 'Dégagé';
   if (nuages < 60) return 'Peu nuageux';
   if (nuages < 85) return 'Nuageux';

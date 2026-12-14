@@ -969,6 +969,8 @@ export class ConseilPage implements OnInit {
   private minuteurConfirmation: ReturnType<typeof setTimeout> | undefined;
   /** Le relevé affiché, gardé pour les conditions d'une prise ; `null` tant qu'il n'est pas lu. */
   private releveAffiche: ReleveActuel | null = null;
+  /** Le département du relevé affiché, même pour un moment à venir : le lieu est le même. */
+  private departementAffiche: string | null = null;
   protected readonly choixEspeces = signal<ChoixEspece[]>([]);
   /** Présence des espèces près du lieu (US 72) : `'chargement'` pendant la requête, `null` sans lieu connu. */
   protected readonly presence = signal<ResultatPresenceEspeces | { statut: 'chargement' } | null>(null);
@@ -1019,19 +1021,44 @@ export class ConseilPage implements OnInit {
   /** Numéro du dernier calcul demandé (moment ou espèce) : un résultat plus ancien est ignoré. */
   private calcul = 0;
 
-  /** Ouvre la saisie d'une prise : possible quoi qu'il arrive au conseil, dès que le lieu est connu. */
-  protected ouvrirPrise(): void {
+  /**
+   * Ouvre la saisie d'une prise : possible quoi qu'il arrive au conseil, dès que le lieu est connu.
+   * Les conditions sont celles du moment de la prise : si un moment à venir est choisi sur la réglette, le relevé affiché est une prévision,
+   * on relit « Maintenant » ; sans réponse, la prise est enregistrée avec des conditions inconnues.
+   */
+  protected async ouvrirPrise(): Promise<void> {
     const lieu = this.lieu;
     if (!lieu) return;
     this.confirmationPrise.set(null);
+    let releve = this.releveAffiche;
+    if (releve === null && this.moment() !== null) {
+      releve = await this.releveMaintenant(lieu);
+      // Le lieu a changé (ou l'écran est détruit) pendant la lecture : cette saisie ne le concerne plus.
+      if (this.detruit || this.lieu !== lieu) return;
+    }
     this.priseOuverte.set({
       lieu: this.nomLieu(),
       latitude: lieu.latitude,
       longitude: lieu.longitude,
       ...(lieu.spot ? { spotId: lieu.spot.id } : {}),
-      ...(this.releveAffiche?.conditions.departement ? { departement: this.releveAffiche.conditions.departement } : {}),
-      releve: this.releveAffiche,
+      ...(this.departementAffiche ? { departement: this.departementAffiche } : {}),
+      releve,
     });
+  }
+
+  /** Le relevé de l'instant présent pour ce lieu ; `null` si la lecture échoue. */
+  private async releveMaintenant({ latitude, longitude, spot }: Lieu): Promise<ReleveActuel | null> {
+    try {
+      return await this.conditions.releve({
+        lieu: { latitude, longitude },
+        moment: new Date(),
+        niveau: this.onboarding.lire()?.niveau ?? 'debutant',
+        ...(spot ? { spot: { categorie: spot.categorie, departement: spot.departement } } : {}),
+        saisieTempEau: this.saisieMemoire ?? this.saisieTempEau.lire() ?? undefined,
+      });
+    } catch {
+      return null;
+    }
   }
 
   protected confirmerPrise(prise: PriseEnregistree): void {
@@ -1439,6 +1466,7 @@ export class ConseilPage implements OnInit {
     this.lieuPret.set(false);
     this.relancable = null;
     this.releveAffiche = null;
+    this.departementAffiche = null;
     this.priseOuverte.set(null);
     this.detailStore.details.set([]);
     this.detailStore.pourLaBoite.set(null);
@@ -1507,7 +1535,9 @@ export class ConseilPage implements OnInit {
       saisieTempEau: this.saisieMemoire ?? this.saisieTempEau.lire() ?? undefined,
     });
     if (perime()) return;
-    this.releveAffiche = releve;
+    // Un moment à venir donne des prévisions : une prise n'en garde pas, elle relit « Maintenant » à l'ouverture.
+    this.releveAffiche = choisi === null ? releve : null;
+    this.departementAffiche = releve.conditions.departement;
     const federation = await this.catalogue.federation(releve.conditions.departement);
     if (perime()) return;
     const texteHeures = heures ? formaterHeuresLegales(heures.debut, heures.fin) : 'Indisponible';

@@ -28,8 +28,9 @@ import { PositionService, ResultatPosition } from '../../core/data/position.serv
 import { SOURCE_PRISES } from '../../core/data/prises.service';
 import { SOURCE_TACKLE_BOX } from '../../core/data/tackle-box.service';
 import { Conditions } from '../../core/engine/conditions';
+import { FEATURE_FLAGS } from '../../core/firebase/feature-flags';
 import { ResultatConseil } from '../../core/engine/scorer';
-import { compact, ecranDe, stabiliser } from './conseil.page.aides';
+import { choisirMoment, compact, ecranDe, stabiliser } from './conseil.page.aides';
 import { ConseilPage } from './conseil.page';
 
 const ANGERS: ResultatPosition = { disponible: true, source: 'gps', latitude: 47.47, longitude: -0.55, precisionM: 10, departement: '49' };
@@ -63,9 +64,13 @@ interface Options {
   releve?: ReleveActuel;
   echecEcriture?: boolean;
   boiteVide?: boolean;
+  /** Valeur du flag `photosLeurres` (Storage disponible) ; vraie par défaut : les critères de la photo en ont besoin. */
+  photos?: boolean;
+  /** Relevé rendu pour un moment à venir (prévision) ; sert à vérifier que la prise garde celui de « Maintenant ». */
+  relevePrevision?: ReleveActuel;
 }
 
-async function afficher({ enLigne = true, releve = RELEVE, echecEcriture = false, boiteVide = false }: Options = {}) {
+async function afficher({ enLigne = true, releve = RELEVE, echecEcriture = false, boiteVide = false, photos = true, relevePrevision }: Options = {}) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(MAINTENANT);
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(enLigne);
@@ -75,6 +80,7 @@ async function afficher({ enLigne = true, releve = RELEVE, echecEcriture = false
     imports: [ConseilPage],
     providers: [
       provideIonicAngular(),
+      { provide: FEATURE_FLAGS, useValue: { initialiser: async () => undefined, estActif: (nom: string) => nom === 'photosLeurres' && photos } },
       {
         provide: SOURCE_PRISES,
         useValue: {
@@ -103,7 +109,7 @@ async function afficher({ enLigne = true, releve = RELEVE, echecEcriture = false
           especes: async () => ESPECES,
         },
       },
-      { provide: ConditionsService, useValue: { releve: async () => releve } },
+      { provide: ConditionsService, useValue: { releve: async ({ moment }: { moment: Date }) => (relevePrevision && moment.getTime() > MAINTENANT.getTime() ? relevePrevision : releve) } },
       { provide: AstroService, useValue: { soleil: (): SoleilDuJour => SOLEIL, lune: (): LuneDuMoment => ({ phase: 'Premier croissant', fractionEclairee: 0.3 }) } },
       { provide: MoteurService, useValue: { conseiller: async () => TOP3 } },
     ],
@@ -325,5 +331,54 @@ describe('ConseilPage : noter une prise (US 68)', () => {
     const d = await ouvrir(page, attendre);
 
     expect(norm(d.textContent)).toContain(norm("Elle est allégée avant l'envoi."));
+  });
+
+  it("critère 1 : given un moment à venir choisi sur la réglette, when je note une prise, then les conditions enregistrées sont celles de « Maintenant », pas la prévision", async () => {
+    const prevision: ReleveActuel = { conditions: { ...CONDITIONS, tempEau: 7.2, nuages: 10, vent: 30 }, pressionHpa: 1030, moinsPrecis: false };
+    const env = await afficher({ relevePrevision: prevision });
+    const ecran = { page: env.page, stabiliser: env.attendre };
+    await choisirMoment(ecran, 'demain', 7);
+
+    const d = await ouvrir(env.page, env.attendre);
+    expect(norm(d.textContent)).toContain(norm('11,6'));
+    expect(norm(d.textContent)).not.toContain(norm('7,2'));
+    await remplir(d, env.attendre);
+    await enregistrer(env.page, env.attendre);
+
+    expect(env.ajouts[0]).toMatchObject({ conditions: { tempEau: 11.6, pression: 1012, nuages: 80 } });
+    expect(new Date(env.ajouts[0]['date'] as number).getTime()).toBe(MAINTENANT.getTime());
+  });
+
+  it("critère 1 : given des conditions connues, when j'ouvre la saisie, then le bloc automatique les écrit « Eau 11,6 °C · 1 012 hPa · nuageux · vent 14 km/h · lune premier croissant »", async () => {
+    const { page, attendre } = await afficher();
+
+    const d = await ouvrir(page, attendre);
+
+    expect(norm(d.querySelector('.auto')?.textContent)).toContain(norm('Eau 11,6 °C · 1 012 hPa · nuageux · vent 14 km/h · lune premier croissant'));
+  });
+
+  it("écran J : given le stockage des photos indisponible (flag photosLeurres désactivé), when j'ouvre la saisie, then la ligne Photo n'est pas proposée et la prise s'enregistre", async () => {
+    const { page, ajouts, attendre } = await afficher({ photos: false });
+    const d = await ouvrir(page, attendre);
+
+    expect(boutonDe(d, 'Ajouter une photo')).toBeUndefined();
+    expect(norm(d.textContent)).not.toContain(norm('Photo (facultatif)'));
+    expect(norm(d.textContent)).not.toContain(norm("Elle est allégée avant l'envoi."));
+    await remplir(d, attendre);
+    await enregistrer(page, attendre);
+
+    expect(ajouts).toHaveLength(1);
+    expect(ajouts[0]).not.toHaveProperty('photoUrl');
+  });
+
+  it("écran F : given hors ligne, when j'ouvre la saisie, then la note « Pas de réseau » vient après le bouton « Enregistrer la prise »", async () => {
+    const { page, attendre } = await afficher({ enLigne: false });
+    const d = await ouvrir(page, attendre);
+
+    const bouton = boutonDe(d, 'Enregistrer la prise') as HTMLElement;
+    const note = [...d.querySelectorAll<HTMLElement>('p')].find((p) => norm(p.textContent).includes(norm('Pas de réseau')));
+    expect(note).toBeDefined();
+    expect(bouton.compareDocumentPosition(note as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(note?.querySelector('svg')).not.toBeNull();
   });
 });
