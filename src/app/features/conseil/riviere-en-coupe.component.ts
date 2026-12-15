@@ -256,6 +256,23 @@ export interface AvisDonne {
       display: flex;
       justify-content: flex-end;
     }
+    /* Petit écran (iPhone SE 375 px) : icône seule, 48 px, pour tenir sur la ligne du coup. */
+    @media (max-width: 420px) {
+      .prise {
+        justify-content: center;
+        width: 48px;
+        padding: 0;
+        gap: 0;
+      }
+      .prise .libelle {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    }
     .message {
       align-self: center;
       max-width: 300px;
@@ -311,9 +328,9 @@ export interface AvisDonne {
   `,
   template: `
     <ng-template #boutonPrise>
-      <button type="button" class="prise" aria-haspopup="dialog" (click)="prise.emit()">
+      <button type="button" class="prise" aria-haspopup="dialog" aria-label="J'ai pris un poisson" (click)="prise.emit()">
         <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c3-5 8-6 12-3l3-2v10l-3-2c-4 3-9 2-12-3z" /><circle cx="15" cy="11" r=".6" /></svg>
-        J'ai pris un poisson
+        <span class="libelle">J'ai pris un poisson</span>
       </button>
     </ng-template>
     <section class="riviere" aria-label="Rivière en coupe">
@@ -375,16 +392,14 @@ export interface AvisDonne {
                   </button>
                 }
                 <app-avis-coup [rang]="c.rang" [donne]="avisDonnes().has(c.rang)" (avis)="avis.emit({ rang: c.rang, utile: $event })" />
-                @if (z.id === 'fond') {
-                  <ng-container [ngTemplateOutlet]="boutonPrise" />
-                }
+                <ng-container [ngTemplateOutlet]="boutonPrise" />
               </div>
               @if (autres().length === 0 && explications().length > 0) {
                 <p class="note note-riviere" role="note">{{ explications().join(' ') }}</p>
               }
             }
           }
-          @if (z.id === 'fond' && premier()?.zone !== 'fond') {
+          @if (z.id === 'fond' && !premier()) {
             <div class="rangee-prise">
               <ng-container [ngTemplateOutlet]="boutonPrise" />
             </div>
@@ -429,7 +444,7 @@ export class RiviereEnCoupeComponent {
   readonly avisDonnes = input<ReadonlySet<number>>(new Set());
   readonly detail = output<DemandeDetail>();
   readonly avis = output<AvisDonne>();
-  /** « J'ai pris un poisson » (US 68) : toujours proposé, dans la zone « Fond ». */
+  /** « J'ai pris un poisson » (US 68) : toujours proposé : dans la ligne du coup, ou dans « Fond » sans coup. */
   readonly prise = output<void>();
 
   protected readonly zones = ZONES;
