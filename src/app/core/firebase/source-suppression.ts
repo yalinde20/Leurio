@@ -24,7 +24,7 @@ function verifierDuServeur(instantane: { metadata?: { fromCache?: boolean } }): 
 }
 
 /**
- * Suppression du compte dans Firebase (PLAN §2.5, §4, §7) : photos de `users/{uid}/lures` (Storage, si le flag `photosLeurres` est actif), documents de `tackleBox` et `spots`,
+ * Suppression du compte dans Firebase (PLAN §2.5, §4, §7) : photos de `users/{uid}/lures` et `users/{uid}/prises` (Storage, si le flag `photosLeurres` est actif), documents de `tackleBox`, `spots` et `prises`,
  * `users/{uid}`, puis le compte d'authentification. `FirebaseService` et `firebase/*` ne se chargent qu'au premier appel (import dynamique).
  */
 export function creerSourceSuppressionFirebase(injector: Injector): SourceSuppression {
@@ -71,9 +71,14 @@ export function creerSourceSuppressionFirebase(injector: Injector): SourceSuppre
         import('firebase/firestore'),
       ]);
       // Tout est lu avant de supprimer quoi que ce soit : une liste venue du cache fait échouer l'opération sans rien effacer.
-      const photos = stockage ? (await avecDelai(stockage.listAll(stockage.ref(service.storage, `users/${uid}/lures`)))).items : [];
+      const photos = [];
+      if (stockage) {
+        for (const dossier of ['lures', 'prises']) {
+          photos.push(...(await avecDelai(stockage.listAll(stockage.ref(service.storage, `users/${uid}/${dossier}`)))).items);
+        }
+      }
       const listes = [];
-      for (const nom of ['tackleBox', 'spots']) {
+      for (const nom of ['tackleBox', 'spots', 'prises']) {
         const instantane = await avecDelai(getDocs(collection(db, 'users', uid, nom)));
         verifierDuServeur(instantane);
         listes.push(instantane.docs);

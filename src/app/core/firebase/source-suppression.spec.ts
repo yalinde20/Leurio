@@ -2,8 +2,8 @@
  * US 98 : suppression du compte côté Firebase (PLAN §2.5, §4, §7).
  * CONTRAT : creerSourceSuppressionFirebase(injector) (source-suppression.ts) rend une SourceSuppression
  * (voir src/app/features/compte/compte.page.suppression.spec.ts) :
- *  - supprimerDonnees : listAll(ref(storage, 'users/{uid}/lures')) puis deleteObject de chaque photo ; getDocs + deleteDoc de chaque
- *    document de users/{uid}/tackleBox, puis de users/{uid}/spots, puis deleteDoc(users/{uid}) en dernier. Rien n'est supprimé
+ *  - supprimerDonnees : listAll(ref(storage, 'users/{uid}/lures')) puis de 'users/{uid}/prises' (US 68), puis deleteObject de chaque photo ;
+ *    getDocs + deleteDoc de chaque document de users/{uid}/tackleBox, puis de users/{uid}/spots, puis de users/{uid}/prises (US 68), puis deleteDoc(users/{uid}) en dernier. Rien n'est supprimé
  *    si aucun utilisateur n'est connecté (rejette).
  *  - supprimerCompte : deleteUser(auth.currentUser).
  *  - reconnexionRequise : null pour un compte anonyme (aucun fournisseur lié) ou une connexion de moins de 5 minutes
@@ -21,6 +21,7 @@ const { journal, auth, deleteDoc, getDocs, deleteObject, listAll, deleteUser, re
   const documents: Record<string, string[]> = {
     'users/u1/tackleBox': ['l1', 'l2'],
     'users/u1/spots': ['s1'],
+    'users/u1/prises': ['p1'],
   };
   return {
     journal,
@@ -62,15 +63,18 @@ describe('creerSourceSuppressionFirebase', () => {
     source = creerSourceSuppressionFirebase({ get: (jeton: unknown) => (jeton === FEATURE_FLAGS ? { estActif: (nom: string) => nom === 'photosLeurres' } : { auth, db: {}, storage: {} }) } as unknown as Injector);
   });
 
-  it('critère 3 : given un compte avec des photos, des leurres et des spots, when je supprime les données, then les photos, les leurres, les spots puis users/{uid} sont supprimés, dans cet ordre', async () => {
+  it('critère 3 : given un compte avec des photos, des leurres et des spots, when je supprime les données, then les photos (leurres puis prises), les leurres, les spots, les prises puis users/{uid} sont supprimés, dans cet ordre', async () => {
     await source.supprimerDonnees();
 
     expect(journal).toEqual([
       'photo:users/u1/lures/a.jpg',
       'photo:users/u1/lures/b.jpg',
+      'photo:users/u1/prises/a.jpg',
+      'photo:users/u1/prises/b.jpg',
       'doc:users/u1/tackleBox/l1',
       'doc:users/u1/tackleBox/l2',
       'doc:users/u1/spots/s1',
+      'doc:users/u1/prises/p1',
       'doc:users/u1',
     ]);
     expect(deleteUser).not.toHaveBeenCalled();

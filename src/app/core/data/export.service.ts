@@ -18,6 +18,8 @@ export interface DonneesExport {
   tackleBox: DocumentExport[];
   /** `users/{uid}/spots`. */
   spots: DocumentExport[];
+  /** `users/{uid}/prises` (US 68). Absent : la source n'en lit pas, le fichier n'a alors pas de clé `prises`. */
+  prises?: DocumentExport[];
 }
 
 /** Ce que le service lit de Firebase, depuis le cache hors ligne ; rejette si la lecture échoue (remplacé par un double dans les tests). */
@@ -92,7 +94,7 @@ export const ENREGISTREMENT_FICHIER = new InjectionToken<EnregistrementFichier>(
 
 const deuxChiffres = (n: number) => String(n).padStart(2, '0');
 
-/** Exporte le profil, la boîte et les spots dans un fichier JSON indenté (US 97, PLAN §2.5, §4). */
+/** Exporte le profil, la boîte, les spots et les prises dans un fichier JSON indenté (US 97, PLAN §2.5, §4). */
 @Injectable({ providedIn: 'root' })
 export class ExportService {
   private readonly source = inject(SOURCE_EXPORT);
@@ -109,6 +111,7 @@ export class ExportService {
       profil: donnees.profil ?? {},
       tackleBox: donnees.tackleBox.map((d) => ({ id: d.id, ...d.data })),
       spots: donnees.spots.map((d) => ({ id: d.id, ...d.data })),
+      ...(donnees.prises ? { prises: donnees.prises.map((d) => ({ id: d.id, ...d.data })) } : {}),
     };
     await this.enregistrement.enregistrer(nom, JSON.stringify(fichier, null, 2));
     return nom;

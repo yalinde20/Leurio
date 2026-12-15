@@ -163,7 +163,9 @@ describe('US 287 : supprimer mon compte sans stockage des photos', () => {
 
     expect(journal.filter((e) => !e.startsWith('storage:') || e.startsWith('storage:listAll'))).toEqual([
       'storage:listAll:users/u1/lures',
+      'storage:listAll:users/u1/prises',
       'photo:users/u1/lures/a.jpg',
+      'photo:users/u1/prises/a.jpg',
       'doc:users/u1/tackleBox/l1',
       'doc:users/u1/tackleBox/l2',
       'doc:users/u1/spots/s1',
