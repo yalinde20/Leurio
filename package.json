@@ -50,7 +50,7 @@
     "@angular/build": "^22.3.1",
     "@angular/cli": "^22.3.1",
     "@angular/compiler-cli": "^22.3.3",
-    "@capacitor/cli": "^8.6.0",
+    "@capacitor/cli": "^9.2.0",
     "@eslint/js": "^10.0.1",
     "@firebase/rules-unit-testing": "^6.0.0",
     "@playwright/test": "1.63.0",
