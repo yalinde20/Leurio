@@ -57,7 +57,7 @@ describe('US 97 : « Exporter mes données » dans Compte', () => {
     const texte = compact(page.querySelector('ion-content')!.textContent);
 
     expect(bouton(page), 'bouton Exporter mes données').toBeTruthy();
-    expect(texte).toContain(compact('Profil, boîte et spots dans un fichier'));
+    expect(texte).toContain(compact('Profil, boîte, spots et prises dans un fichier'));
     const i = texte.indexOf(compact('Informations'));
     const m = texte.indexOf(compact('Mes données'));
     const c = texte.indexOf(compact('Carte de pêche'));
@@ -117,7 +117,7 @@ describe('US 97 : « Exporter mes données » dans Compte', () => {
     finir();
     await stabiliser();
     expect(bouton(page)!.disabled).toBe(false);
-    expect(compact(page.textContent)).toContain(compact('Profil, boîte et spots dans un fichier'));
+    expect(compact(page.textContent)).toContain(compact('Profil, boîte, spots et prises dans un fichier'));
   });
 
   it('given je suis hors ligne, when j\'exporte, then le fichier est quand même enregistré depuis les données gardées et l\'écran le dit', async () => {

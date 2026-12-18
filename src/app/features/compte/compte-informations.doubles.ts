@@ -14,6 +14,7 @@ import { routes } from '../../app.routes';
 import { SOURCE_COMPTE, SourceCompte } from '../../core/data/compte.service';
 import { CompteLie, SOURCE_LIAISON } from '../../core/data/liaison-compte';
 import { SOURCE_PROFIL } from '../../core/data/profil.service';
+import { SOURCE_PRISES } from '../../core/data/prises.service';
 
 /** Contenu double : chaque fichier de assets/data est servi par ce double (jamais le vrai contenu). */
 export const CONTENU: Record<string, unknown> = {
@@ -67,6 +68,19 @@ export async function ouvrirCompte(options: OptionsApp = {}) {
     { provide: SOURCE_LIAISON, useValue: { compteLie: async () => options.compteLie ?? null, lier: async () => Promise.reject(new Error('non prévu')) } },
     // US 300 : « Confidentialité » affiche les interrupteurs de consentement, qui lisent le profil.
     { provide: SOURCE_PROFIL, useValue: { lireConsentements: async () => ({ analytics: false, video: false }), mettreAJour: async () => undefined } },
+    // US 69 : « Carnet de prises » compte les prises ; par défaut le carnet est vide (un test peut fournir le sien).
+    {
+      provide: SOURCE_PRISES,
+      useValue: {
+        uid: async () => uid,
+        ecouter: (_u: string, ok: (d: never[]) => void) => (ok([]), () => undefined),
+        ajouter: async () => undefined,
+        envoyerPhoto: async () => '',
+        modifier: async () => undefined,
+        supprimer: async () => undefined,
+        supprimerPhoto: async () => undefined,
+      },
+    },
     ...(options.providers ?? []),
   ];
   await TestBed.configureTestingModule({ imports: [App], providers }).compileComponents();

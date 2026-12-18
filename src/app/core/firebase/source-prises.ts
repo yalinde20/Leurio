@@ -2,7 +2,7 @@ import type { Injector } from '@angular/core';
 import type { SourcePrises } from '../data/prises.service';
 
 /**
- * Lecture et écriture des prises dans Firestore (`users/{uid}/prises`, PLAN §7) et de leurs photos dans Storage (`users/{uid}/prises/`, PLAN §4).
+ * Lecture et écriture des prises dans Firestore (`users/{uid}/prises`, PLAN §7) et de leurs photos dans Storage (`users/{uid}/prises/`, PLAN §4). Les règles de `firestore.rules` (`users/{uid}/**`) et de `storage.rules` (`users/{uid}/prises/{fichier}`) autorisent déjà modification et suppression par le propriétaire.
  * `FirebaseService`, `firebase/firestore` et `firebase/storage` ne se chargent qu'à la première utilisation (import dynamique).
  * Le cache local persistant de Firestore (PLAN §4) rend l'écriture et la lecture possibles hors ligne.
  */
@@ -49,6 +49,27 @@ export function creerSourcePrisesFirebase(injector: Injector): SourcePrises {
       const fichier = ref(storage, `users/${uid}/prises/${crypto.randomUUID()}.jpg`);
       await uploadBytes(fichier, photo, { contentType: photo.type || 'image/jpeg' });
       return getDownloadURL(fichier);
+    },
+    async modifier(uid, id, data) {
+      const { db } = await firebase();
+      const { deleteField, doc, updateDoc } = await import('firebase/firestore');
+      // Comme `ajouter` : l'accusé du serveur manque hors ligne, on n'attend que l'écriture locale. `null` efface le champ.
+      const champs = Object.fromEntries(Object.entries(data).map(([nom, valeur]) => [nom, valeur === null ? deleteField() : valeur]));
+      updateDoc(doc(db, 'users', uid, 'prises', id), champs).catch((erreur: unknown) =>
+        console.warn("La prise n'a pas pu être modifiée sur le serveur.", erreur),
+      );
+    },
+    async supprimer(uid, id) {
+      const { db } = await firebase();
+      const { deleteDoc, doc } = await import('firebase/firestore');
+      deleteDoc(doc(db, 'users', uid, 'prises', id)).catch((erreur: unknown) =>
+        console.warn("La prise n'a pas pu être supprimée sur le serveur.", erreur),
+      );
+    },
+    async supprimerPhoto(url) {
+      const { storage } = await firebase();
+      const { deleteObject, ref } = await import('firebase/storage');
+      await deleteObject(ref(storage, url));
     },
   };
 }
