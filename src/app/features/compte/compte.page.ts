@@ -3,12 +3,14 @@ import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { IonContent, IonHeader, IonTitle, IonToolbar } from '@ionic/angular';
 import { Capacitor } from '@capacitor/core';
 import { BoutonRetourComponent } from '../../shared/bouton-retour/bouton-retour.component';
+import { PrisesService } from '../../core/data/prises.service';
 import { ExportAnnule, ExportService } from '../../core/data/export.service';
 import { CompteLie, FournisseurLiaison, SOURCE_LIAISON } from '../../core/data/liaison-compte';
 import { SOURCE_SUPPRESSION, SuppressionCompteService } from '../../core/data/suppression-compte.service';
 import { ConseilChoixStore } from '../conseil/conseil-choix.store';
 import { PortailDirective } from '../../shared/portail/portail.directive';
 import { CHOIX_THEME, ThemeService } from '../../shared/theme.service';
+import { libelleNombrePrises } from './carnet-format';
 
 type MessageLiaison = 'deja-associe' | 'hors-ligne' | 'echec' | 'email-invalide' | 'mot-de-passe-court' | 'adresse-utilisee';
 
@@ -506,6 +508,20 @@ interface Reconnexion {
           </section>
         }
         <div class="section">
+          <h2 class="titre-groupe">Ma pêche</h2>
+          <div class="liste">
+            <a class="ligne" [routerLink]="['/compte', 'carnet']">
+              <span class="texte">
+                <b>Carnet de prises</b>
+                @if (nombrePrises(); as texte) {
+                  <span class="sous">{{ texte }}</span>
+                }
+              </span>
+              <svg class="ico discret" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            </a>
+          </div>
+        </div>
+        <div class="section">
           <h2 class="titre-groupe">Réglages</h2>
           <div class="liste">
             <a class="ligne" [routerLink]="['/compte', 'preferences']">
@@ -553,14 +569,14 @@ interface Reconnexion {
             <button type="button" class="ligne" [disabled]="exportEnCours()" (click)="exporter()">
               <span class="texte">
                 <b>Exporter mes données</b>
-                <span class="sous">{{ exportEnCours() ? 'Préparation du fichier…' : 'Profil, boîte et spots dans un fichier' }}</span>
+                <span class="sous">{{ exportEnCours() ? 'Préparation du fichier…' : 'Profil, boîte, spots et prises dans un fichier' }}</span>
               </span>
               <svg class="ico accent" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" /></svg>
             </button>
             <button #boutonSuppression type="button" class="ligne danger" [disabled]="suppressionEnCours()" (click)="demanderSuppression()">
               <span class="texte">
                 <b>Supprimer mon compte</b>
-                <span class="sous">{{ suppressionEnCours() ? 'Suppression en cours…' : 'Compte, boîte, spots et photos' }}</span>
+                <span class="sous">{{ suppressionEnCours() ? 'Suppression en cours…' : 'Compte, boîte, spots, prises et photos' }}</span>
               </span>
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5" /></svg>
             </button>
@@ -675,6 +691,13 @@ export class ComptePage {
   private readonly suppression = inject(SOURCE_SUPPRESSION);
   private readonly etatLocal = inject(SuppressionCompteService);
   private readonly choixConseil = inject(ConseilChoixStore);
+  private readonly prisesService = inject(PrisesService);
+
+  /** « 2 prises », « 1 prise » ou « Aucune prise » ; `null` tant que les prises ne sont pas lues. */
+  protected readonly nombrePrises = computed(() => {
+    const prises = this.prisesService.prises();
+    return prises === null ? null : libelleNombrePrises(prises.length);
+  });
 
   protected readonly confirmation = signal(false);
   protected readonly reconnexion = signal<Reconnexion | null>(null);

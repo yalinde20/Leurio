@@ -46,6 +46,19 @@ export interface SaisiePrise {
   photo?: Blob;
 }
 
+/**
+ * Ce que le pêcheur peut changer d'une prise (US 69) : le moment, le lieu et les conditions enregistrés ne changent jamais.
+ * `photo` : `undefined` garde la photo, un `Blob` la remplace, `null` la retire. Un leurre absent efface le leurre.
+ */
+export interface ModificationPrise {
+  espece: string;
+  tailleCm: number;
+  lureId?: string;
+  typeId?: string;
+  techniqueId?: string;
+  photo?: Blob | null;
+}
+
 /** Ce que l'écran sait déjà : le moment, le lieu et les conditions, enregistrés sans autre saisie. */
 export interface ContextePrise {
   date: Date;
@@ -74,6 +87,12 @@ export interface SourcePrises {
   ajouter(uid: string, data: Record<string, unknown>): Promise<void>;
   /** Envoie une photo dans `users/{uid}/prises/` de Storage et rend son adresse de téléchargement. Sans cache hors ligne. */
   envoyerPhoto(uid: string, photo: Blob): Promise<string>;
+  /** Fusionne `data` dans le document (`null` efface le champ) ; résout dès l'écriture locale, sans attendre le serveur. */
+  modifier(uid: string, id: string, data: Record<string, unknown>): Promise<void>;
+  /** Supprime le document ; résout dès l'écriture locale, sans attendre le serveur. */
+  supprimer(uid: string, id: string): Promise<void>;
+  /** Supprime une photo de Storage à partir de son adresse de téléchargement. Peut rejeter : l'appelant n'en dépend pas. */
+  supprimerPhoto(url: string): Promise<void>;
 }
 
 export const SOURCE_PRISES = new InjectionToken<SourcePrises>('SOURCE_PRISES', {
@@ -141,6 +160,10 @@ export class PrisesService {
   private readonly sourcePhoto = inject(SOURCE_PHOTO);
   private readonly _prises = signal<Prise[] | null>(null);
   private demarre = false;
+  private arreter: (() => void) | null = null;
+  private readonly _erreurLecture = signal(false);
+  /** Vrai quand la lecture des prises a échoué (carnet : « Impossible de charger ton carnet. »). */
+  readonly erreurLecture = this._erreurLecture.asReadonly();
 
   /**
    * `null` tant que le premier instantané n'est pas arrivé ; ensuite la plus récente d'abord.
@@ -179,6 +202,55 @@ export class PrisesService {
     });
   }
 
+  /**
+   * Rejette sans utilisateur connecté. Seuls l'espèce, la taille, le leurre et la photo sont écrits (US 69). Une nouvelle photo est envoyée
+   * avant l'écriture (hors ligne elle est ignorée et l'ancienne reste) ; l'ancienne photo est supprimée de Storage après l'écriture, sans
+   * l'attendre et sans que son échec n'empêche rien.
+   */
+  async modifier(id: string, saisie: ModificationPrise): Promise<void> {
+    this.suivre();
+    const uid = await this.source.uid();
+    if (uid === null) throw new Error('Aucun utilisateur connecté');
+    const ancienne = this._prises()?.find((p) => p.id === id)?.photoUrl;
+    const nouvelle = saisie.photo && this.sourcePhoto.enLigne() ? await this.envoyerPhoto(uid, saisie.photo) : undefined;
+    await this.source.modifier(uid, id, {
+      espece: saisie.espece,
+      tailleCm: saisie.tailleCm,
+      lureId: saisie.lureId ?? null,
+      typeId: saisie.typeId ?? null,
+      techniqueId: saisie.techniqueId ?? null,
+      ...(nouvelle ? { photoUrl: nouvelle } : saisie.photo === null ? { photoUrl: null } : {}),
+    });
+    if (ancienne && (nouvelle || saisie.photo === null)) void this.supprimerPhoto(ancienne);
+  }
+
+  /** Rejette sans utilisateur connecté. Supprime le document puis sa photo (si elle existe) sans attendre Storage (hors ligne il ne répond pas) ; l'échec de la photo n'empêche rien. */
+  async supprimer(id: string): Promise<void> {
+    this.suivre();
+    const uid = await this.source.uid();
+    if (uid === null) throw new Error('Aucun utilisateur connecté');
+    const photo = this._prises()?.find((p) => p.id === id)?.photoUrl;
+    await this.source.supprimer(uid, id);
+    if (photo) void this.supprimerPhoto(photo);
+  }
+
+  /** Relance la lecture après une erreur. */
+  reessayer(): void {
+    this.arreter?.();
+    this.arreter = null;
+    this.demarre = false;
+    this._erreurLecture.set(false);
+    this.suivre();
+  }
+
+  private async supprimerPhoto(url: string): Promise<void> {
+    try {
+      await this.source.supprimerPhoto(url);
+    } catch (erreur) {
+      console.warn("La photo n'a pas pu être supprimée.", erreur);
+    }
+  }
+
   private async envoyerPhoto(uid: string, photo: Blob): Promise<string> {
     try {
       return await this.source.envoyerPhoto(uid, await compresserPhoto(photo));
@@ -196,19 +268,26 @@ export class PrisesService {
           this._prises.set([]);
           return;
         }
-        this.source.ecouter(
+        this.arreter = this.source.ecouter(
           uid,
-          (documents) =>
+          (documents) => {
+            this._erreurLecture.set(false);
             this._prises.set(
               documents
                 .map(enPrise)
                 .filter((p): p is Prise => p !== null)
                 .sort((a, b) => b.createdAt - a.createdAt),
-            ),
-          (erreur) => console.warn("Les prises n'ont pas pu être lues.", erreur),
+            );
+          },
+          (erreur) => this.echecLecture(erreur),
         );
       },
-      (erreur: unknown) => console.warn("Les prises n'ont pas pu être lues.", erreur),
+      (erreur: unknown) => this.echecLecture(erreur),
     );
+  }
+
+  private echecLecture(erreur: unknown): void {
+    console.warn("Les prises n'ont pas pu être lues.", erreur);
+    this._erreurLecture.set(true);
   }
 }

@@ -42,12 +42,14 @@ test("critère 1 : given un compte anonyme, when j'ouvre Compte depuis l'avatar,
   }
 });
 
-test('critère 2 : given l’écran Compte, when je le parcours, then il montre dans cet ordre Réglages, Informations et Mes données avec leurs lignes', async ({ page }) => {
+test('critère 2 : given l’écran Compte, when je le parcours, then il montre dans cet ordre Ma pêche, Réglages, Informations et Mes données avec leurs lignes', async ({ page }) => {
   await ouvrirCompte(page);
   const elements = page.locator('ion-content:visible').locator('h2, .ligne');
   const textes = (await elements.allInnerTexts()).map((t) => t.split('\n')[0].trim());
 
   expect(textes).toEqual([
+    'Ma pêche',
+    'Carnet de prises',
     'Réglages',
     'Préférences',
     'Thème',
@@ -58,7 +60,7 @@ test('critère 2 : given l’écran Compte, when je le parcours, then il montre 
     'Mes données',
     'Exporter mes données',
     'Supprimer mon compte',
-  ].map((t) => (['Réglages', 'Informations', 'Mes données'].includes(t) ? expect.stringMatching(new RegExp(`^${t}$`, 'i')) : t)));
+  ].map((t) => (['Ma pêche', 'Réglages', 'Informations', 'Mes données'].includes(t) ? expect.stringMatching(new RegExp(`^${t}$`, 'i')) : t)));
   await expect(page.getByText('Réglementation', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Politique de confidentialité')).toHaveCount(0);
 });
@@ -111,7 +113,7 @@ test('critère 5 : given un téléphone de 390 px, when je mesure chaque ligne, 
   await ouvrirCompte(page);
   const lignes = page.locator('ion-content:visible .ligne');
 
-  expect(await lignes.count()).toBe(7);
+  expect(await lignes.count()).toBe(8);
   for (const ligne of await lignes.all()) {
     await ligne.scrollIntoViewIfNeeded();
     const boite = await ligne.boundingBox();

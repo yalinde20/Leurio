@@ -5,7 +5,7 @@
  * Contrat du DOM (dans `ion-content` de l'écran Compte, hors natif) :
  *  - carte du haut : `section.carte` avec le titre « Compte anonyme » (ou « Connecté avec … »), la phrase d'aide et UN bouton « Se connecter » ;
  *    les trois choix « Continuer avec Apple », « … Google », « … l’e-mail » n'apparaissent qu'après avoir touché « Se connecter ».
- *  - sections : un `h2` par section (« Réglages », « Informations », « Mes données »), puis ses lignes.
+ *  - sections : un `h2` par section (« Ma pêche » (US 69), « Réglages », « Informations », « Mes données »), puis ses lignes.
  *  - ligne : un `a` ou un `button` de classe `ligne` (le « .liste » est son conteneur) ; la ligne de danger porte aussi la classe `danger`
  *    et sa couleur calculée est `var(--lr-danger)` ; `min-height` calculé d'au moins 48px (maquette : 56px).
  *  - « Carte de pêche » : `a.ligne` href https://www.cartedepeche.fr, target _blank, rel noopener, avec « cartedepeche.fr » et « ↗ ».
@@ -77,6 +77,7 @@ describe('US 300 : Compte, critère 2 (sections et lignes dans l’ordre)', () =
       e.tagName === 'H2' ? `# ${compact(e.textContent)}` : compact(e.textContent),
     );
     const attendu = [
+      ['# Ma pêche', 'Carnet de prises'], // US 69
       ['# Réglages', 'Préférences', 'Thème'],
       ['# Informations', 'À propos et sources', 'Confidentialité et consentements', 'Carte de pêche'],
       ['# Mes données', 'Exporter mes données', 'Supprimer mon compte'],
@@ -188,7 +189,7 @@ describe('US 300 : Compte, critère 5 (zones tactiles)', () => {
     const { page } = await ouvrirCompte();
     const toutes = lignes(contenu(page));
 
-    expect(toutes).toHaveLength(7);
+    expect(toutes).toHaveLength(8); // 7 + « Carnet de prises » (US 69)
     for (const ligne of toutes) {
       const hauteur = parseFloat(getComputedStyle(ligne).minHeight);
       expect(hauteur, `${compact(ligne.textContent).slice(0, 30)} : min-height ${getComputedStyle(ligne).minHeight}`).toBeGreaterThanOrEqual(48);

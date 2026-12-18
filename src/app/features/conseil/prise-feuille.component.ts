@@ -3,13 +3,13 @@ import { AstroService } from '../../core/data/astro.service';
 import { CatalogService, Couleur, Espece, TypeLeurre } from '../../core/data/catalog.service';
 import { ReleveActuel } from '../../core/data/conditions.service';
 import { AccesPhotoRefuse, EchecEnvoiPhoto, SOURCE_PHOTO } from '../../core/data/photo-leurre';
-import { ConditionsPrise, PrisesService } from '../../core/data/prises.service';
+import { ConditionsPrise, Prise, PrisesService } from '../../core/data/prises.service';
 import { FEATURE_FLAGS } from '../../core/firebase/feature-flags';
 import { TackleBoxService } from '../../core/data/tackle-box.service';
 import { UnitesService } from '../../shared/unites.service';
-import { formaterHeure, formaterTempEau, formaterVent, motCiel } from './conditions-format';
-import { formaterTaille } from './conseil-format';
+import { formaterHeure } from './conditions-format';
 import { FeuilleConseilComponent } from './feuille-conseil.component';
+import { libelleLeurre, quandPrise, resumerConditions } from './prise-format';
 
 /** Ce que l'écran Conseil sait déjà du lieu et du moment : rien de tout cela n'est saisi. */
 export interface ContexteSaisiePrise {
@@ -36,7 +36,6 @@ interface ChoixLeurre {
   libelle: string;
 }
 
-const nombre = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 const nombreTaille = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 const TAILLE_MAX_CM = 300;
 
@@ -230,9 +229,31 @@ const TAILLE_MAX_CM = 300;
     .enregistrer:disabled {
       opacity: 0.5;
     }
+    .supprimer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 48px;
+      border: 1.5px solid var(--lr-danger);
+      border-radius: 14px;
+      background: transparent;
+      color: var(--lr-danger);
+      font: 700 17px var(--lr-police-texte);
+    }
+    .supprimer svg {
+      width: 20px;
+      height: 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
   `,
   template: `
-    <app-feuille-conseil titre="J'ai pris un poisson" [croix]="true" (ferme)="ferme.emit()">
+    <app-feuille-conseil [titre]="titre()" [croix]="true" (ferme)="ferme.emit()">
       <div class="champs">
         <div class="groupe">
           <p class="etiquette" id="prise-espece">Espèce</p>
@@ -282,8 +303,8 @@ const TAILLE_MAX_CM = 300;
         <div class="groupe" role="group" aria-labelledby="prise-photo">
           <p class="etiquette" id="prise-photo">Photo <span class="facultatif">(facultatif)</span></p>
           <div class="photo">
-            @if (photo()) {
-              @if (apercu(); as source) {
+            @if (photo() || photoExistante()) {
+              @if (apercu() ?? photoExistante(); as source) {
                 <img class="vignette" [src]="source" alt="Photo de la prise" />
               }
               <button type="button" class="lien" (click)="retirerPhoto()">Retirer la photo</button>
@@ -301,19 +322,25 @@ const TAILLE_MAX_CM = 300;
         </div>
         }
         <div class="auto">
-          <p class="etiquette">Ajouté automatiquement</p>
-          <p>{{ quand }} · {{ contexte().lieu }}</p>
+          <p class="etiquette">{{ prise() ? 'Enregistré avec la prise' : 'Ajouté automatiquement' }}</p>
+          <p>{{ quand }} · {{ lieu() }}</p>
           @if (resume(); as texte) {
             <p>{{ texte }}</p>
           } @else {
-            <p class="inconnu">Conditions : inconnues pour l'instant.</p>
+            <p class="inconnu">{{ prise() ? 'Conditions inconnues.' : "Conditions : inconnues pour l'instant." }}</p>
           }
         </div>
-        <button type="button" class="enregistrer" [disabled]="enCours()" (click)="enregistrer()">Enregistrer la prise</button>
+        <button type="button" class="enregistrer" [disabled]="enCours()" (click)="enregistrer()">{{ prise() ? 'Enregistrer les changements' : 'Enregistrer la prise' }}</button>
+        @if (prise()) {
+          <button type="button" class="supprimer" [disabled]="enCours()" (click)="supprimer.emit()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5" /></svg>
+            Supprimer la prise
+          </button>
+        }
         @if (erreurEcriture(); as message) {
           <p class="erreur" role="alert">{{ message }}</p>
         }
-        @if (horsLigne) {
+        @if (horsLigne && !prise()) {
           <p class="hors-ligne">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8v.2" /></svg>
             Pas de réseau : ta prise sera gardée sur ton téléphone et envoyée plus tard.
@@ -324,11 +351,16 @@ const TAILLE_MAX_CM = 300;
   `,
 })
 export class PriseFeuilleComponent implements OnInit {
-  readonly contexte = input.required<ContexteSaisiePrise>();
+  /** Absent en modification : le lieu, le moment et les conditions sont alors ceux de la prise. */
+  readonly contexte = input<ContexteSaisiePrise | null>(null);
+  /** US 69 : la prise à modifier. La feuille est alors remplie, enregistre les changements et propose « Supprimer la prise ». */
+  readonly prise = input<Prise | null>(null);
   /** Le code de l'espèce choisie sur l'écran Conseil : préchoisie ; `null` pour « Toutes les espèces ». */
   readonly especeInitiale = input<string | null>(null);
   readonly ferme = output<void>();
   readonly enregistree = output<PriseEnregistree>();
+  /** Modification : « Supprimer la prise » touché (la confirmation est demandée par l'écran). */
+  readonly supprimer = output<void>();
 
   private readonly prises = inject(PrisesService);
   private readonly boite = inject(TackleBoxService);
@@ -341,7 +373,7 @@ export class PriseFeuilleComponent implements OnInit {
 
   /** L'instant de la prise : celui où la feuille s'ouvre. */
   private readonly instant = new Date();
-  protected readonly quand = `Aujourd'hui, ${formaterHeure(this.instant)}`;
+  protected quand = `Aujourd'hui, ${formaterHeure(this.instant)}`;
   protected readonly horsLigne = navigator.onLine === false;
 
   protected readonly especes = signal<Espece[]>([]);
@@ -352,43 +384,47 @@ export class PriseFeuilleComponent implements OnInit {
   protected readonly leurre = signal('');
   protected readonly photo = signal<Blob | null>(null);
   protected readonly apercu = signal<string | null>(null);
+  /** Modification : l'adresse de la photo déjà enregistrée, tant qu'elle n'est ni retirée ni remplacée. */
+  protected readonly photoExistante = signal<string | null>(null);
   protected readonly messagePhoto = signal<string | null>(null);
   protected readonly erreurEspece = signal(false);
   protected readonly erreurTaille = signal(false);
   protected readonly erreurEcriture = signal<string | null>(null);
   protected readonly enCours = signal(false);
 
-  protected readonly boiteVide = computed(() => this.boite.leurres()?.length === 0);
-  protected readonly choixLeurres = computed<ChoixLeurre[]>(() =>
-    (this.boite.leurres() ?? []).map((l) => {
-      const type = this.types().find((t) => t.id === l.typeId)?.nom ?? l.typeId;
-      const couleur = this.couleurs().find((c) => c.id === l.couleur)?.nom ?? l.couleur;
-      return { id: l.id, typeId: l.typeId, libelle: `${type} ${formaterTaille({ valeur: l.tailleCm, unite: 'cm' }, this.unites.choix())} ${couleur.toLowerCase()}` };
-    }),
-  );
+  protected readonly boiteVide = computed(() => this.boite.leurres()?.length === 0 && this.choixLeurres().length === 0);
+  protected readonly choixLeurres = computed<ChoixLeurre[]>(() => {
+    const choix = (this.boite.leurres() ?? []).map((l) => {
+      return { id: l.id, typeId: l.typeId, libelle: libelleLeurre(l, this.types(), this.couleurs(), this.unites.choix()) };
+    });
+    // Modification : le leurre de la prise a pu quitter la boîte ; il reste proposé (sous le nom de son type) pour ne pas être effacé sans le vouloir.
+    const prise = this.prise();
+    if (prise?.lureId && this.boite.leurres() !== null && !choix.some((l) => l.id === prise.lureId)) {
+      const typeId = prise.typeId ?? '';
+      choix.push({ id: prise.lureId, typeId, libelle: this.types().find((t) => t.id === typeId)?.nom ?? (typeId || 'Leurre retiré de la boîte') });
+    }
+    return choix;
+  });
+
+  protected readonly titre = computed(() => (this.prise() ? 'Modifier la prise' : "J'ai pris un poisson"));
+  protected readonly lieu = computed(() => this.prise()?.lieu ?? this.contexte()?.lieu ?? '');
 
   /** Les conditions écrites avec la prise : celles du relevé de l'écran et la phase de la lune ; `null` quand rien n'est connu. */
   private readonly conditions = computed<ConditionsPrise | null>(() => {
-    const releve = this.contexte().releve;
-    if (!releve) return null;
+    const contexte = this.contexte();
+    const releve = contexte?.releve;
+    if (!contexte || !releve) return null;
     const { tempEau, sourceTempEau, nuages, vent } = releve.conditions;
     const pression = releve.pressionHpa;
     if (tempEau === null && pression === null && nuages === null && vent === null) return null;
-    const { latitude, longitude } = this.contexte();
+    const { latitude, longitude } = contexte;
     return { tempEau, sourceTempEau, pression, nuages, vent, lune: this.astro.lune(this.instant, { latitude, longitude }).phase };
   });
 
   /** « Eau 11,6 °C · 1 012 hPa · nuageux, vent 14 km/h · lune : premier croissant », sans les parties inconnues. */
   protected readonly resume = computed<string | null>(() => {
-    const c = this.conditions();
-    if (!c) return null;
-    const parties: string[] = [];
-    if (c.tempEau !== null) parties.push(`Eau ${formaterTempEau(c.tempEau, this.unites.choix())}`);
-    if (c.pression !== null) parties.push(`${nombre.format(c.pression)} hPa`);
-    if (c.nuages !== null) parties.push(motCiel(c.nuages).toLowerCase());
-    if (c.vent !== null) parties.push(`vent ${formaterVent(c.vent)}`);
-    if (c.lune) parties.push(`lune ${c.lune.toLowerCase()}`);
-    return parties.join(' · ');
+    const prise = this.prise();
+    return resumerConditions(prise ? prise.conditions : this.conditions(), this.unites.choix());
   });
 
   constructor() {
@@ -396,9 +432,20 @@ export class PriseFeuilleComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.espece.set(this.especeInitiale());
+    const prise = this.prise();
+    if (prise) {
+      this.quand = quandPrise(new Date(prise.date));
+      this.taille.set(String(prise.tailleCm).replace('.', ','));
+      this.leurre.set(prise.lureId ?? '');
+      this.photoExistante.set(prise.photoUrl ?? null);
+    }
+    this.espece.set(prise?.espece ?? this.especeInitiale());
     // Sans contenu, la liste d'espèces est vide : la saisie reste ouverte mais on ne peut rien enregistrer.
-    void this.catalogue.especes().then((e) => this.especes.set(e), () => undefined);
+    void this.catalogue.especes().then((e) => {
+      this.especes.set(e);
+      // Une prise garde l'espèce telle qu'elle est écrite (le code, ou un nom pour une ancienne prise) : on retrouve la puce correspondante.
+      if (prise) this.espece.set(e.find((x) => x.code === prise.espece || x.nom === prise.espece)?.code ?? prise.espece);
+    }, () => undefined);
     void this.catalogue.typesDeLeurres().then((t) => this.types.set(t), () => undefined);
     void this.catalogue.couleurs().then((c) => this.couleurs.set(c), () => undefined);
   }
@@ -436,6 +483,7 @@ export class PriseFeuilleComponent implements OnInit {
   protected retirerPhoto(): void {
     this.libererApercu();
     this.photo.set(null);
+    this.photoExistante.set(null);
     this.messagePhoto.set(null);
   }
 
@@ -446,11 +494,36 @@ export class PriseFeuilleComponent implements OnInit {
     this.erreurTaille.set(tailleCm === null);
     this.erreurEcriture.set(null);
     if (code === null || tailleCm === null) return;
-    const { lieu, latitude, longitude, spotId, departement } = this.contexte();
     const choisi = this.choixLeurres().find((l) => l.id === this.leurre());
     const photo = this.photo();
+    const modifiee = this.prise();
+    const contexte = this.contexte();
+    if (!modifiee && !contexte) return;
     this.enCours.set(true);
     try {
+      if (modifiee) {
+        // Une ancienne prise peut porter le nom de l'espèce plutôt que son code : on garde sa forme.
+        const nom = this.especes().find((e) => e.code === code)?.nom ?? code;
+        // Leurre non touché (ou boîte pas encore lue) : on garde celui de la prise tel quel.
+        const inchange = this.leurre() === (modifiee.lureId ?? '');
+        const leurre = inchange
+          ? { lureId: modifiee.lureId, typeId: modifiee.typeId, techniqueId: modifiee.techniqueId }
+          : { lureId: choisi?.id, typeId: choisi?.typeId, techniqueId: undefined };
+        const ecrite = this.especes().some((e) => e.code === modifiee.espece) ? code : nom;
+        await this.prises.modifier(modifiee.id, {
+          espece: ecrite,
+          tailleCm,
+          ...(leurre.lureId ? { lureId: leurre.lureId } : {}),
+          ...(leurre.typeId ? { typeId: leurre.typeId } : {}),
+          ...(leurre.techniqueId ? { techniqueId: leurre.techniqueId } : {}),
+          // Garder (`undefined`), remplacer (un fichier) ou retirer (`null`) la photo.
+          ...(photo ? { photo } : modifiee.photoUrl && !this.photoExistante() ? { photo: null } : {}),
+        });
+        this.enregistree.emit({ libelle: `${nom} · ${nombreTaille.format(tailleCm)} cm`, gardee: navigator.onLine === false });
+        return;
+      }
+      if (!contexte) return;
+      const { lieu, latitude, longitude, spotId, departement } = contexte;
       await this.prises.noter(
         {
           espece: code,

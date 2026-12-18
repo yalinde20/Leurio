@@ -22,7 +22,7 @@
  *  src/app/core/firebase/source-suppression.ts : export function creerSourceSuppressionFirebase(injector: Injector): SourceSuppression
  *
  *  Contrat du DOM (écran Compte) :
- *   - Groupe « Mes données » : sous « Exporter mes données », une rangée-bouton « Supprimer mon compte » (sous-titre « Compte, boîte, spots et photos »),
+ *   - Groupe « Mes données » : sous « Exporter mes données », une rangée-bouton « Supprimer mon compte » (sous-titre « Compte, boîte, spots, prises et photos »),
  *     pour tout compte (anonyme compris).
  *   - Toucher la rangée ouvre un `[role="alertdialog"]` « Supprimer définitivement ton compte, ta boîte et tes spots ? » avec le texte
  *     « Tes leurres, leurs photos et tes spots seront effacés. Cette action est irréversible. » et les boutons « Supprimer définitivement » et « Annuler ».
@@ -129,7 +129,7 @@ describe('US 98 : « Supprimer mon compte » dans Compte', () => {
     const texte = compact(page.querySelector('ion-content')!.textContent);
 
     expect(rangee(page), 'bouton Supprimer mon compte').toBeTruthy();
-    expect(texte).toContain(compact('Compte, boîte, spots et photos'));
+    expect(texte).toContain(compact('Compte, boîte, spots, prises et photos'));
     expect(texte.indexOf(compact('Supprimer mon compte'))).toBeGreaterThan(texte.indexOf(compact('Exporter mes données')));
   });
 
