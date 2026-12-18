@@ -61,3 +61,6 @@ serviceAccountKey.json
 google-services.json
 GoogleService-Info.plist
 src/app/core/firebase/config.reelle.ts
+
+# Poids du moteur agrégés (US 71) : générés par scripts/agreger-poids.ts, jamais versionnés
+/public/poids-publies.json
