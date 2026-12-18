@@ -1,5 +1,8 @@
+import { Couleur, TypeLeurre } from '../../core/data/catalog.service';
 import { ConditionsPrise } from '../../core/data/prises.service';
+import { Leurre } from '../../core/data/tackle-box.service';
 import { Unites } from '../../shared/unites';
+import { formaterTaille } from './conseil-format';
 import { formaterHeure, formaterTempEau, formaterVent, motCiel } from './conditions-format';
 
 const nombre = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
@@ -27,4 +30,11 @@ export function quandPrise(date: Date, maintenant: Date = new Date()): string {
   if (ecart === 1) return `Hier, ${heure}`;
   const texte = dateLongue.format(date);
   return `${texte.charAt(0).toUpperCase()}${texte.slice(1)}, ${heure}`;
+}
+
+/** « Shad 10 cm gardon » : le type, la taille (selon les unités) et la couleur d'un leurre de la boîte. */
+export function libelleLeurre(leurre: Leurre, types: TypeLeurre[], couleurs: Couleur[], unites: Unites = 'metriques'): string {
+  const type = types.find((t) => t.id === leurre.typeId)?.nom ?? leurre.typeId;
+  const couleur = couleurs.find((c) => c.id === leurre.couleur)?.nom ?? leurre.couleur;
+  return `${type} ${formaterTaille({ valeur: leurre.tailleCm, unite: 'cm' }, unites)} ${couleur.toLowerCase()}`;
 }

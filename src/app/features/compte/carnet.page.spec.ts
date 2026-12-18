@@ -140,7 +140,7 @@ describe('US 69 : critère 1 (carnet rempli, écran B)', () => {
     const ancienne = t.indexOf(compact('Black-bass · 38 cm'));
     expect(recente, 'prise récente').toBeGreaterThanOrEqual(0);
     expect(ancienne, 'prise ancienne').toBeGreaterThan(recente);
-    expect(t).toContain(compact('Shad'));
+    expect(t).toContain(compact('Shad 10 cm gardon'));
     expect(t).toContain(compact('Pont de Cé'));
     expect(t).toContain(compact('Eau 11,5 °C'));
     expect(t).toContain(compact('1 018 hPa'));

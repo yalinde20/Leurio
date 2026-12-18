@@ -1,10 +1,11 @@
 import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { IonContent, IonHeader, IonTitle, IonToolbar } from '@ionic/angular';
-import { CatalogService, Espece, TypeLeurre } from '../../core/data/catalog.service';
+import { CatalogService, Couleur, Espece, TypeLeurre } from '../../core/data/catalog.service';
 import { Prise, PrisesService } from '../../core/data/prises.service';
+import { TackleBoxService } from '../../core/data/tackle-box.service';
 import { PriseFeuilleComponent } from '../conseil/prise-feuille.component';
-import { quandPrise, resumerConditions } from '../conseil/prise-format';
+import { libelleLeurre, quandPrise, resumerConditions } from '../conseil/prise-format';
 import { BoutonRetourComponent } from '../../shared/bouton-retour/bouton-retour.component';
 import { PortailDirective } from '../../shared/portail/portail.directive';
 import { UnitesService } from '../../shared/unites.service';
@@ -381,6 +382,8 @@ export class CarnetPage implements OnInit {
 
   private readonly especes = signal<Espece[]>([]);
   private readonly types = signal<TypeLeurre[]>([]);
+  private readonly couleurs = signal<Couleur[]>([]);
+  private readonly boite = inject(TackleBoxService);
   protected readonly ouverte = signal<Prise | null>(null);
   protected readonly confirmation = signal<Prise | null>(null);
   protected readonly suppressionEnCours = signal(false);
@@ -394,7 +397,7 @@ export class CarnetPage implements OnInit {
     return liste.map((prise) => ({
       prise,
       titre: this.titreDe(prise),
-      leurre: prise.typeId ? (this.types().find((t) => t.id === prise.typeId)?.nom ?? prise.typeId) : 'Leurre non indiqué',
+      leurre: this.leurreDe(prise),
       quand: `${quandPrise(new Date(prise.date))} · ${prise.lieu}`,
       conditions: resumerConditions(prise.conditions, this.unites.choix()) ?? 'Conditions inconnues',
     }));
@@ -416,7 +419,15 @@ export class CarnetPage implements OnInit {
 
   ngOnInit(): void {
     void this.catalogue.especes().then((e) => this.especes.set(e), () => undefined);
+    void this.catalogue.couleurs().then((c) => this.couleurs.set(c), () => undefined);
     void this.catalogue.typesDeLeurres().then((t) => this.types.set(t), () => undefined);
+  }
+
+  /** « Shad 10 cm gardon » ; le nom du type si le leurre a quitté la boîte ; « Leurre non indiqué » sans leurre. */
+  private leurreDe(prise: Prise): string {
+    const dansBoite = prise.lureId ? this.boite.leurres()?.find((l) => l.id === prise.lureId) : undefined;
+    if (dansBoite) return libelleLeurre(dansBoite, this.types(), this.couleurs(), this.unites.choix());
+    return prise.typeId ? (this.types().find((t) => t.id === prise.typeId)?.nom ?? prise.typeId) : 'Leurre non indiqué';
   }
 
   /** « Sandre · 52 cm » : l'espèce est écrite par son code, ou par son nom pour une ancienne prise. */

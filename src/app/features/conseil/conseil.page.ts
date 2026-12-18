@@ -1070,7 +1070,7 @@ export class ConseilPage implements OnInit {
 
   protected voirCarnet(): void {
     this.confirmationPrise.set(null);
-    void this.router.navigateByUrl('/carnet');
+    void this.router.navigateByUrl('/compte/carnet');
   }
 
   protected nomEspece(): string {

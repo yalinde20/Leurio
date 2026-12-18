@@ -18,6 +18,7 @@
  * Doubles : comme conseil.page.avis.spec.ts ; aucun accès réseau.
  */
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { provideIonicAngular } from '@ionic/angular';
 import { AstroService, LuneDuMoment, SoleilDuJour } from '../../core/data/astro.service';
 import { CatalogService } from '../../core/data/catalog.service';
@@ -380,5 +381,20 @@ describe('ConseilPage : noter une prise (US 68)', () => {
     expect(note).toBeDefined();
     expect(bouton.compareDocumentPosition(note as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(note?.querySelector('svg')).not.toBeNull();
+  });
+});
+
+describe('ConseilPage : « Voir le carnet » (US 69)', () => {
+  it('given une prise enregistrée, when je touche « Voir le carnet », then le carnet s’ouvre dans le Compte (/compte/carnet)', async () => {
+    const { page, attendre } = await afficher();
+    const naviguer = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const d = await ouvrir(page, attendre);
+    await remplir(d, attendre);
+    await enregistrer(page, attendre);
+
+    [...confirmation(page)!.querySelectorAll<HTMLElement>('button')].find((b) => norm(b.textContent).includes(norm('Voir le carnet')))!.click();
+    await attendre();
+
+    expect(naviguer).toHaveBeenCalledWith('/compte/carnet');
   });
 });

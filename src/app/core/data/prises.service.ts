@@ -205,7 +205,7 @@ export class PrisesService {
   /**
    * Rejette sans utilisateur connecté. Seuls l'espèce, la taille, le leurre et la photo sont écrits (US 69). Une nouvelle photo est envoyée
    * avant l'écriture (hors ligne elle est ignorée et l'ancienne reste) ; l'ancienne photo est supprimée de Storage après l'écriture, sans
-   * que l'échec de cette suppression n'empêche rien.
+   * l'attendre et sans que son échec n'empêche rien.
    */
   async modifier(id: string, saisie: ModificationPrise): Promise<void> {
     this.suivre();
@@ -221,17 +221,17 @@ export class PrisesService {
       techniqueId: saisie.techniqueId ?? null,
       ...(nouvelle ? { photoUrl: nouvelle } : saisie.photo === null ? { photoUrl: null } : {}),
     });
-    if (ancienne && (nouvelle || saisie.photo === null)) await this.supprimerPhoto(ancienne);
+    if (ancienne && (nouvelle || saisie.photo === null)) void this.supprimerPhoto(ancienne);
   }
 
-  /** Rejette sans utilisateur connecté. Supprime le document puis sa photo (si elle existe) ; l'échec de la photo n'empêche rien. */
+  /** Rejette sans utilisateur connecté. Supprime le document puis sa photo (si elle existe) sans attendre Storage (hors ligne il ne répond pas) ; l'échec de la photo n'empêche rien. */
   async supprimer(id: string): Promise<void> {
     this.suivre();
     const uid = await this.source.uid();
     if (uid === null) throw new Error('Aucun utilisateur connecté');
     const photo = this._prises()?.find((p) => p.id === id)?.photoUrl;
     await this.source.supprimer(uid, id);
-    if (photo) await this.supprimerPhoto(photo);
+    if (photo) void this.supprimerPhoto(photo);
   }
 
   /** Relance la lecture après une erreur. */

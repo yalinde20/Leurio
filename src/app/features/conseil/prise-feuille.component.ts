@@ -8,9 +8,8 @@ import { FEATURE_FLAGS } from '../../core/firebase/feature-flags';
 import { TackleBoxService } from '../../core/data/tackle-box.service';
 import { UnitesService } from '../../shared/unites.service';
 import { formaterHeure } from './conditions-format';
-import { formaterTaille } from './conseil-format';
 import { FeuilleConseilComponent } from './feuille-conseil.component';
-import { quandPrise, resumerConditions } from './prise-format';
+import { libelleLeurre, quandPrise, resumerConditions } from './prise-format';
 
 /** Ce que l'écran Conseil sait déjà du lieu et du moment : rien de tout cela n'est saisi. */
 export interface ContexteSaisiePrise {
@@ -396,9 +395,7 @@ export class PriseFeuilleComponent implements OnInit {
   protected readonly boiteVide = computed(() => this.boite.leurres()?.length === 0 && this.choixLeurres().length === 0);
   protected readonly choixLeurres = computed<ChoixLeurre[]>(() => {
     const choix = (this.boite.leurres() ?? []).map((l) => {
-      const type = this.types().find((t) => t.id === l.typeId)?.nom ?? l.typeId;
-      const couleur = this.couleurs().find((c) => c.id === l.couleur)?.nom ?? l.couleur;
-      return { id: l.id, typeId: l.typeId, libelle: `${type} ${formaterTaille({ valeur: l.tailleCm, unite: 'cm' }, this.unites.choix())} ${couleur.toLowerCase()}` };
+      return { id: l.id, typeId: l.typeId, libelle: libelleLeurre(l, this.types(), this.couleurs(), this.unites.choix()) };
     });
     // Modification : le leurre de la prise a pu quitter la boîte ; il reste proposé (sous le nom de son type) pour ne pas être effacé sans le vouloir.
     const prise = this.prise();
@@ -507,12 +504,18 @@ export class PriseFeuilleComponent implements OnInit {
       if (modifiee) {
         // Une ancienne prise peut porter le nom de l'espèce plutôt que son code : on garde sa forme.
         const nom = this.especes().find((e) => e.code === code)?.nom ?? code;
+        // Leurre non touché (ou boîte pas encore lue) : on garde celui de la prise tel quel.
+        const inchange = this.leurre() === (modifiee.lureId ?? '');
+        const leurre = inchange
+          ? { lureId: modifiee.lureId, typeId: modifiee.typeId, techniqueId: modifiee.techniqueId }
+          : { lureId: choisi?.id, typeId: choisi?.typeId, techniqueId: undefined };
         const ecrite = this.especes().some((e) => e.code === modifiee.espece) ? code : nom;
         await this.prises.modifier(modifiee.id, {
           espece: ecrite,
           tailleCm,
-          ...(choisi ? { lureId: choisi.id, typeId: choisi.typeId || undefined } : {}),
-          ...(modifiee.techniqueId && choisi?.id === modifiee.lureId ? { techniqueId: modifiee.techniqueId } : {}),
+          ...(leurre.lureId ? { lureId: leurre.lureId } : {}),
+          ...(leurre.typeId ? { typeId: leurre.typeId } : {}),
+          ...(leurre.techniqueId ? { techniqueId: leurre.techniqueId } : {}),
           // Garder (`undefined`), remplacer (un fichier) ou retirer (`null`) la photo.
           ...(photo ? { photo } : modifiee.photoUrl && !this.photoExistante() ? { photo: null } : {}),
         });
