@@ -15,6 +15,11 @@ module.exports = defineConfig([
     ],
     processor: angular.processInlineTemplates,
     rules: {
+      // Convention « _nom » : variable ou paramètre volontairement inutilisé (reste d'une déstructuration, signature imposée).
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_', ignoreRestSiblings: true },
+      ],
       '@angular-eslint/directive-selector': [
         'error',
         {
