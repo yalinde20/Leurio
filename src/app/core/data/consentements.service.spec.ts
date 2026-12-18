@@ -97,7 +97,7 @@ describe('US 94 : ConsentementsService', () => {
     expect(service.analytics()).toBe(true);
     await fin;
 
-    expect(ecritures).toEqual([{ uid: 'uid-test-123', champs: { consentements: { analytics: true, video: false } } }]);
+    expect(ecritures).toEqual([{ uid: 'uid-test-123', champs: { consentements: { analytics: true, video: false, partageAnonyme: false } } }]);
     expect(service.video()).toBe(false);
   });
 
@@ -117,7 +117,7 @@ describe('US 94 : ConsentementsService', () => {
     await service.modifier('video', true);
 
     expect(service.video()).toBe(true);
-    expect(ecritures).toEqual([{ uid: 'uid-test-123', champs: { consentements: { analytics: true, video: true } } }]);
+    expect(ecritures).toEqual([{ uid: 'uid-test-123', champs: { consentements: { analytics: true, video: true, partageAnonyme: false } } }]);
   });
 
   it('critère 2 : given j\'avais accepté Analytics, when je le désactive, then analytics() redevient faux et users/{uid} reçoit faux', async () => {
@@ -127,7 +127,7 @@ describe('US 94 : ConsentementsService', () => {
     await service.modifier('analytics', false);
 
     expect(service.analytics()).toBe(false);
-    expect(ecritures).toEqual([{ uid: 'uid-test-123', champs: { consentements: { analytics: false, video: true } } }]);
+    expect(ecritures).toEqual([{ uid: 'uid-test-123', champs: { consentements: { analytics: false, video: true, partageAnonyme: false } } }]);
   });
 
   it('critère 2 : given les signaux du service, when un autre code les regarde, then ils sont en lecture seule (seul modifier() change un consentement)', () => {
@@ -184,7 +184,7 @@ describe('US 94 : ConsentementsService, lecture et écriture concurrentes', () =
     finir();
     await fin;
 
-    expect(ecritures).toEqual([{ consentements: { analytics: true, video: false } }]);
+    expect(ecritures).toEqual([{ consentements: { analytics: true, video: false, partageAnonyme: false } }]);
     expect(service.analytics()).toBe(true);
     expect(service.video()).toBe(false);
   });
@@ -267,7 +267,7 @@ describe('US 94 : ConsentementsService, hors ligne sans cache', () => {
     arriver({ analytics: true, video: false });
     await fin;
 
-    expect(ecritures).toEqual([{ consentements: { analytics: false, video: false } }]);
+    expect(ecritures).toEqual([{ consentements: { analytics: false, video: false, partageAnonyme: false } }]);
   });
 
   it('given une lecture en échec, when elle échoue, then charge() reste faux et charger() peut être rappelé', async () => {

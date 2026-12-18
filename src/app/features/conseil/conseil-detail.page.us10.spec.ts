@@ -302,7 +302,7 @@ describe('Vidéo tierce après consentement dans la fiche animation (US 10)', ()
     expect(titres(env.page)).toContain('Vidéo complète');
     expect(lecteur(env.page), 'la boucle reste en place').not.toBeNull();
     // Le choix est écrit sur le compte (analytics inchangé).
-    expect(ecritures).toEqual([{ uid: 'uid-test-123', champs: { consentements: { analytics: false, video: true } } }]);
+    expect(ecritures).toEqual([{ uid: 'uid-test-123', champs: { consentements: { analytics: false, video: true, partageAnonyme: false } } }]);
   });
 
   it("critère 3 : given un pêcheur qui a déjà accepté la vidéo, when il ouvre la fiche d'une animation avec une vidéo tierce, then le lecteur se charge sans redemander", async () => {
@@ -343,7 +343,7 @@ describe('Vidéo tierce après consentement dans la fiche animation (US 10)', ()
     const v = lecteur(env.page);
     expect(v, 'la boucle courte reste dans la fiche').not.toBeNull();
     expect(v!.hasAttribute('autoplay') || v!.autoplay).toBe(true);
-    expect(ecritures).toEqual([{ uid: 'uid-test-123', champs: { consentements: { analytics: false, video: false } } }]);
+    expect(ecritures).toEqual([{ uid: 'uid-test-123', champs: { consentements: { analytics: false, video: false, partageAnonyme: false } } }]);
   });
 
   it("critère 4 : given j'ai refusé sur une fiche, when j'ouvre à nouveau une fiche avec une vidéo tierce, then la question n'est plus posée", async () => {

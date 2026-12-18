@@ -22,6 +22,9 @@ import { provideIonicAngular } from '@ionic/angular';
 import { AstroService, LuneDuMoment, SoleilDuJour } from '../../core/data/astro.service';
 import { Animation, CatalogService, Couleur, TypeLeurre } from '../../core/data/catalog.service';
 import { ConditionsService, ReleveActuel } from '../../core/data/conditions.service';
+import { SOURCE_COMPTE } from '../../core/data/compte.service';
+import { ConsentementsService } from '../../core/data/consentements.service';
+import { SOURCE_PROFIL } from '../../core/data/profil.service';
 import { SOURCE_FEEDBACK } from '../../core/data/feedback.service';
 import { MoteurService } from '../../core/data/moteur.service';
 import { PositionService, ResultatPosition } from '../../core/data/position.service';
@@ -92,6 +95,9 @@ async function afficher(envoyer: Envoi = async () => undefined) {
     imports: [ConseilPage],
     providers: [
       provideIonicAngular(),
+      // US 333 : les avis ne partent qu'avec le consentement au partage anonyme.
+      { provide: SOURCE_COMPTE, useValue: { uidCourant: async () => 'u1', connecterAnonymement: async () => 'u1', profilExiste: async () => true, ecrireProfil: async () => undefined } },
+      { provide: SOURCE_PROFIL, useValue: { lireConsentements: async () => ({ analytics: false, video: null, partageAnonyme: true }), mettreAJour: async () => undefined } },
       { provide: SOURCE_FEEDBACK, useValue: { envoyer: (f: Record<string, unknown>) => (envois.push(f), envoyer(f)) } },
       { provide: SOURCE_TACKLE_BOX, useValue: { uid: async () => null, ecouter: () => () => undefined } },
       { provide: PositionService, useValue: { positionGps: async () => ANGERS } },
@@ -104,6 +110,7 @@ async function afficher(envoyer: Envoi = async () => undefined) {
       { provide: MoteurService, useValue: { conseiller: async () => TOP3 } },
     ],
   }).compileComponents();
+  await TestBed.inject(ConsentementsService).charger();
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const fixture = TestBed.createComponent(ConseilPage);
   const attendre = () => stabiliser(fixture);

@@ -2,11 +2,11 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { SOURCE_COMPTE } from './compte.service';
 import { SOURCE_PROFIL } from './profil.service';
 
-export type Consentement = 'analytics' | 'video';
+export type Consentement = 'analytics' | 'video' | 'partageAnonyme';
 
 /**
  * Les consentements de `users/{uid}.consentements` (US 94, PLAN §4, §7, §9 bis), lisibles par le reste de l'app : Analytics (US 19) ne se charge
- * que si `analytics()` est vrai, un lecteur vidéo tiers (US 10) que si `video()` est vrai. Tout est refusé tant que l'utilisateur n'a pas accepté.
+ * que si `analytics()` est vrai, un lecteur vidéo tiers (US 10) que si `video()` est vrai, et ni prise ni avis ne partent anonymement sans `partageAnonyme()` (US 333). Tout est refusé tant que l'utilisateur n'a pas accepté.
  *
  * `analytics()` et `video()` valent faux (et `reponseVideo()` null) aussi tant que la lecture n'est pas finie : un consommateur doit donc appeler et attendre `charger()`
  * (ou lire `charge()`) avant de décider de charger Analytics ou un lecteur tiers, pour ne pas confondre « refusé » et « pas encore lu ».
@@ -18,8 +18,11 @@ export class ConsentementsService {
 
   private readonly _analytics = signal(false);
   private readonly _reponseVideo = signal<boolean | null>(null);
+  private readonly _partageAnonyme = signal(false);
   private readonly _charge = signal(false);
   readonly analytics = this._analytics.asReadonly();
+  /** Partage anonyme des prises et des 👍 / 👎 (US 333) : refusé par défaut, vrai seulement s'il est accepté. */
+  readonly partageAnonyme = this._partageAnonyme.asReadonly();
   /** Vrai seulement si la vidéo tierce est acceptée : seul cas où un lecteur tiers peut se charger. */
   readonly video = computed(() => this._reponseVideo() === true);
   /** Tri-état (US 10) : `null` = jamais répondu (on demande), `false` = refusé (on ne redemande pas), `true` = accepté. */
@@ -64,6 +67,7 @@ export class ConsentementsService {
     this._charge.set(false);
     this._analytics.set(false);
     this._reponseVideo.set(null);
+    this._partageAnonyme.set(false);
     this.modifies.clear();
   }
 
@@ -74,20 +78,24 @@ export class ConsentementsService {
     // Sans document : jamais répondu, rien d'accepté (sauf choix fait pendant cette session).
     if (!this.modifies.has('analytics')) this._analytics.set(stocke?.analytics ?? false);
     if (!this.modifies.has('video')) this._reponseVideo.set(stocke?.video ?? null);
+    if (!this.modifies.has('partageAnonyme')) this._partageAnonyme.set(stocke?.partageAnonyme ?? false);
     this._charge.set(true);
   }
 
   /**
-   * Applique tout de suite le choix, attend la lecture (pour écrire l'autre valeur telle qu'elle est stockée), puis écrit les deux valeurs dans
+   * Applique tout de suite le choix, attend la lecture (pour écrire les autres valeurs telles qu'elle est stockée), puis écrit les trois valeurs dans
    * `users/{uid}` (sans compte : rien n'est écrit). La promesse se résout à l'accusé du serveur ; hors ligne elle reste en attente jusqu'au retour du réseau.
    */
   async modifier(consentement: Consentement, accepte: boolean): Promise<void> {
     this.modifies.add(consentement);
     if (consentement === 'analytics') this._analytics.set(accepte);
-    else this._reponseVideo.set(accepte);
+    else if (consentement === 'video') this._reponseVideo.set(accepte);
+    else this._partageAnonyme.set(accepte);
     await this.charger();
     const uid = await this.compte.uidCourant();
     if (uid === null) return;
-    await this.profil.mettreAJour(uid, { consentements: { analytics: this._analytics(), video: this._reponseVideo() } });
+    await this.profil.mettreAJour(uid, {
+      consentements: { analytics: this._analytics(), video: this._reponseVideo(), partageAnonyme: this._partageAnonyme() },
+    });
   }
 }

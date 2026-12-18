@@ -28,6 +28,21 @@ service cloud.firestore {
         && request.resource.data.conditions.keys().hasOnly(['tempEau', 'vent', 'debitTendance', 'pressionTendance48h', 'pression', 'departement']);
     }
 
+    // PLAN §7 (US 333) : prisesAnonymes en création seule, sur le modèle de feedback : ni uid, ni lieu, ni coordonnées, ni photo.
+    // typeId est facultatif ; conditions vaut null si elles sont inconnues. Lecture, modification et suppression sont refusées.
+    match /prisesAnonymes/{id} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['espece', 'tailleCm', 'typeId', 'conditions', 'date'])
+        && request.resource.data.keys().hasAll(['espece', 'tailleCm', 'conditions', 'date'])
+        && request.resource.data.espece is string
+        && request.resource.data.tailleCm is number
+        && (!('typeId' in request.resource.data) || request.resource.data.typeId is string)
+        && request.resource.data.date is string
+        && (request.resource.data.conditions == null
+          || (request.resource.data.conditions is map
+            && request.resource.data.conditions.keys().hasOnly(['tempEau', 'vent', 'pression', 'nuages', 'lune', 'departement'])));
+    }
+
     // Tout le reste est refusé (refus par défaut).
     match /{document=**} {
       allow read, write: if false;

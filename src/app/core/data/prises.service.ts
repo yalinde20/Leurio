@@ -1,6 +1,9 @@
 import { computed, inject, Injectable, InjectionToken, Injector, signal, untracked } from '@angular/core';
 import type { SourceTempEau } from '../engine/temperature-eau';
 import { creerSourcePrisesFirebase } from '../firebase/source-prises';
+import { ConsentementsService } from './consentements.service';
+import { jourParis } from './date-paris';
+import { SOURCE_PRISES_ANONYMES } from './prises-anonymes';
 import { compresserPhoto, EchecEnvoiPhoto, SOURCE_PHOTO } from './photo-leurre';
 
 /** Les conditions du moment d'une prise (PLAN §7) ; un champ indisponible vaut `null`. */
@@ -158,6 +161,8 @@ function enPrise({ id, data, enAttente }: DocumentPrise): Prise | null {
 export class PrisesService {
   private readonly source = inject(SOURCE_PRISES);
   private readonly sourcePhoto = inject(SOURCE_PHOTO);
+  private readonly sourceAnonyme = inject(SOURCE_PRISES_ANONYMES);
+  private readonly consentements = inject(ConsentementsService);
   private readonly _prises = signal<Prise[] | null>(null);
   private demarre = false;
   private arreter: (() => void) | null = null;
@@ -200,6 +205,37 @@ export class PrisesService {
       conditions: contexte.conditions,
       createdAt: Date.now(),
     });
+    void this.partagerAnonymement(saisie, contexte);
+  }
+
+  /**
+   * US 333 : un document `prisesAnonymes` (espèce, taille, type de leurre, conditions arrondies, jour), sans uid, lieu, coordonnées ni photo,
+   * seulement avec le consentement au partage anonyme. Sans l'attendre : un échec ne gêne jamais la prise.
+   */
+  private async partagerAnonymement(saisie: SaisiePrise, contexte: ContextePrise): Promise<void> {
+    try {
+      await this.consentements.charger();
+      if (!this.consentements.partageAnonyme()) return;
+      const c = contexte.conditions;
+      await this.sourceAnonyme.envoyer({
+        espece: saisie.espece,
+        tailleCm: saisie.tailleCm,
+        ...(saisie.typeId ? { typeId: saisie.typeId } : {}),
+        conditions: c
+          ? {
+              tempEau: c.tempEau === null ? null : Math.round(c.tempEau),
+              vent: c.vent === null ? null : Math.round(c.vent),
+              pression: c.pression,
+              nuages: c.nuages,
+              lune: c.lune,
+              ...(contexte.departement ? { departement: contexte.departement } : {}),
+            }
+          : null,
+        date: jourParis(contexte.date),
+      });
+    } catch (erreur) {
+      console.warn("La prise n'a pas pu être partagée anonymement.", erreur);
+    }
   }
 
   /**

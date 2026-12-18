@@ -72,7 +72,7 @@ describe('US 94 : Consentements hors ligne sans cache', () => {
     arriver();
     await stabiliser();
 
-    expect(ecritures).toEqual([{ consentements: { analytics: true, video: true } }]);
+    expect(ecritures).toEqual([{ consentements: { analytics: true, video: true, partageAnonyme: false } }]);
     expect(compact(page.textContent)).not.toContain(compact(MENTION));
   });
 });
