@@ -4,8 +4,9 @@
 # où l'app lit ce fichier (poids embarqués si absent ou invalide).
 # Pour le lancer à la main : onglet Actions, workflow « Poids du moteur », bouton « Run workflow ».
 # Secrets à créer dans le dépôt (les mêmes que deploy.yml) :
-# - FIREBASE_SERVICE_ACCOUNT : JSON d'un compte de service avec les rôles « Cloud Datastore User » (lecture de Firestore)
-#   et « Firebase Hosting Admin » (déploiement) ;
+# - FIREBASE_SERVICE_ACCOUNT : JSON d'un compte de service avec les rôles « Cloud Datastore Viewer » (lecture seule de
+#   Firestore) et « Firebase Hosting Admin » (déploiement). Si le propriétaire préfère limiter l'accès à Firestore,
+#   il peut créer un secret dédié distinct (compte de service « Cloud Datastore Viewer » seul) pour l'étape d'agrégation ;
 # - FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN, FIREBASE_PROJECT_ID, FIREBASE_STORAGE_BUCKET,
 #   FIREBASE_MESSAGING_SENDER_ID, FIREBASE_APP_ID, FIREBASE_APPCHECK_SITE_KEY : configuration du build.
 # Le compte de service est écrit dans un fichier temporaire, hors du dépôt, le temps du job.
@@ -39,9 +40,9 @@ jobs:
         run: npm ci
       - name: Agréger les poids du moteur
         run: |
+          trap 'rm -f "$RUNNER_TEMP/compte-service.json"' EXIT
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/compte-service.json"
           GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/compte-service.json" node scripts/agreger-poids.ts
-          rm -f "$RUNNER_TEMP/compte-service.json"
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}

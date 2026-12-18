@@ -111,4 +111,14 @@ describe('PoidsPubliesService (US 71)', () => {
     TestBed.inject(HttpTestingController).expectOne('poids-publies.json').flush(PUBLIE);
     expect((await p).temperature).toBe(4);
   });
+
+  it('given deux demandes dans la même session, when on demande les poids, then le fichier n\'est lu qu\'une fois', async () => {
+    const { service, http } = prepare();
+    const premier = service.poids(EMB);
+    http.expectOne('poids-publies.json').flush(PUBLIE);
+    const second = service.poids(EMB);
+    http.expectNone('poids-publies.json');
+    expect((await premier).temperature).toBe(4);
+    expect((await second).temperature).toBe(4);
+  });
 });

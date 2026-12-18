@@ -33,7 +33,8 @@ export const STOCKAGE_POIDS = new InjectionToken<StockagePoids>('STOCKAGE_POIDS'
 });
 
 /** Au-delà, hors ligne ou réseau lent : on ne retarde pas le conseil. */
-const DELAI_MAX_MS = 3000;
+/** Plus long que le timeout (3 s) du service worker (ngsw-config.json) : il répond d'abord avec son cache. */
+const DELAI_MAX_MS = 6000;
 
 /**
  * Les poids publiés chaque mois (PLAN §4, §8) : `poids-publies.json` s'il est lisible et valide (puis gardé en cache),
@@ -44,7 +45,15 @@ export class PoidsPubliesService {
   private readonly http = inject(HttpClient);
   private readonly stockage = inject(STOCKAGE_POIDS);
 
-  async poids(embarques: PoidsMoteur): Promise<PoidsMoteur> {
+  private lecture: Promise<PoidsMoteur> | null = null;
+
+  /** Lu une seule fois par session : les appels suivants rendent la même promesse. */
+  poids(embarques: PoidsMoteur): Promise<PoidsMoteur> {
+    this.lecture ??= this.lire(embarques);
+    return this.lecture;
+  }
+
+  private async lire(embarques: PoidsMoteur): Promise<PoidsMoteur> {
     try {
       const brut = await firstValueFrom(this.http.get<unknown>('poids-publies.json').pipe(timeout(DELAI_MAX_MS)));
       const publie = validerPoidsPublies(brut, embarques);

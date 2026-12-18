@@ -8,6 +8,10 @@
 # - FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN, FIREBASE_PROJECT_ID, FIREBASE_STORAGE_BUCKET,
 #   FIREBASE_MESSAGING_SENDER_ID, FIREBASE_APP_ID, FIREBASE_APPCHECK_SITE_KEY : configuration du build.
 # Le domaine leurio.app se relie à Hosting dans la console Firebase, par le propriétaire.
+# Les poids du moteur publiés par poids-moteur.yml (public/poids-publies.json, ignoré par git) sont repris du site
+# déjà en ligne avant le build, pour qu'un redéploiement ne les efface pas (scripts/reprendre-poids-publies.mjs ;
+# jamais bloquant). Hypothèse : le secret FIREBASE_PROJECT_ID est aussi le nom du site Hosting par défaut,
+# donc le site est https://<FIREBASE_PROJECT_ID>.web.app.
 # Seul Hosting est déployé : les règles Firestore et Storage ne le sont pas.
 name: Déploiement
 
@@ -51,6 +55,11 @@ jobs:
       - name: Installer les dépendances
         if: steps.verification.outputs.deployer == 'true'
         run: npm ci
+      - name: Reprendre les poids publiés
+        if: steps.verification.outputs.deployer == 'true'
+        run: node scripts/reprendre-poids-publies.mjs "https://${FIREBASE_PROJECT_ID}.web.app/poids-publies.json" public/poids-publies.json
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
       - name: Build de production
         if: steps.verification.outputs.deployer == 'true'
         run: npm run build
