@@ -32,7 +32,7 @@ describe('US 10 : ConsentementsService, consentement vidéo tri-état', () => {
 
     await service.modifier('analytics', true);
 
-    expect(ecritures).toEqual([{ consentements: { analytics: true, video: null } }]);
+    expect(ecritures).toEqual([{ consentements: { analytics: true, video: null, partageAnonyme: false } }]);
     expect(service.video()).not.toBe(true);
   });
 
@@ -42,7 +42,7 @@ describe('US 10 : ConsentementsService, consentement vidéo tri-état', () => {
 
     await service.modifier('analytics', true);
 
-    expect(ecritures).toEqual([{ consentements: { analytics: true, video: false } }]);
+    expect(ecritures).toEqual([{ consentements: { analytics: true, video: false, partageAnonyme: false } }]);
   });
 
   it("critère 2 : given users/{uid} a video null, when j'accepte la vidéo, then video() devient vrai et users/{uid} reçoit video vrai", async () => {
@@ -52,6 +52,6 @@ describe('US 10 : ConsentementsService, consentement vidéo tri-état', () => {
     await service.modifier('video', true);
 
     expect(service.video()).toBe(true);
-    expect(ecritures).toEqual([{ consentements: { analytics: false, video: true } }]);
+    expect(ecritures).toEqual([{ consentements: { analytics: false, video: true, partageAnonyme: false } }]);
   });
 });

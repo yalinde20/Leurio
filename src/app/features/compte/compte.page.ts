@@ -548,7 +548,7 @@ interface Reconnexion {
             <a class="ligne" [routerLink]="['/compte', 'confidentialite']">
               <span class="texte">
                 <b>Confidentialité et consentements</b>
-                <span class="sous">Mesure d’audience, vidéos, ton identifiant</span>
+                <span class="sous">Mesure d’audience, vidéos, partage anonyme, ton identifiant</span>
               </span>
               <svg class="ico discret" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
             </a>

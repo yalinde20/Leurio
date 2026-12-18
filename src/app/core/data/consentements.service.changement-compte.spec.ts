@@ -34,7 +34,7 @@ describe('US 10 : ConsentementsService, changement de compte', () => {
     expect(service.reponseVideo()).toBeNull();
     expect(service.analytics()).toBe(false);
     await service.modifier('analytics', true);
-    expect(ecritures).toEqual([{ uid: 'uid-B', champs: { consentements: { analytics: true, video: null } } }]);
+    expect(ecritures).toEqual([{ uid: 'uid-B', champs: { consentements: { analytics: true, video: null, partageAnonyme: false } } }]);
   });
 
   it("given le compte A a accepté la vidéo, when le compte B a video null, then la vidéo n'est pas acceptée", async () => {

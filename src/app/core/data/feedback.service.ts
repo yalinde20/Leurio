@@ -1,4 +1,5 @@
 import { inject, Injectable, InjectionToken, Injector } from '@angular/core';
+import { ConsentementsService } from './consentements.service';
 import { creerSourceFeedbackFirebase } from '../firebase/source-feedback';
 import { Conditions } from '../engine/conditions';
 
@@ -47,11 +48,22 @@ export function construireFeedback(conseil: ConseilNote, utile: boolean, conditi
 @Injectable({ providedIn: 'root' })
 export class FeedbackService {
   private readonly source = inject(SOURCE_FEEDBACK);
+  private readonly consentements = inject(ConsentementsService);
 
-  /** Envoie l'avis sans l'attendre : un échec ne se voit pas à l'écran (l'écriture hors ligne part au retour du réseau). */
+  /**
+   * N'envoie rien sans le consentement au partage anonyme (US 333), lu avant de décider (`charger()`).
+   * Envoie l'avis sans l'attendre : un échec ne se voit pas à l'écran (l'écriture hors ligne part au retour du réseau).
+   */
   donnerAvis(conseil: ConseilNote, utile: boolean, conditions: Conditions, date: Date): void {
+    const feedback = construireFeedback(conseil, utile, conditions, date);
+    // Consentements déjà lus : on décide tout de suite ; sinon on attend leur lecture pour ne pas confondre « refusé » et « pas encore lu ».
+    if (this.consentements.charge()) this.envoyerSiConsenti(feedback);
+    else this.consentements.charger().then(() => this.envoyerSiConsenti(feedback), () => undefined);
+  }
+
+  private envoyerSiConsenti(feedback: Record<string, unknown>): void {
     try {
-      this.source.envoyer(construireFeedback(conseil, utile, conditions, date)).catch(() => undefined);
+      if (this.consentements.partageAnonyme()) this.source.envoyer(feedback).catch(() => undefined);
     } catch {
       // Un avis perdu ne gêne jamais le conseil.
     }

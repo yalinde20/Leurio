@@ -2,7 +2,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { Consentement, ConsentementsService } from '../../core/data/consentements.service';
 
 /**
- * Les deux interrupteurs de consentement (US 94, PLAN §4, §7, §9 bis) : mesure d'audience et lecteurs vidéo tiers. Chaque choix s'applique
+ * Les trois interrupteurs de consentement (US 94, US 333, PLAN §4, §7, §9 bis) : mesure d'audience, lecteurs vidéo tiers et partage anonyme (« Améliorer les conseils »). Chaque choix s'applique
  * tout de suite (`ConsentementsService`) et s'écrit dans `users/{uid}` ; hors ligne, l'écriture attend le retour du réseau et le composant le dit.
  * Affichés en haut de « Confidentialité » (US 300) et dans la page « Consentements ».
  */
@@ -47,6 +47,36 @@ import { Consentement, ConsentementsService } from '../../core/data/consentement
       color: var(--lr-texte-secondaire);
     }
     /* Interrupteur natif (role="switch") : un seul élément porte le nom accessible, la rangée entière se touche. */
+    .info {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 0 0 16px;
+      padding: 14px 16px;
+      border: 1px solid var(--lr-bordure);
+      border-radius: 16px;
+      background: var(--lr-surface);
+      color: var(--lr-texte);
+    }
+    .info h4 {
+      margin: 0;
+      font: 700 19px var(--lr-police-titre);
+      letter-spacing: 0.02em;
+    }
+    .info ul {
+      margin: 0;
+      padding: 0 0 0 18px;
+      font: 500 14px/20px var(--lr-police-texte);
+    }
+    .info li + li {
+      margin-top: 2px;
+    }
+    .info .envoye li::marker {
+      color: var(--lr-ok);
+    }
+    .info .jamais li::marker {
+      color: var(--lr-danger);
+    }
     .interrupteur {
       appearance: none;
       position: relative;
@@ -116,9 +146,41 @@ import { Consentement, ConsentementsService } from '../../core/data/consentement
           (change)="changer('video', $any($event.target).checked)"
         />
       </label>
+      <label class="rangee">
+        <span class="texte">
+          Améliorer les conseils
+          <span class="sous">Partage tes prises et tes 👍/👎, sans ton identité, pour ajuster les conseils de tous.</span>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          class="interrupteur"
+          aria-label="Améliorer les conseils"
+          [checked]="consentements.partageAnonyme()"
+          (change)="changer('partageAnonyme', $any($event.target).checked)"
+        />
+      </label>
     </div>
     @if (enAttente() > 0) {
       <p class="aide">Pas encore synchronisé : ce sera fait au retour du réseau.</p>
+    }
+    @if (consentements.partageAnonyme()) {
+      <div class="info">
+        <h4>Ce qui est envoyé</h4>
+        <ul class="envoye">
+          <li>L’espèce, la taille et le type de leurre</li>
+          <li>Des conditions arrondies : eau, pression, ciel, vent, lune</li>
+          <li>Ton avis 👍 ou 👎 sur un conseil</li>
+        </ul>
+        <h4>Ce qui ne l’est jamais</h4>
+        <ul class="jamais">
+          <li>Ton identité ou ton compte</li>
+          <li>Ta position exacte</li>
+          <li>Tes photos</li>
+        </ul>
+      </div>
+    } @else if (partageRetire()) {
+      <p class="aide" role="status">Plus rien n’est envoyé. Ce qui l’a déjà été est anonyme : on ne peut pas le retrouver pour le supprimer.</p>
     }
   `,
 })
@@ -126,6 +188,8 @@ export class ConsentementsInterrupteursComponent implements OnInit {
   protected readonly consentements = inject(ConsentementsService);
   /** Nombre d'écritures dans `users/{uid}` pas encore acquittées par le serveur. */
   protected readonly enAttente = signal(0);
+  /** Vrai quand le partage anonyme vient d'être désactivé depuis cet écran : on dit que ce qui est déjà parti ne se retrouve pas. */
+  protected readonly partageRetire = signal(false);
 
   ngOnInit(): void {
     this.consentements.charger().catch((erreur) => console.warn("Les consentements n'ont pas pu être lus.", erreur));
@@ -134,6 +198,7 @@ export class ConsentementsInterrupteursComponent implements OnInit {
   protected async changer(consentement: Consentement, accepte: boolean): Promise<void> {
     // Un événement qui ne change pas la valeur déjà appliquée n'a rien à écrire.
     if (this.consentements[consentement]() === accepte) return;
+    if (consentement === 'partageAnonyme') this.partageRetire.set(!accepte);
     this.enAttente.update((n) => n + 1);
     try {
       await this.consentements.modifier(consentement, accepte);

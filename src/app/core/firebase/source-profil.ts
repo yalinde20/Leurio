@@ -26,7 +26,11 @@ export function creerSourceProfilFirebase(injector: Injector): SourceProfil {
       const lire = (instantane: { exists(): boolean; data(): unknown }) => {
         if (!instantane.exists()) return null;
         const { consentements } = instantane.data() as Partial<UserDoc>;
-        return { analytics: consentements?.analytics === true, video: typeof consentements?.video === 'boolean' ? consentements.video : null };
+        return {
+          analytics: consentements?.analytics === true,
+          video: typeof consentements?.video === 'boolean' ? consentements.video : null,
+          partageAnonyme: consentements?.partageAnonyme === true,
+        };
       };
       try {
         return lire(await getDoc(reference));

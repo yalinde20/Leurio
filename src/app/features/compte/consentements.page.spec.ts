@@ -152,7 +152,7 @@ describe('US 94 : Compte, accès aux consentements (US 300 : la ligne « Consent
     expect(texte.replace(compact('Confidentialité et consentements'), '')).not.toContain(compact('Consentements'));
   });
 
-  it('given l\'onglet Compte, when je touche « Confidentialité et consentements », then la page Confidentialité s\'ouvre à l\'adresse /compte/confidentialite avec le retour « Compte » et les deux interrupteurs', async () => {
+  it('given l\'onglet Compte, when je touche « Confidentialité et consentements », then la page Confidentialité s\'ouvre à l\'adresse /compte/confidentialite avec le retour « Compte » et les trois interrupteurs', async () => {
     const { page, stabiliser, router } = await ouvrir('/compte');
 
     const ligne = trouver(page.querySelector('ion-content') as HTMLElement, 'Confidentialité et consentements')?.closest<HTMLElement>('a');
@@ -164,7 +164,7 @@ describe('US 94 : Compte, accès aux consentements (US 300 : la ligne « Consent
     expect(router.url).toBe('/compte/confidentialite');
     expect(compact(page.querySelector('ion-toolbar ion-title')?.textContent)).toBe('Confidentialité');
     expect(page.querySelector('app-bouton-retour')?.textContent).toContain('Compte');
-    expect(page.querySelectorAll(SELECTEUR)).toHaveLength(2);
+    expect(page.querySelectorAll(SELECTEUR)).toHaveLength(3);
   });
 
   it('given la page Confidentialité, when j\'active « Mesure d’audience (Analytics) », then users/{uid} reçoit consentements.analytics vrai (comme sur la page Consentements)', async () => {
@@ -173,7 +173,7 @@ describe('US 94 : Compte, accès aux consentements (US 300 : la ligne « Consent
     await basculer(page, ANALYTICS, stabiliser);
 
     expect(estActif(interrupteur(page, ANALYTICS))).toBe(true);
-    expect(ecritures.map((e) => e.champs)).toEqual([{ consentements: { analytics: true, video: false } }]);
+    expect(ecritures.map((e) => e.champs)).toEqual([{ consentements: { analytics: true, video: false, partageAnonyme: false } }]);
     expect(service.analytics()).toBe(true);
   });
 });
@@ -182,7 +182,7 @@ describe('US 94 : Consentements', () => {
   it('critère 1 : given les deux consentements sont refusés dans users/{uid}, when j\'ouvre « Consentements », then les interrupteurs « Mesure d’audience (Analytics) » et « Lecteurs vidéo tiers » sont désactivés, sans mention de synchronisation', async () => {
     const { page } = await ouvrir('/compte/consentements', { stocke: { analytics: false, video: false } });
 
-    expect(page.querySelectorAll(SELECTEUR)).toHaveLength(2);
+    expect(page.querySelectorAll(SELECTEUR)).toHaveLength(3);
     expect(estActif(interrupteur(page, ANALYTICS))).toBe(false);
     expect(estActif(interrupteur(page, VIDEO))).toBe(false);
     expect(compact(page.querySelector('ion-toolbar ion-title')?.textContent)).toBe('Consentements');
@@ -209,7 +209,7 @@ describe('US 94 : Consentements', () => {
     await basculer(page, ANALYTICS, stabiliser);
 
     expect(estActif(interrupteur(page, ANALYTICS))).toBe(true);
-    expect(ecritures.map((e) => ({ uid: e.uid, champs: e.champs }))).toEqual([{ uid: 'uid-test-123', champs: { consentements: { analytics: true, video: false } } }]);
+    expect(ecritures.map((e) => ({ uid: e.uid, champs: e.champs }))).toEqual([{ uid: 'uid-test-123', champs: { consentements: { analytics: true, video: false, partageAnonyme: false } } }]);
     expect(service.analytics()).toBe(true);
     expect(service.video()).toBe(false);
   });
@@ -220,7 +220,7 @@ describe('US 94 : Consentements', () => {
     await basculer(page, ANALYTICS, stabiliser);
 
     expect(estActif(interrupteur(page, ANALYTICS))).toBe(false);
-    expect(ecritures.map((e) => e.champs)).toEqual([{ consentements: { analytics: false, video: true } }]);
+    expect(ecritures.map((e) => e.champs)).toEqual([{ consentements: { analytics: false, video: true, partageAnonyme: false } }]);
     expect(service.analytics()).toBe(false);
     expect(service.video()).toBe(true);
   });
@@ -239,7 +239,7 @@ describe('US 94 : Consentements', () => {
     await basculer(page, VIDEO, stabiliser);
 
     expect(estActif(interrupteur(page, VIDEO))).toBe(true);
-    expect(ecritures.map((e) => ({ uid: e.uid, champs: e.champs }))).toEqual([{ uid: 'uid-test-123', champs: { consentements: { analytics: true, video: true } } }]);
+    expect(ecritures.map((e) => ({ uid: e.uid, champs: e.champs }))).toEqual([{ uid: 'uid-test-123', champs: { consentements: { analytics: true, video: true, partageAnonyme: false } } }]);
     expect(service.video()).toBe(true);
     expect(service.analytics()).toBe(true);
   });
@@ -250,7 +250,7 @@ describe('US 94 : Consentements', () => {
     await basculer(page, VIDEO, stabiliser);
 
     expect(estActif(interrupteur(page, VIDEO))).toBe(false);
-    expect(ecritures.map((e) => e.champs)).toEqual([{ consentements: { analytics: false, video: false } }]);
+    expect(ecritures.map((e) => e.champs)).toEqual([{ consentements: { analytics: false, video: false, partageAnonyme: false } }]);
     expect(service.video()).toBe(false);
   });
 
