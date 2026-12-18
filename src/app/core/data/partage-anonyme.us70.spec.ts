@@ -38,7 +38,14 @@ const CONTEXTE: ContextePrise = {
   lng: -0.52,
   spotId: 's1',
   departement: '49',
-  conditions: { tempEau: 11.5, sourceTempEau: 'capteur', pression: 1018, nuages: 80, vent: 12.4, lune: 'Premier croissant' },
+  conditions: {
+    tempEau: 11.5,
+    sourceTempEau: 'capteur',
+    pression: 1018,
+    nuages: 80,
+    vent: 12.4,
+    lune: 'Premier croissant',
+  },
 };
 const CONDITIONS: Conditions = {
   tempEau: 11.6,
@@ -64,10 +71,22 @@ function creer({ partage }: Options = {}) {
   const avis: Record<string, unknown>[] = [];
   const prises: Record<string, unknown>[] = [];
   const ecritures: unknown[] = [];
-  let stocke = { analytics: false, video: null as boolean | null, ...(partage === undefined ? {} : { partageAnonyme: partage }) };
+  let stocke = {
+    analytics: false,
+    video: null as boolean | null,
+    ...(partage === undefined ? {} : { partageAnonyme: partage }),
+  };
   TestBed.configureTestingModule({
     providers: [
-      { provide: SOURCE_COMPTE, useValue: { uidCourant: async () => 'u1', connecterAnonymement: async () => 'u1', profilExiste: async () => true, ecrireProfil: async () => undefined } },
+      {
+        provide: SOURCE_COMPTE,
+        useValue: {
+          uidCourant: async () => 'u1',
+          connecterAnonymement: async () => 'u1',
+          profilExiste: async () => true,
+          ecrireProfil: async () => undefined,
+        },
+      },
       {
         provide: SOURCE_PROFIL,
         useValue: {
@@ -80,11 +99,22 @@ function creer({ partage }: Options = {}) {
       },
       {
         provide: SOURCE_PRISES,
-        useValue: { uid: async () => 'u1', ecouter: () => () => undefined, ajouter: async (_u: string, d: Record<string, unknown>) => void prises.push(d) },
+        useValue: {
+          uid: async () => 'u1',
+          ecouter: () => () => undefined,
+          ajouter: async (_u: string, d: Record<string, unknown>) => void prises.push(d),
+          envoyerPhoto: async () => 'https://photo.test/p.jpg',
+        },
       },
       { provide: SOURCE_PHOTO, useValue: { choisir: async () => null, enLigne: () => true } },
-      { provide: SOURCE_PRISES_ANONYMES, useValue: { envoyer: async (d: Record<string, unknown>) => void anonymes.push(d) } },
-      { provide: SOURCE_FEEDBACK, useValue: { envoyer: async (d: Record<string, unknown>) => void avis.push(d) } },
+      {
+        provide: SOURCE_PRISES_ANONYMES,
+        useValue: { envoyer: async (d: Record<string, unknown>) => void anonymes.push(d) },
+      },
+      {
+        provide: SOURCE_FEEDBACK,
+        useValue: { envoyer: async (d: Record<string, unknown>) => void avis.push(d) },
+      },
     ],
   });
   return {
@@ -99,7 +129,10 @@ function creer({ partage }: Options = {}) {
 }
 
 const noter = async (c: ReturnType<typeof creer>) => {
-  await c.prisesService.noter({ espece: 'SAN', tailleCm: 52, lureId: 'l1', typeId: 'shad', techniqueId: 'tiree' }, CONTEXTE);
+  await c.prisesService.noter(
+    { espece: 'SAN', tailleCm: 52, lureId: 'l1', typeId: 'shad', techniqueId: 'tiree' },
+    CONTEXTE,
+  );
   await attendre();
 };
 const donnerAvis = async (c: ReturnType<typeof creer>) => {
@@ -109,7 +142,7 @@ const donnerAvis = async (c: ReturnType<typeof creer>) => {
 
 afterEach(() => TestBed.resetTestingModule());
 
-describe('US 70 critère 1 : sans consentement, rien ne part vers le serveur d\'apprentissage', () => {
+describe("US 70 critère 1 : sans consentement, rien ne part vers le serveur d'apprentissage", () => {
   it("given que je n'ai pas consenti (partageAnonyme faux), when je note une prise, then la prise est écrite chez moi mais aucun document prisesAnonymes n'est créé", async () => {
     const c = creer({ partage: false });
 
@@ -160,19 +193,48 @@ describe('US 70 critère 2 : avec mon consentement, un document anonyme est cré
     await noter(c);
 
     expect(c.anonymes).toHaveLength(1);
-    expect(Object.keys(c.anonymes[0]).sort()).toEqual(['conditions', 'date', 'espece', 'tailleCm', 'typeId']);
+    expect(Object.keys(c.anonymes[0]).sort()).toEqual([
+      'conditions',
+      'date',
+      'espece',
+      'tailleCm',
+      'typeId',
+    ]);
     expect(c.anonymes[0]).toMatchObject({ espece: 'SAN', tailleCm: 52, typeId: 'shad' });
   });
 
   it('given mon consentement, when je note une prise, then le document ne contient ni uid, ni lieu, ni coordonnées, ni photo, ni spot, ni leurre', async () => {
     const c = creer({ partage: true });
 
-    await c.prisesService.noter({ espece: 'SAN', tailleCm: 52, lureId: 'l1', typeId: 'shad', photo: new Blob(['x'], { type: 'image/jpeg' }) }, CONTEXTE);
+    await c.prisesService.noter(
+      {
+        espece: 'SAN',
+        tailleCm: 52,
+        lureId: 'l1',
+        typeId: 'shad',
+        photo: new Blob(['x'], { type: 'image/jpeg' }),
+      },
+      CONTEXTE,
+    );
     await attendre();
 
     const texte = JSON.stringify(c.anonymes[0]);
     expect(c.anonymes).toHaveLength(1);
-    for (const interdit of ['uid', 'u1', 'lieu', 'Pont de Cé', 'lat', 'lng', 'latitude', 'longitude', 'photo', 'spotId', 'lureId', '47.43', '-0.52']) {
+    for (const interdit of [
+      'uid',
+      'u1',
+      'lieu',
+      'Pont de Cé',
+      'lat',
+      'lng',
+      'latitude',
+      'longitude',
+      'photo',
+      'spotId',
+      'lureId',
+      '47.43',
+      '-0.52',
+    ]) {
       expect(texte, interdit).not.toContain(interdit);
     }
   });
@@ -182,7 +244,14 @@ describe('US 70 critère 2 : avec mon consentement, un document anonyme est cré
 
     await noter(c);
 
-    expect(c.anonymes[0]['conditions']).toEqual({ tempEau: 12, vent: 12, pression: 1018, nuages: 80, lune: 'Premier croissant', departement: '49' });
+    expect(c.anonymes[0]['conditions']).toEqual({
+      tempEau: 12,
+      vent: 12,
+      pression: 1018,
+      nuages: 80,
+      lune: 'Premier croissant',
+      departement: '49',
+    });
   });
 
   it('given mon consentement et des conditions inconnues, when je note une prise, then conditions vaut null', async () => {
@@ -205,7 +274,7 @@ describe('US 70 critère 2 : avec mon consentement, un document anonyme est cré
     expect(c.anonymes[0]).not.toHaveProperty('typeId');
   });
 
-  it("given mon consentement, when je note une prise à 14 h 20, then la date du document est le jour seul « 2026-11-09 »", async () => {
+  it('given mon consentement, when je note une prise à 14 h 20, then la date du document est le jour seul « 2026-11-09 »', async () => {
     const c = creer({ partage: true });
 
     await noter(c);
@@ -219,12 +288,16 @@ describe('US 70 critère 2 : avec mon consentement, un document anonyme est cré
     await donnerAvis(c);
 
     expect(c.avis).toHaveLength(1);
-    expect(c.avis[0]).toMatchObject({ conseilId: 'shad:tiree', utile: true, conditions: { tempEau: 12, vent: 14 } });
+    expect(c.avis[0]).toMatchObject({
+      conseilId: 'shad:tiree',
+      utile: true,
+      conditions: { tempEau: 12, vent: 14 },
+    });
     expect(JSON.stringify(c.avis[0])).not.toMatch(/uid|lat|lng|latitude|longitude/);
   });
 });
 
-describe('US 70 critère 3 : je retire mon consentement, plus rien n\'est envoyé', () => {
+describe("US 70 critère 3 : je retire mon consentement, plus rien n'est envoyé", () => {
   it("given que j'avais consenti, when je retire mon consentement puis je note une prise, then aucun document prisesAnonymes n'est créé", async () => {
     const c = creer({ partage: true });
     await c.consentements.charger();
@@ -233,7 +306,9 @@ describe('US 70 critère 3 : je retire mon consentement, plus rien n\'est envoy�
     await noter(c);
 
     expect(c.consentements.partageAnonyme()).toBe(false);
-    expect(c.ecritures).toContainEqual({ consentements: expect.objectContaining({ partageAnonyme: false }) });
+    expect(c.ecritures).toContainEqual({
+      consentements: expect.objectContaining({ partageAnonyme: false }),
+    });
     expect(c.prises).toHaveLength(1);
     expect(c.anonymes).toEqual([]);
   });
@@ -267,7 +342,9 @@ describe('US 70 critère 3 : je retire mon consentement, plus rien n\'est envoy�
     await noter(c);
 
     expect(c.consentements.partageAnonyme()).toBe(true);
-    expect(c.ecritures).toContainEqual({ consentements: { analytics: false, video: null, partageAnonyme: true } });
+    expect(c.ecritures).toContainEqual({
+      consentements: { analytics: false, video: null, partageAnonyme: true },
+    });
     expect(c.anonymes).toHaveLength(1);
   });
 });

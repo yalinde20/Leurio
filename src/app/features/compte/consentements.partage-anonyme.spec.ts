@@ -23,7 +23,8 @@ import { compact } from './compte-informations.doubles';
 
 const NOM = 'Améliorer les conseils';
 const SELECTEUR = 'ion-toggle, [role="switch"], input[type="checkbox"]';
-const sansReseau: HttpInterceptorFn = (req) => throwError(() => new Error(`requête non prévue : ${req.url}`));
+const sansReseau: HttpInterceptorFn = (req) =>
+  throwError(() => new Error(`requête non prévue : ${req.url}`));
 
 interface Stocke {
   analytics: boolean;
@@ -33,19 +34,42 @@ interface Stocke {
 
 async function ouvrir(url: string, stocke: Stocke = { analytics: false, video: false }) {
   localStorage.clear();
-  localStorage.setItem('leurio.onboarding', JSON.stringify({ niveau: 'debutant', especesFavorites: [] }));
+  localStorage.setItem(
+    'leurio.onboarding',
+    JSON.stringify({ niveau: 'debutant', especesFavorites: [] }),
+  );
   const ecritures: unknown[] = [];
-  const compte: SourceCompte = { uidCourant: async () => 'u1', connecterAnonymement: async () => 'u1', profilExiste: async () => true, ecrireProfil: async () => undefined };
+  const compte: SourceCompte = {
+    uidCourant: async () => 'u1',
+    connecterAnonymement: async () => 'u1',
+    profilExiste: async () => true,
+    ecrireProfil: async () => undefined,
+  };
   await TestBed.configureTestingModule({
     imports: [App],
     providers: [
       provideIonicAngular(),
       provideRouter(routes),
-      { provide: SOURCE_LIAISON, useValue: { compteLie: async () => null, lier: async () => Promise.reject(new Error('non prévu')) } },
+      {
+        provide: SOURCE_LIAISON,
+        useValue: {
+          compteLie: async () => null,
+          lier: async () => Promise.reject(new Error('non prévu')),
+        },
+      },
       provideHttpClient(withInterceptors([sansReseau])),
       { provide: SOURCE_COMPTE, useValue: compte },
-      { provide: SOURCE_PROFIL, useValue: { lireConsentements: async () => ({ ...stocke }), mettreAJour: async (_u: string, champs: unknown) => void ecritures.push(champs) } },
-      { provide: SOURCE_TACKLE_BOX, useValue: { uid: async () => null, ecouter: () => () => undefined } },
+      {
+        provide: SOURCE_PROFIL,
+        useValue: {
+          lireConsentements: async () => ({ ...stocke }),
+          mettreAJour: async (_u: string, champs: unknown) => void ecritures.push(champs),
+        },
+      },
+      {
+        provide: SOURCE_TACKLE_BOX,
+        useValue: { uid: async () => null, ecouter: () => () => undefined },
+      },
       { provide: SOURCE_SPOTS, useValue: { uid: async () => null, documents: async () => [] } },
     ],
   }).compileComponents();
@@ -67,15 +91,18 @@ async function ouvrir(url: string, stocke: Stocke = { analytics: false, video: f
 
 function interrupteur(page: HTMLElement): HTMLElement {
   const trouve = Array.from(page.querySelectorAll<HTMLElement>(SELECTEUR)).find((el) => {
-    for (let n: HTMLElement | null = el; n && n !== page; n = n.parentElement) {
-      if (compact(`${n.getAttribute('aria-label') ?? ''}${n.textContent ?? ''}`).includes(compact(NOM))) return true;
-    }
-    return false;
+    const propre = el.getAttribute('aria-label');
+    if (propre) return compact(propre).includes(compact(NOM));
+    const rangee = el.closest('label') ?? el.parentElement;
+    return !!rangee && compact(rangee.textContent ?? '').includes(compact(NOM));
   });
   if (!trouve) throw new Error(`pas d'interrupteur « ${NOM} »`);
   return trouve;
 }
-const estActif = (el: HTMLElement): boolean => ('checked' in el && typeof (el as HTMLInputElement).checked === 'boolean' ? (el as HTMLInputElement).checked : el.getAttribute('aria-checked') === 'true');
+const estActif = (el: HTMLElement): boolean =>
+  'checked' in el && typeof (el as HTMLInputElement).checked === 'boolean'
+    ? (el as HTMLInputElement).checked
+    : el.getAttribute('aria-checked') === 'true';
 async function basculer(page: HTMLElement, stabiliser: () => Promise<void>) {
   const el = interrupteur(page);
   if (el.tagName === 'ION-TOGGLE') {
@@ -94,44 +121,69 @@ afterEach(() => {
 });
 
 describe('US 70 : interrupteur « Améliorer les conseils » (partage anonyme)', () => {
-  it('given un compte qui n\'a rien choisi, when j\'ouvre Confidentialité, then « Améliorer les conseils » est désactivé et son sous-titre dit ce qui est partagé', async () => {
-    const { page, service } = await ouvrir('/compte/confidentialite', { analytics: false, video: null });
+  it("given un compte qui n'a rien choisi, when j'ouvre Confidentialité, then « Améliorer les conseils » est désactivé et son sous-titre dit ce qui est partagé", async () => {
+    const { page, service } = await ouvrir('/compte/confidentialite', {
+      analytics: false,
+      video: null,
+    });
 
     expect(page.querySelectorAll(SELECTEUR)).toHaveLength(3);
     expect(estActif(interrupteur(page))).toBe(false);
-    expect(compact(page.textContent)).toContain(compact('Partage tes prises et tes 👍/👎, sans ton identité, pour ajuster les conseils de tous.'));
+    expect(compact(page.textContent)).toContain(
+      compact(
+        'Partage tes prises et tes 👍/👎, sans ton identité, pour ajuster les conseils de tous.',
+      ),
+    );
     expect(service.partageAnonyme()).toBe(false);
   });
 
-  it('given le partage anonyme accepté dans users/{uid}, when j\'ouvre Consentements, then « Améliorer les conseils » est activé', async () => {
-    const { page } = await ouvrir('/compte/consentements', { analytics: false, video: false, partageAnonyme: true });
+  it("given le partage anonyme accepté dans users/{uid}, when j'ouvre Consentements, then « Améliorer les conseils » est activé", async () => {
+    const { page } = await ouvrir('/compte/consentements', {
+      analytics: false,
+      video: false,
+      partageAnonyme: true,
+    });
 
     expect(estActif(interrupteur(page))).toBe(true);
   });
 
-  it('given le partage refusé, when j\'active « Améliorer les conseils », then users/{uid} reçoit consentements.partageAnonyme vrai et le service le lit', async () => {
-    const { page, stabiliser, ecritures, service } = await ouvrir('/compte/confidentialite', { analytics: false, video: false, partageAnonyme: false });
+  it("given le partage refusé, when j'active « Améliorer les conseils », then users/{uid} reçoit consentements.partageAnonyme vrai et le service le lit", async () => {
+    const { page, stabiliser, ecritures, service } = await ouvrir('/compte/confidentialite', {
+      analytics: false,
+      video: false,
+      partageAnonyme: false,
+    });
 
     await basculer(page, stabiliser);
 
     expect(estActif(interrupteur(page))).toBe(true);
-    expect(ecritures).toEqual([{ consentements: { analytics: false, video: false, partageAnonyme: true } }]);
+    expect(ecritures).toEqual([
+      { consentements: { analytics: false, video: false, partageAnonyme: true } },
+    ]);
     expect(service.partageAnonyme()).toBe(true);
   });
 
   it('critère 3 : given le partage accepté, when je reviens dans Compte et je désactive « Améliorer les conseils », then users/{uid} reçoit partageAnonyme faux et le service ne partage plus', async () => {
-    const { page, stabiliser, ecritures, service } = await ouvrir('/compte/confidentialite', { analytics: true, video: true, partageAnonyme: true });
+    const { page, stabiliser, ecritures, service } = await ouvrir('/compte/confidentialite', {
+      analytics: true,
+      video: true,
+      partageAnonyme: true,
+    });
 
     await basculer(page, stabiliser);
 
     expect(estActif(interrupteur(page))).toBe(false);
-    expect(ecritures).toEqual([{ consentements: { analytics: true, video: true, partageAnonyme: false } }]);
+    expect(ecritures).toEqual([
+      { consentements: { analytics: true, video: true, partageAnonyme: false } },
+    ]);
     expect(service.partageAnonyme()).toBe(false);
   });
 
-  it('given l\'onglet Compte, when je le regarde, then la ligne « Confidentialité et consentements » a pour sous-titre « Mesure d’audience, vidéos, partage anonyme, ton identifiant »', async () => {
+  it("given l'onglet Compte, when je le regarde, then la ligne « Confidentialité et consentements » a pour sous-titre « Mesure d’audience, vidéos, partage anonyme, ton identifiant »", async () => {
     const { page } = await ouvrir('/compte');
 
-    expect(compact(page.querySelector('ion-content')?.textContent)).toContain(compact('Mesure d’audience, vidéos, partage anonyme, ton identifiant'));
+    expect(compact(page.querySelector('ion-content')?.textContent)).toContain(
+      compact('Mesure d’audience, vidéos, partage anonyme, ton identifiant'),
+    );
   });
 });
