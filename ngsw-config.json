@@ -45,6 +45,11 @@
   "navigationUrls": ["/**", "!/**/*.*", "!/**/*__*", "!/**/*__*/**", "!/confidentialite", "!/confidentialite/", "!/accueil", "!/accueil/"],
   "dataGroups": [
     {
+      "name": "poids-publies",
+      "urls": ["/poids-publies.json"],
+      "cacheConfig": { "strategy": "freshness", "timeout": "3s", "maxSize": 1, "maxAge": "30d" }
+    },
+    {
       "name": "tuiles-osm",
       "urls": ["https://tile.openstreetmap.org/**"],
       "cacheConfig": { "strategy": "performance", "cacheOpaqueResponses": false, "maxSize": 3000, "maxAge": "30d" }

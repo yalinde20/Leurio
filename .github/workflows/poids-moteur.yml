@@ -1,0 +1,63 @@
+# Poids du moteur recalculés (US 71, PLAN §4, §8) : le 1er de chaque mois, scripts/agreger-poids.ts lit les retours
+# anonymes de Firestore (feedback, prisesAnonymes), recalcule les poids qui ont assez de retours et écrit
+# public/poids-publies.json ; le site est reconstruit (build de production réel) et déployé sur Firebase Hosting,
+# où l'app lit ce fichier (poids embarqués si absent ou invalide).
+# Pour le lancer à la main : onglet Actions, workflow « Poids du moteur », bouton « Run workflow ».
+# Secrets à créer dans le dépôt (les mêmes que deploy.yml) :
+# - FIREBASE_SERVICE_ACCOUNT : JSON d'un compte de service avec les rôles « Cloud Datastore User » (lecture de Firestore)
+#   et « Firebase Hosting Admin » (déploiement) ;
+# - FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN, FIREBASE_PROJECT_ID, FIREBASE_STORAGE_BUCKET,
+#   FIREBASE_MESSAGING_SENDER_ID, FIREBASE_APP_ID, FIREBASE_APPCHECK_SITE_KEY : configuration du build.
+# Le compte de service est écrit dans un fichier temporaire, hors du dépôt, le temps du job.
+name: Poids du moteur
+
+on:
+  schedule:
+    - cron: '0 4 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploiement-hosting
+  cancel-in-progress: false
+
+jobs:
+  agreger-et-publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Installer les dépendances
+        run: npm ci
+      - name: Agréger les poids du moteur
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/compte-service.json"
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/compte-service.json" node scripts/agreger-poids.ts
+          rm -f "$RUNNER_TEMP/compte-service.json"
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+      - name: Build de production
+        run: npm run build
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_AUTH_DOMAIN: ${{ secrets.FIREBASE_AUTH_DOMAIN }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_APPCHECK_SITE_KEY: ${{ secrets.FIREBASE_APPCHECK_SITE_KEY }}
+      - name: Déployer sur Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ secrets.FIREBASE_PROJECT_ID }}
+          channelId: live
