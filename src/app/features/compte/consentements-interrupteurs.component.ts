@@ -48,6 +48,9 @@ import { Consentement, ConsentementsService } from '../../core/data/consentement
     }
     /* Interrupteur natif (role="switch") : un seul élément porte le nom accessible, la rangée entière se touche. */
     .info {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
       margin: 0 0 16px;
       padding: 14px 16px;
       border: 1px solid var(--lr-bordure);
@@ -56,17 +59,17 @@ import { Consentement, ConsentementsService } from '../../core/data/consentement
       color: var(--lr-texte);
     }
     .info h4 {
-      margin: 0 0 8px;
-      font-size: 17px;
-    }
-    .info h4:not(:first-child) {
-      margin-top: 12px;
+      margin: 0;
+      font: 700 19px var(--lr-police-titre);
+      letter-spacing: 0.02em;
     }
     .info ul {
       margin: 0;
-      padding-left: 18px;
-      font-size: 14px;
-      line-height: 1.4;
+      padding: 0 0 0 18px;
+      font: 500 14px/20px var(--lr-police-texte);
+    }
+    .info li + li {
+      margin-top: 2px;
     }
     .info .envoye li::marker {
       color: var(--lr-ok);
@@ -158,6 +161,9 @@ import { Consentement, ConsentementsService } from '../../core/data/consentement
         />
       </label>
     </div>
+    @if (enAttente() > 0) {
+      <p class="aide">Pas encore synchronisé : ce sera fait au retour du réseau.</p>
+    }
     @if (consentements.partageAnonyme()) {
       <div class="info">
         <h4>Ce qui est envoyé</h4>
@@ -175,9 +181,6 @@ import { Consentement, ConsentementsService } from '../../core/data/consentement
       </div>
     } @else if (partageRetire()) {
       <p class="aide" role="status">Plus rien n’est envoyé. Ce qui l’a déjà été est anonyme : on ne peut pas le retrouver pour le supprimer.</p>
-    }
-    @if (enAttente() > 0) {
-      <p class="aide">Pas encore synchronisé : ce sera fait au retour du réseau.</p>
     }
   `,
 })

@@ -254,6 +254,15 @@ describe('US 70 critère 2 : avec mon consentement, un document anonyme est cré
     });
   });
 
+  it('given mon consentement et une pression de 1013,4 hPa avec 79,6 % de nuages, when je note une prise, then pression et nuages sont arrondis à l\'entier', async () => {
+    const c = creer({ partage: true });
+
+    await c.prisesService.noter({ espece: 'SAN', tailleCm: 52 }, { ...CONTEXTE, conditions: { ...CONTEXTE.conditions!, pression: 1013.4, nuages: 79.6 } });
+    await attendre();
+
+    expect(c.anonymes[0]['conditions']).toMatchObject({ pression: 1013, nuages: 80 });
+  });
+
   it('given mon consentement et des conditions inconnues, when je note une prise, then conditions vaut null', async () => {
     const c = creer({ partage: true });
 

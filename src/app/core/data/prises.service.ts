@@ -209,7 +209,7 @@ export class PrisesService {
   }
 
   /**
-   * US 333 : un document `prisesAnonymes` (espèce, taille, type de leurre, conditions arrondies, jour), sans uid, lieu, coordonnées ni photo,
+   * US 333 : un document `prisesAnonymes` (espèce, taille, type de leurre, conditions arrondies à l'entier, jour), sans uid, lieu, coordonnées ni photo,
    * seulement avec le consentement au partage anonyme. Sans l'attendre : un échec ne gêne jamais la prise.
    */
   private async partagerAnonymement(saisie: SaisiePrise, contexte: ContextePrise): Promise<void> {
@@ -225,8 +225,8 @@ export class PrisesService {
           ? {
               tempEau: c.tempEau === null ? null : Math.round(c.tempEau),
               vent: c.vent === null ? null : Math.round(c.vent),
-              pression: c.pression,
-              nuages: c.nuages,
+              pression: c.pression === null ? null : Math.round(c.pression),
+              nuages: c.nuages === null ? null : Math.round(c.nuages),
               lune: c.lune,
               ...(contexte.departement ? { departement: contexte.departement } : {}),
             }

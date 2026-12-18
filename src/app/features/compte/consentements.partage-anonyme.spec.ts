@@ -179,6 +179,35 @@ describe('US 70 : interrupteur « Améliorer les conseils » (partage anonyme)',
     expect(service.partageAnonyme()).toBe(false);
   });
 
+  it("état B : given le partage accepté, when j'ouvre Confidentialité, then la carte « Ce qui est envoyé » et « Ce qui ne l’est jamais » (dont les photos) s'affiche", async () => {
+    const { page } = await ouvrir('/compte/confidentialite', { analytics: false, video: false, partageAnonyme: true });
+
+    const texte = compact(page.textContent);
+    expect(texte).toContain(compact('Ce qui est envoyé'));
+    expect(texte).toContain(compact('Ce qui ne l’est jamais'));
+    expect(texte).toContain(compact('Tes photos'));
+  });
+
+  it("état B : given le partage refusé, when je l'active, then la carte apparaît sans phrase de retrait", async () => {
+    const { page, stabiliser } = await ouvrir('/compte/confidentialite', { analytics: false, video: false, partageAnonyme: false });
+    expect(compact(page.textContent)).not.toContain(compact('Ce qui est envoyé'));
+
+    await basculer(page, stabiliser);
+
+    expect(compact(page.textContent)).toContain(compact('Ce qui est envoyé'));
+    expect(compact(page.textContent)).not.toContain(compact('Plus rien n’est envoyé'));
+  });
+
+  it("état C : given le partage accepté, when je le retire, then la carte disparaît et une phrase role=status dit que ce qui est déjà parti ne peut pas être supprimé", async () => {
+    const { page, stabiliser } = await ouvrir('/compte/confidentialite', { analytics: false, video: false, partageAnonyme: true });
+
+    await basculer(page, stabiliser);
+
+    expect(compact(page.textContent)).not.toContain(compact('Ce qui est envoyé'));
+    const statuts = Array.from(page.querySelectorAll('[role="status"]')).map((e) => compact(e.textContent));
+    expect(statuts).toContain(compact('Plus rien n’est envoyé. Ce qui l’a déjà été est anonyme : on ne peut pas le retrouver pour le supprimer.'));
+  });
+
   it("given l'onglet Compte, when je le regarde, then la ligne « Confidentialité et consentements » a pour sous-titre « Mesure d’audience, vidéos, partage anonyme, ton identifiant »", async () => {
     const { page } = await ouvrir('/compte');
 

@@ -51,7 +51,9 @@ export class FeedbackService {
   private readonly consentements = inject(ConsentementsService);
 
   /**
-   * N'envoie rien sans le consentement au partage anonyme (US 333), lu avant de décider. Envoie l'avis sans l'attendre : un échec ne se voit pas à l'écran (l'écriture hors ligne part au retour du réseau). */
+   * N'envoie rien sans le consentement au partage anonyme (US 333), lu avant de décider (`charger()`).
+   * Envoie l'avis sans l'attendre : un échec ne se voit pas à l'écran (l'écriture hors ligne part au retour du réseau).
+   */
   donnerAvis(conseil: ConseilNote, utile: boolean, conditions: Conditions, date: Date): void {
     const feedback = construireFeedback(conseil, utile, conditions, date);
     // Consentements déjà lus : on décide tout de suite ; sinon on attend leur lecture pour ne pas confondre « refusé » et « pas encore lu ».
