@@ -115,7 +115,7 @@ Leurio répond à la question « **quel leurre, quelle animation, maintenant, ic
   - App Check, contre les abus ;
   - Crashlytics, pour les plantages ;
   - Analytics, seulement si l'utilisateur l'accepte ;
-  - fonction d'agrégation des retours anonymes, côté serveur (US 334) : **emplacement à trancher par le propriétaire**, voir « Poids du moteur publiés » plus bas.
+  - agrégation mensuelle des retours anonymes (US 334 / US 71) : un workflow GitHub Actions planifié (`.github/workflows/poids-moteur.yml`), voir « Poids du moteur publiés » plus bas.
 - **Carte** : Leaflet avec OpenStreetMap, et des tuiles en cache autour des spots
 - **suncalc** : soleil, lune et heures légales calculés en local
 
@@ -134,7 +134,7 @@ Leurio répond à la question « **quel leurre, quelle animation, maintenant, ic
 - **Données utilisateur** : suppression et export du compte dès le MVP, exigés par les deux stores. Les prises et leurs photos sont dans l'export et supprimées avec le compte. Ce qui a été partagé anonymement ne peut pas être retrouvé ni supprimé, et l'app le dit au moment du retrait du consentement.
 - **Partage anonyme** (US 333) : un troisième consentement, « Améliorer les conseils », refusé par défaut comme la mesure d'audience. Sans lui, ni les prises ni les 👍 / 👎 ne sont envoyés : **les 👍 / 👎 passent donc eux aussi sous consentement**, alors qu'ils partaient sans consentement jusqu'ici.
 - **Poids du moteur publiés** (US 334) : une fonction d'agrégation, côté serveur, lit `feedback` et `prisesAnonymes` avec des droits d'administration (les règles client restent en création seule) et publie un fichier de poids conforme au schéma de `engine-weights.json`. Une règle qui a trop peu de retours (seuil proposé : 30) garde son poids d'origine. L'app lit le fichier publié au démarrage en ligne et le garde en cache ; elle ignore un poids hors bornes (non conforme au schéma, ou hors de la moitié au double du poids embarqué). Seuls les poids des facteurs sont recalculés, jamais les seuils (`seuilPression`, `seuilCielCouvert`, `phasesLuneBonus`).
-  **À trancher par le propriétaire avant US 334** : où tourne l'agrégation et où le fichier est publié. Pistes : Cloud Function planifiée (forfait Blaze payant, publication dans Storage en lecture publique), GitHub Actions planifiée avec un compte de service (publication sur Firebase Hosting avec le déploiement), ou script lancé à la main par le propriétaire (poids relus avant publication).
+  **Décision du propriétaire (US 71)** : l'agrégation tourne automatiquement chaque mois dans GitHub Actions (`scripts/agreger-poids.ts`, lecture de Firestore avec le compte de service du dépôt), et se lance aussi à la main (« Run workflow »). Le fichier `poids-publies.json` est publié sur Firebase Hosting avec le déploiement ; l'app le lit à la racine du site.
 - **Monétisation future** (Pro, affiliation) : un champ `plan` sur l'utilisateur et des fonctionnalités activables (feature flags via Firebase Remote Config), sans les construire maintenant.
 
 **Si une API est en panne** :
