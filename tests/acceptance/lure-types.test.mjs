@@ -12,8 +12,9 @@ const idsTechniques = () => lire('techniques.json').map((t) => t.id);
 const texte = (v) => typeof v === 'string' && v.trim().length > 0;
 const ZONES = ['surface', 'mi-eau', 'fond'];
 
+// Plafond relevé de 26 à 29 par la US 73 (décision du propriétaire : 3 cuillères ajoutées).
 function exigeVingtaine(liste) {
-  assert.ok(liste.length >= 18 && liste.length <= 26, `18 à 26 types attendus, ${liste.length} trouvé(s)`);
+  assert.ok(liste.length >= 18 && liste.length <= 29, `18 à 29 types attendus, ${liste.length} trouvé(s)`);
 }
 
 test('critère 2 : given chaque type de leurre, when on le lit, then il cite au moins une espèce de species.json et une animation de techniques.json, et porte une zone de nage, interditFermetureBrochet, des sources et une dateVerif', () => {

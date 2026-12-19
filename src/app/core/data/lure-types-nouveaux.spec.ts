@@ -50,10 +50,10 @@ describe('Nouveaux types de leurres du catalogue', () => {
     });
   }
 
-  it('given les types déjà présents, when on ajoute les nouveaux, then la grenouille et les 22 types existants restent', async () => {
+  it('given les types déjà présents, when on ajoute les nouveaux, then la grenouille et les 26 types existants restent (22 + 4 ; les 3 cuillères de la US 73 s’y ajoutent)', async () => {
     const ids = (await types()).map((t) => t.id);
     expect(ids).toContain('frog');
     expect(ids).toHaveLength(new Set(ids).size);
-    expect(ids.length).toBe(22 + NOUVEAUX.length);
+    expect(ids.length).toBe(22 + NOUVEAUX.length + 3); // 26 existants + 3 cuillères de la US 73 (cf. lure-types-cuilleres-us73.spec.ts)
   });
 });

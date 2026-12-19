@@ -768,5 +768,88 @@
       12,
       20
     ]
+  },
+  {
+    "id": "cuillere-tournante-plume",
+    "nom": "Cuillère tournante à plume",
+    "article": "une",
+    "famille": "metalliques",
+    "especes": [
+      "PER",
+      "CHE",
+      "BRO"
+    ],
+    "techniques": [
+      "lineaire",
+      "stop-and-go"
+    ],
+    "zoneNage": "mi-eau",
+    "interditFermetureBrochet": true,
+    "sources": [
+      "Leurre de la pêche, « Comment animer un poisson nageur ? » : https://www.leurredelapeche.fr/articles/212-comment-animer-un-poisson-nageur.html (repris de techniques.json, US 42 ; non relu en ligne pendant l'US 73)",
+      "Légifrance, Code de l'environnement, article R436-33 (leurres artificiels susceptibles de capturer le brochet interdits en 2e catégorie pendant la fermeture du brochet ; non relu en ligne pendant l'US 73) ; décision du propriétaire (US 73) : cuillères interdites pendant la fermeture du brochet comme les autres cuillères, à vérifier dans l'arrêté de ton département",
+      "Ajout des 3 types validé par le propriétaire (US 73) ; espèces, animations, zone de nage et gamme de poids proposés pendant l'US 73, non relus en ligne et non validés par le propriétaire",
+      "Famille : métalliques, comme les autres cuillères (US 73)"
+    ],
+    "dateVerif": "2026-12-19",
+    "poidsG": [
+      3,
+      12
+    ]
+  },
+  {
+    "id": "cuillere-lourde",
+    "nom": "Cuillère lourde de lancer",
+    "article": "une",
+    "famille": "metalliques",
+    "especes": [
+      "ASP",
+      "BRO",
+      "PER"
+    ],
+    "techniques": [
+      "lineaire",
+      "stop-and-go"
+    ],
+    "zoneNage": "mi-eau",
+    "interditFermetureBrochet": true,
+    "sources": [
+      "Leurre de la pêche, « Comment animer un poisson nageur ? » : https://www.leurredelapeche.fr/articles/212-comment-animer-un-poisson-nageur.html (repris de techniques.json, US 42 ; non relu en ligne pendant l'US 73)",
+      "Légifrance, Code de l'environnement, article R436-33 (leurres artificiels susceptibles de capturer le brochet interdits en 2e catégorie pendant la fermeture du brochet ; non relu en ligne pendant l'US 73) ; décision du propriétaire (US 73) : cuillères interdites pendant la fermeture du brochet comme les autres cuillères, à vérifier dans l'arrêté de ton département",
+      "Ajout des 3 types validé par le propriétaire (US 73) ; espèces, animations, zone de nage et gamme de poids proposés pendant l'US 73, non relus en ligne et non validés par le propriétaire",
+      "Famille : métalliques, comme les autres cuillères (US 73)"
+    ],
+    "dateVerif": "2026-12-19",
+    "poidsG": [
+      15,
+      40
+    ]
+  },
+  {
+    "id": "cuillere-ondulante-verticale",
+    "nom": "Cuillère ondulante lestée de verticale",
+    "article": "une",
+    "famille": "metalliques",
+    "especes": [
+      "PER",
+      "SAN",
+      "BRO"
+    ],
+    "techniques": [
+      "verticale"
+    ],
+    "zoneNage": "fond",
+    "interditFermetureBrochet": true,
+    "sources": [
+      "Leurre de la pêche, « Comment animer un poisson nageur ? » : https://www.leurredelapeche.fr/articles/212-comment-animer-un-poisson-nageur.html (repris de techniques.json, US 42 ; non relu en ligne pendant l'US 73)",
+      "Légifrance, Code de l'environnement, article R436-33 (leurres artificiels susceptibles de capturer le brochet interdits en 2e catégorie pendant la fermeture du brochet ; non relu en ligne pendant l'US 73) ; décision du propriétaire (US 73) : cuillères interdites pendant la fermeture du brochet comme les autres cuillères, à vérifier dans l'arrêté de ton département",
+      "Ajout des 3 types validé par le propriétaire (US 73) ; espèces, animations, zone de nage et gamme de poids proposés pendant l'US 73, non relus en ligne et non validés par le propriétaire",
+      "Famille : métalliques, comme les autres cuillères (US 73)"
+    ],
+    "dateVerif": "2026-12-19",
+    "poidsG": [
+      10,
+      30
+    ]
   }
 ]
