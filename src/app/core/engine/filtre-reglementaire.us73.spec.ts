@@ -48,10 +48,14 @@ describe('US 73 : conseiller, fermeture du brochet et nouvelles cuillères', () 
     }
   });
 
-  it('précondition : given un contenu réduit aux 3 nouvelles cuillères, when le moteur calcule sans filtre, then chacune est proposée', () => {
-    const typeIds = recommander(conditions(2), SEULEMENT_NOUVEAUX, POIDS).map((c) => c.typeId);
-    for (const id of NOUVEAUX) expect(typeIds, id).toContain(id);
-  });
+  // Le moteur ne garde que 3 conseils : chaque cuillère est vérifiée seule, pour qu'aucune ne soit écartée par le plafond du top 3.
+  for (const id of NOUVEAUX) {
+    it(`précondition : given un contenu réduit à « ${id} », when le moteur calcule sans filtre, then elle est proposée`, () => {
+      const seule = { ...SEULEMENT_NOUVEAUX, typesLeurres: SEULEMENT_NOUVEAUX.typesLeurres.filter((t) => t.id === id) };
+      expect(seule.typesLeurres).toHaveLength(1);
+      expect(recommander(conditions(2), seule, POIDS).map((c) => c.typeId)).toContain(id);
+    });
+  }
 
   for (const categorie of [2, null] as const) {
     it(`critère 3 : given la fermeture du brochet (catégorie ${categorie ?? 'inconnue'}), when je consulte le conseil, then aucune nouvelle cuillère n'est proposée et l'explication le dit`, () => {

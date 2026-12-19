@@ -32,7 +32,7 @@ const FAMILLES = {
 const NOMS = ['Souples', 'Durs', 'Surface', 'Métalliques', 'À jupe'];
 // Ordre de lure-types.json sur main (c36ea06) : il départage les égalités du moteur, il ne doit pas bouger.
 const ORDRE_TYPES = [
-  'shad', 'ver-finesse', 'creature', 'jig', 'spinnerbait', 'chatterbait', 'cuillere-tournante', 'cuillere-ondulante', 'crankbait',
+  'shad', 'ver-finesse', 'creature', 'jig', 'spinnerbait', 'chatterbait', 'cuillere-tournante', 'cuillere-ondulante', 'cuillere-tournante-plume', 'cuillere-lourde', 'cuillere-ondulante-verticale', 'crankbait',
   'jerkbait-minnow', 'lipless', 'stickbait', 'popper', 'frog', 'swimbait', 'tailspinner', 'jig-metal', 'shad-silure',
   'micro-leurre-souple', 'micro-cuillere', 'micro-crankbait', 'insecte-surface',
   'twister', 'buzzbait', 'prop-bait', 'glide-bait',
