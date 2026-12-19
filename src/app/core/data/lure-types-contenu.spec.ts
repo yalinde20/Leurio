@@ -16,6 +16,6 @@ describe('Contenu des types de leurres (US 43)', () => {
     http.expectOne('assets/data/lure-types.json').flush(lureTypes);
     const types = await resultat;
     expect(types.length).toBeGreaterThanOrEqual(18);
-    expect(types.length).toBeLessThanOrEqual(29) // plafond relevé de 26 à 29 par la US 73 (décision du propriétaire : 3 cuillères ajoutées);
+    expect(types.length).toBeLessThanOrEqual(29); // plafond relevé de 26 à 29 par la US 73 (décision du propriétaire : 3 cuillères ajoutées)
   });
 });

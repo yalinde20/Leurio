@@ -26,16 +26,18 @@ const FAMILLES = {
   souples: ['shad', 'ver-finesse', 'creature', 'swimbait', 'shad-silure', 'micro-leurre-souple', 'twister'],
   durs: ['crankbait', 'jerkbait-minnow', 'lipless', 'micro-crankbait', 'glide-bait'],
   surface: ['stickbait', 'popper', 'frog', 'insecte-surface', 'buzzbait', 'prop-bait'],
-  metalliques: ['cuillere-tournante', 'cuillere-ondulante', 'micro-cuillere', 'tailspinner', 'jig-metal'],
+  metalliques: ['cuillere-tournante', 'cuillere-ondulante', 'micro-cuillere', 'tailspinner', 'jig-metal', 'cuillere-tournante-plume', 'cuillere-lourde', 'cuillere-ondulante-verticale'],
   'a-jupe': ['jig', 'spinnerbait', 'chatterbait'],
 };
 const NOMS = ['Souples', 'Durs', 'Surface', 'Métalliques', 'À jupe'];
 // Ordre de lure-types.json sur main (c36ea06) : il départage les égalités du moteur, il ne doit pas bouger.
 const ORDRE_TYPES = [
-  'shad', 'ver-finesse', 'creature', 'jig', 'spinnerbait', 'chatterbait', 'cuillere-tournante', 'cuillere-ondulante', 'cuillere-tournante-plume', 'cuillere-lourde', 'cuillere-ondulante-verticale', 'crankbait',
+  'shad', 'ver-finesse', 'creature', 'jig', 'spinnerbait', 'chatterbait', 'cuillere-tournante', 'cuillere-ondulante', 'crankbait',
   'jerkbait-minnow', 'lipless', 'stickbait', 'popper', 'frog', 'swimbait', 'tailspinner', 'jig-metal', 'shad-silure',
   'micro-leurre-souple', 'micro-cuillere', 'micro-crankbait', 'insecte-surface',
   'twister', 'buzzbait', 'prop-bait', 'glide-bait',
+  // US 73 : ajoutés à la fin pour ne pas changer le départage des égalités des types existants.
+  'cuillere-tournante-plume', 'cuillere-lourde', 'cuillere-ondulante-verticale',
 ];
 
 test('US 100 contenu : given lure-types.json, when on lit les types, then chacun a une `famille` texte non vide', () => {

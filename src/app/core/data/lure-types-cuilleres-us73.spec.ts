@@ -16,7 +16,10 @@ const NOUVEAUX = [
 ] as const;
 
 const ANCIENS_26 = [
-  'cuillere-tournante', 'cuillere-ondulante', 'micro-cuillere', 'twister', 'buzzbait', 'prop-bait', 'glide-bait', 'frog',
+  'shad', 'ver-finesse', 'creature', 'jig', 'spinnerbait', 'chatterbait', 'cuillere-tournante', 'cuillere-ondulante',
+  'crankbait', 'jerkbait-minnow', 'lipless', 'stickbait', 'popper', 'frog', 'swimbait', 'tailspinner', 'jig-metal',
+  'shad-silure', 'micro-leurre-souple', 'micro-cuillere', 'micro-crankbait', 'insecte-surface', 'twister', 'buzzbait',
+  'prop-bait', 'glide-bait',
 ];
 
 describe('US 73 : nouveaux types de cuillères', () => {
