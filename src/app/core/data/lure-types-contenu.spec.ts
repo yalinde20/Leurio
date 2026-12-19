@@ -8,7 +8,7 @@ import lureTypes from '../../../assets/data/lure-types.json';
 describe('Contenu des types de leurres (US 43)', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
-  it('critère 1 : given lure-types.json, when on demande les types de leurres au CatalogService, then il en rend entre 18 et 26', async () => {
+  it('critère 1 : given lure-types.json, when on demande les types de leurres au CatalogService, then il en rend entre 18 et 29 (plafond relevé de 26 à 29 par la US 73, sur décision du propriétaire : 3 cuillères ajoutées)', async () => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     const service = TestBed.inject(CatalogService);
     const http = TestBed.inject(HttpTestingController);
@@ -16,6 +16,6 @@ describe('Contenu des types de leurres (US 43)', () => {
     http.expectOne('assets/data/lure-types.json').flush(lureTypes);
     const types = await resultat;
     expect(types.length).toBeGreaterThanOrEqual(18);
-    expect(types.length).toBeLessThanOrEqual(26);
+    expect(types.length).toBeLessThanOrEqual(29) // plafond relevé de 26 à 29 par la US 73 (décision du propriétaire : 3 cuillères ajoutées);
   });
 });
