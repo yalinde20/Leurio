@@ -1,5 +1,37 @@
 # Changelog
 
+## [1.66.0](https://github.com/yalinde20/Leurio/compare/v1.65.0...v1.66.0) (2026-12-29)
+
+
+### Features
+
+* carnet de prises : relire, modifier, supprimer (US 69) ([3ec5c2e](https://github.com/yalinde20/Leurio/commit/3ec5c2e090fa7daa4e551d51e72017119abbc831))
+* comparer les meilleurs créneaux des prochains jours d'un spot (US 126) ([7b34d33](https://github.com/yalinde20/Leurio/commit/7b34d33c954a2b60af8a86bbaec4b66b715fb69a))
+* fiche d'un leurre de la boîte avec les vidéos de ses animations (US 124) ([6fd63ce](https://github.com/yalinde20/Leurio/commit/6fd63ce2afd949b427583d4148e07706aa547208))
+* le moment idéal d'un spot pour pêcher aujourd'hui (US 125) ([bc9a625](https://github.com/yalinde20/Leurio/commit/bc9a625dde720395dbbed98fc4619dd02929475d))
+* le moteur lit les poids publiés, avec cache et repli sur l'embarqué (US 71) ([6d59e44](https://github.com/yalinde20/Leurio/commit/6d59e44298bf056efee4a0c0d3d968f10e16eebc))
+* noter une prise depuis l'écran Conseil (US 68) ([638b47b](https://github.com/yalinde20/Leurio/commit/638b47b2657567d55879530c1e2f31851173cb0e))
+* partage anonyme des prises et des avis avec consentement (US 70) ([e88aa74](https://github.com/yalinde20/Leurio/commit/e88aa742487c79cd6ab9321a50fb4c8ab0646f45))
+* recalcul et validation des poids du moteur (US 71) ([d5d6369](https://github.com/yalinde20/Leurio/commit/d5d63695d130d5fee2cae73739c80388731c7904))
+* script d'agrégation des poids du moteur depuis Firestore (US 71) ([2d75621](https://github.com/yalinde20/Leurio/commit/2d75621228e333c2f562dbe6db3c6158f9ccbc97))
+* trois nouveaux types de cuillères dans le catalogue (US 73) ([2e2b498](https://github.com/yalinde20/Leurio/commit/2e2b49862dd4469fa6044a4208daaa3dbc378c80))
+
+
+### Bug Fixes
+
+* bouton « J'ai pris un poisson » dans la ligne du coup, icône seule sur petit écran (US 68) ([223adf5](https://github.com/yalinde20/Leurio/commit/223adf5692436ea03e55c1f0c64b3e563bd1ca82))
+* carnet de prises : leurre de la maquette, photo non bloquante, leurre conservé, lien Voir le carnet (US 69) ([06169ca](https://github.com/yalinde20/Leurio/commit/06169ca34305462b584a7d20e7dd947c2245de1b))
+* e2e Compte : la section « Ma pêche » (carnet de prises) fait partie de l'écran (US 69) ([5fd608b](https://github.com/yalinde20/Leurio/commit/5fd608b8f5678992051ca6cc3042b114b1b6f14c))
+* le créneau en cours n'est plus réannoncé chaque minute au lecteur d'écran (US 125) ([72bf9ec](https://github.com/yalinde20/Leurio/commit/72bf9ece0aa9e4b7d466f1445df47ed68054f1ae))
+* nouvelles cuillères en fin de catalogue, fichier temporaire retiré (revue US 73) ([1151ef1](https://github.com/yalinde20/Leurio/commit/1151ef1e5c87b92198bd9e7352f3473eeb0a0ae8))
+* prévisions complétées heure par heure, retour cohérent et annonce sans meilleur jour (revue US 126) ([b76b95c](https://github.com/yalinde20/Leurio/commit/b76b95ca94d160bf655e1058819ce04ba24915f6))
+* prises, conditions du moment, photo sous flag, export et suppression (US 68) ([007ad42](https://github.com/yalinde20/Leurio/commit/007ad4211aed9cca7a0eb13a44d1587506749c3a))
+* raisons de lumière cohérentes avec le créneau, cache du bon spot, relecture au retour du réseau (revue US 125) ([a8d5b83](https://github.com/yalinde20/Leurio/commit/a8d5b837b02d455a5df23c2b5215c25d28b71b4d))
+* reprendre les poids publiés au déploiement, lecture unique côté app, workflow durci ([8a1061b](https://github.com/yalinde20/Leurio/commit/8a1061b014a4e3a70fe50b63c50c7f8b9f24e7b6))
+* revue US 70 (arrondis, ordre et styles de la carte, tests des états B et C, règles resserrées) ([cb245c4](https://github.com/yalinde20/Leurio/commit/cb245c4a28145696c660c56498f1562825dd846d))
+* saisie gardée et focus suivi par-dessus la fiche d'un leurre (revue US 124) ([dea49b2](https://github.com/yalinde20/Leurio/commit/dea49b26ea18d6f303e8a0a81662b6a492b3f975))
+* un double appui sur le retour ne recule que d'un écran (US 126) ([1b9b23f](https://github.com/yalinde20/Leurio/commit/1b9b23fe40c03aeef2fb0b9cb41ddc060bb36c7b))
+
 ## [1.65.0](https://github.com/yalinde20/Leurio/compare/v1.64.0...v1.65.0) (2026-12-11)
 
 
