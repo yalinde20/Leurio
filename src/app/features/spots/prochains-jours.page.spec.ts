@@ -288,6 +288,34 @@ describe('Prochains jours : entrée, liste et retour (US 126, critère 1)', () =
     expect(chemin(env)).toBe('/spots/s1/moment');
   });
 
+  // Placement validé par le propriétaire après la maquette : le lien reste là quand aucun créneau n'est à montrer aujourd'hui.
+  const SANS_CRENEAU: [string, Options, string][] = [
+    ['les heures légales terminées', { maintenant: new Date('2026-10-24T18:30:00Z') }, 'C’est fini pour aujourd’hui'],
+    ['le brochet fermé aujourd’hui', { maintenant: new Date('2027-01-25T13:20:00Z'), favorites: ['BRO'] }, 'Pêche du brochet fermée aujourd’hui'],
+    ['des prévisions indisponibles', { etat: 'panne' }, 'Prévisions indisponibles'],
+  ];
+  for (const [cas, options, message] of SANS_CRENEAU) {
+    it(`critère 1 : given ${cas}, when j’ouvre le moment idéal, then « Prochains jours » suit le message et ouvre la liste`, async () => {
+      const env = await ouvrir({ ...options, url: '/spots/s1/moment' });
+      await attendreDans(env, jourOuvert, message);
+
+      const liens = [...jourOuvert(env).querySelectorAll<HTMLElement>('a[href]')].filter((a) => compact(a.textContent) === compact('Prochains jours'));
+      expect(liens).toHaveLength(1);
+      expect(liens[0].closest('[role="status"]')).toBeNull();
+      liens[0].click();
+      await env.stabiliser();
+      expect(chemin(env)).toBe('/spots/s1/jours');
+    });
+  }
+
+  it('critère 1 : given un jour ouvert depuis la liste sans prévisions, when il s’affiche, then il ne propose pas « Prochains jours »', async () => {
+    const env = await ouvrir({ url: '/spots/s1/jours/2026-10-25', etat: 'panne' });
+    await attendreDans(env, jourOuvert, 'Prévisions indisponibles');
+
+    const textes = [...jourOuvert(env).querySelectorAll('a[href]')].map((a) => compact(a.textContent));
+    expect(textes).not.toContain(compact('Prochains jours'));
+  });
+
   it('critère 1 : given des prévisions sur trois jours, when j’ouvre la liste, then aujourd’hui, demain et le jour d’après ont chacun leur meilleur créneau et son niveau', async () => {
     const env = await ouvrir({ meteo: parJour({ '2026-10-26': MEDIOCRE }) });
     const [aujourdhui, demain, apres] = await cartes(env);
