@@ -25,13 +25,13 @@ function valider(fichier, mutate) {
 
 test('US 125 critère 4 : given le contenu réel, when on lit les espèces, then chacune a son genre et ses préférences de lumière', () => {
   const attendu = {
-    BRO: ['m', 0.5, 0.8, 1, 'chasse surtout à l’aube et au crépuscule'],
+    BRO: ['m', 0.5, 0.8, 1, 'chasse mieux quand la lumière est faible'],
     SAN: ['m', 0.1, 0.5, 1, 'chasse surtout quand il fait sombre'],
     PER: ['f', 1, 0.7, 0.3, 'chasse à vue'],
-    BBG: ['m', 0.4, 0.8, 1, 'chasse surtout en début et en fin de journée'],
-    CHE: ['m', 0.5, 0.9, 1, 'monte plus volontiers quand la lumière baisse'],
-    ASP: ['m', 0.4, 0.8, 1, 'chasse surtout en début et en fin de journée'],
-    SIL: ['m', 0.2, 0.6, 1, 'est plus actif le soir'],
+    BBG: ['m', 0.4, 0.8, 1, 'chasse plus volontiers quand la lumière est douce'],
+    CHE: ['m', 0.5, 0.9, 1, 'monte plus volontiers quand la lumière est douce'],
+    ASP: ['m', 0.4, 0.8, 1, 'chasse surtout quand la lumière est douce'],
+    SIL: ['m', 0.2, 0.6, 1, 'est plus actif quand la lumière est faible'],
   };
   const especes = lire('src/assets/data/species.json');
 

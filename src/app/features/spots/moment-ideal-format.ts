@@ -108,20 +108,29 @@ export interface ContexteRaisons {
   espece: Espece;
   reglages: ReglagesMomentIdeal;
   seuilPression: number;
+  /** L'instant affiché, au début de sa minute, comme les tranches : une pointe déjà commencée ne s'annonce plus. */
+  maintenant: Date;
   soleil: { lever: Date; coucher: Date };
   tempEau: number | null;
   unites: Unites;
 }
 
-function raisonLumiere(t: TrancheHoraire, c: ContexteRaisons, habitude: string): Raison {
+/** Ce qu'on dit de la lumière pendant la pointe : jamais qu'elle va baisser quand c'est déjà fait. */
+function constatLumiere(t: TrancheHoraire, c: ContexteRaisons): string {
+  if (t.cielCouvert) return 'le ciel est couvert';
   const midiSolaire = (c.soleil.lever.getTime() + c.soleil.coucher.getTime()) / 2;
   const matin = (t.debut.getTime() + t.fin.getTime()) / 2 < midiSolaire;
-  let constat: string;
-  if (t.cielCouvert) constat = 'le ciel est couvert';
-  else if (t.lumiere === 'faible') constat = matin ? 'elle est encore douce' : `elle baisse à partir de ${heureParis(t.debut)}`;
-  else if (t.lumiere === 'moyenne') constat = 'elle est déjà plus douce';
-  else constat = matin ? 'il fait bien jour' : 'il fait encore bien jour';
-  return { icone: t.lumiere === 'forte' ? 'soleil' : 'lune', titre: 'Lumière :', texte: `${constat}, et ${leNom(c.espece)} ${habitude}.` };
+  if (t.lumiere === 'forte') return matin ? 'il fait bien jour' : 'il fait encore bien jour';
+  if (matin) return 'elle est encore douce';
+  if (t.lumiere === 'moyenne') return 'elle est déjà plus douce';
+  if (t.debut >= c.soleil.coucher) return 'elle est faible';
+  return t.debut <= c.maintenant ? 'elle baisse' : `elle baisse à partir de ${heureParis(t.debut)}`;
+}
+
+function raisonLumiere(t: TrancheHoraire, c: ContexteRaisons, { points, habitude }: NonNullable<Espece['lumiere']>): Raison {
+  // Une lumière qui convient moins à l'espèce que le plein jour (la perche) s'oppose à son habitude au lieu de l'appuyer.
+  const lien = points[t.lumiere] < points.forte ? 'mais' : 'et';
+  return { icone: t.lumiere === 'forte' ? 'soleil' : 'lune', titre: 'Lumière :', texte: `${constatLumiere(t, c)}, ${lien} ${leNom(c.espece)} ${habitude}.` };
 }
 
 /** « −7 hPa en 48 h » : le signe moins typographique. */
@@ -148,7 +157,7 @@ function phraseEau(espece: Espece, tempEau: number): string {
 /** Les raisons du créneau, d'après les conditions de sa tranche de pointe (celles du calcul). */
 export function raisonsDe(pointe: TrancheHoraire, c: ContexteRaisons): Raison[] {
   const raisons: Raison[] = [];
-  if (c.espece.lumiere) raisons.push(raisonLumiere(pointe, c, c.espece.lumiere.habitude));
+  if (c.espece.lumiere) raisons.push(raisonLumiere(pointe, c, c.espece.lumiere));
   const ecart = pointe.pressionTendance48h;
   if (ecart !== null) {
     const sens = sensPression(ecart, c.seuilPression);

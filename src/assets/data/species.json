@@ -43,7 +43,7 @@
         "moyenne": 0.8,
         "faible": 1
       },
-      "habitude": "chasse surtout à l’aube et au crépuscule"
+      "habitude": "chasse mieux quand la lumière est faible"
     },
     "sources": [
       "Référentiel Sandre (OFB), codes taxons poissons à 3 lettres : BRO = Esox lucius ; code repris de docs/PLAN.md §7, non revérifié en ligne pendant l'US 41 (référentiel inaccessible depuis l'environnement de développement)",
@@ -209,7 +209,7 @@
         "moyenne": 0.8,
         "faible": 1
       },
-      "habitude": "chasse surtout en début et en fin de journée"
+      "habitude": "chasse plus volontiers quand la lumière est douce"
     },
     "sources": [
       "Référentiel Sandre (OFB), codes taxons poissons à 3 lettres : BBG = Micropterus salmoides ; code repris de docs/PLAN.md §7, non revérifié en ligne pendant l'US 41 (référentiel inaccessible depuis l'environnement de développement)",
@@ -266,7 +266,7 @@
         "moyenne": 0.9,
         "faible": 1
       },
-      "habitude": "monte plus volontiers quand la lumière baisse"
+      "habitude": "monte plus volontiers quand la lumière est douce"
     },
     "sources": [
       "Référentiel Sandre (OFB), codes taxons poissons à 3 lettres : CHE = Squalius cephalus ; code repris de docs/PLAN.md §7, non revérifié en ligne pendant l'US 41 (référentiel inaccessible depuis l'environnement de développement)",
@@ -320,7 +320,7 @@
         "moyenne": 0.8,
         "faible": 1
       },
-      "habitude": "chasse surtout en début et en fin de journée"
+      "habitude": "chasse surtout quand la lumière est douce"
     },
     "sources": [
       "Référentiel Sandre (OFB), codes taxons poissons à 3 lettres : ASP = Leuciscus aspius ; code repris de docs/PLAN.md §7, non revérifié en ligne pendant l'US 41 (référentiel inaccessible depuis l'environnement de développement)",
@@ -376,7 +376,7 @@
         "moyenne": 0.6,
         "faible": 1
       },
-      "habitude": "est plus actif le soir"
+      "habitude": "est plus actif quand la lumière est faible"
     },
     "sources": [
       "Référentiel Sandre (OFB), codes taxons poissons à 3 lettres : SIL = Silurus glanis ; code repris de docs/PLAN.md §7, non revérifié en ligne pendant l'US 41 (référentiel inaccessible depuis l'environnement de développement)",

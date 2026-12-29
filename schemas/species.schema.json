@@ -119,7 +119,7 @@
       },
       "lumiere": {
         "type": "object",
-        "description": "Préférence de lumière du « moment idéal » (US 125) : des points de 0 à 1 par niveau de lumière, et l'habitude dite dans la raison.",
+        "description": "Préférence de lumière du « moment idéal » (US 125) : des points de 0 à 1 par niveau de lumière, et l'habitude dite dans la raison. L'habitude parle de lumière, jamais d'heure : la phrase vaut à toute heure du jour.",
         "required": [
           "points",
           "habitude"

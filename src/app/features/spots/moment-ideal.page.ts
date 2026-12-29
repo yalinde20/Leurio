@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { IonContent, IonHeader, IonToolbar } from '@ionic/angular';
@@ -74,7 +74,7 @@ type Vue =
   host: {
     class: 'ion-page',
     '(document:visibilitychange)': 'reprendre()',
-    '(window:online)': 'majConnexion()',
+    '(window:online)': 'reconnecter()',
     '(window:offline)': 'majConnexion()',
   },
   styles: `
@@ -182,6 +182,10 @@ type Vue =
     .alerte b {
       display: block;
       color: var(--lr-attention);
+    }
+    /* Vide, la zone reste dans la page (sinon elle ne serait pas annoncée) sans ajouter d'espace. */
+    .annonce:empty {
+      margin-bottom: -16px;
     }
     .creneau {
       padding: 16px 18px;
@@ -359,6 +363,23 @@ type Vue =
         @if (alerte(); as a) {
           <p class="alerte" role="note"><b>{{ a }}</b>Regarde l’arrêté de ton département avant d’y aller.</p>
         }
+        <!-- Zone annoncée toujours en place : le créneau recalculé au changement d'espèce est lu (VoiceOver, TalkBack). -->
+        <div class="annonce" role="status">
+          @if (calcul()?.creneau; as c) {
+            <section class="creneau">
+              <p class="lbl">Meilleur créneau aujourd’hui</p>
+              <p class="heures">{{ c.heures }}</p>
+              <!-- Le compte à rebours change chaque minute : il n'est pas annoncé à lui seul. -->
+              <p aria-live="off"><b>Bon</b> · {{ c.attente }}</p>
+            </section>
+          }
+          @if (calcul()?.aucun; as a) {
+            <section class="message">
+              <h2>Pas de bon créneau aujourd’hui</h2>
+              <p>{{ a.texte }}<br /><b>Pourquoi :</b> {{ a.pourquoi }}</p>
+            </section>
+          }
+        </div>
         @if (vue(); as v) {
           @switch (v.type) {
             @case ('chargement') {
@@ -388,19 +409,6 @@ type Vue =
               </section>
             }
             @case ('calcul') {
-              @if (v.creneau; as c) {
-                <section class="creneau">
-                  <p class="lbl">Meilleur créneau aujourd’hui</p>
-                  <p class="heures">{{ c.heures }}</p>
-                  <p><b>Bon</b> · {{ c.attente }}</p>
-                </section>
-              }
-              @if (v.aucun; as a) {
-                <section class="message" role="status">
-                  <h2>Pas de bon créneau aujourd’hui</h2>
-                  <p>{{ a.texte }}<br /><b>Pourquoi :</b> {{ a.pourquoi }}</p>
-                </section>
-              }
               <p class="maj" [class.attention]="v.enCache">{{ v.maj }}</p>
               @for (m of v.manquantes; track m) {
                 <p class="maj attention">{{ m }}</p>
@@ -479,6 +487,8 @@ export class MomentIdealPage {
   private readonly router = inject(Router);
   private readonly conseilChoix = inject(ConseilChoixStore);
   private readonly onboarding = inject(OnboardingStore);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   private readonly maintenant = signal(new Date());
   private readonly spot = signal<SpotEnregistre | null>(null);
@@ -559,7 +569,10 @@ export class MomentIdealPage {
     });
     if (resultat.statut === 'termine' || resultat.statut === 'previsions insuffisantes') return { type: 'indisponible' };
 
+    // Au début d'une minute, comme les tranches : un créneau qui commence maintenant est « en ce moment ».
+    const minute = new Date(Math.floor(maintenant.getTime() / 60_000) * 60_000);
     const contexte: ContexteRaisons = {
+      maintenant: minute,
       espece,
       reglages: reglages.reglages,
       seuilPression: reglages.seuils.seuilPression,
@@ -573,8 +586,7 @@ export class MomentIdealPage {
       type: 'calcul',
       creneau: creneau && {
         heures: `${heureParis(creneau.debut)} – ${heureParis(creneau.fin)}`,
-        // Au début d'une minute, comme les tranches : un créneau qui commence maintenant est « en ce moment ».
-        attente: attenteCreneau(creneau, new Date(Math.floor(maintenant.getTime() / 60_000) * 60_000), legales.fin),
+        attente: attenteCreneau(creneau, minute, legales.fin),
       },
       aucun:
         resultat.statut === 'aucun'
@@ -594,6 +606,12 @@ export class MomentIdealPage {
         dansLeCreneau: creneau !== null && t.debut >= creneau.debut && t.fin <= creneau.fin,
       })),
     };
+  });
+
+  /** La vue quand un calcul est affiché : le créneau, ou son absence, vit dans la zone annoncée. */
+  protected readonly calcul = computed(() => {
+    const vue = this.vue();
+    return vue.type === 'calcul' ? vue : null;
   });
 
   constructor() {
@@ -622,6 +640,13 @@ export class MomentIdealPage {
 
   protected majConnexion(): void {
     this.horsLigne.set(navigator.onLine === false);
+  }
+
+  /** Le réseau revient : les prévisions absentes ou reprises du téléphone sont relues. */
+  protected reconnecter(): void {
+    this.majConnexion();
+    const donnees = this.donnees();
+    if (!donnees || donnees.enCache) void this.lirePrevisions();
   }
 
   protected reessayer(): void {
@@ -689,9 +714,16 @@ export class MomentIdealPage {
     try {
       this.especes.set(await this.catalogue.especes());
       this.especesAbsentes.set(false);
+      afterNextRender(() => this.montrerLaPuceCochee(), { injector: this.injector });
     } catch {
       this.especesAbsentes.set(true);
     }
+  }
+
+  /** La rangée des espèces défile jusqu'à la puce cochée (le silure est hors de l'écran), sans déplacer la page. */
+  private montrerLaPuceCochee(): void {
+    const puce = this.element.nativeElement.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]');
+    puce?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }
 
   private async chargerReglages(): Promise<void> {

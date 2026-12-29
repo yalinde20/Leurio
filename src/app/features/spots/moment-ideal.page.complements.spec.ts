@@ -60,7 +60,8 @@ async function ouvrir(options: { lire?: (lieu: Lieu) => Promise<PrevisionsSpot |
     }
   };
   await stabiliser();
-  return { texte: () => (fixture.nativeElement as HTMLElement).textContent!.replace(/\s+/g, ' '), stabiliser, lire, adresse, fixture };
+  const racine = fixture.nativeElement as HTMLElement;
+  return { racine, texte: () => racine.textContent!.replace(/\s+/g, ' '), stabiliser, lire, adresse, fixture };
 }
 
 afterEach(() => {
@@ -106,6 +107,59 @@ describe('MomentIdealPage : horloge et lectures (US 125)', () => {
     await vi.advanceTimersByTimeAsync(2 * HEURE_MS);
 
     expect(env.lire).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('MomentIdealPage : réseau retrouvé (US 125)', () => {
+  it.each([
+    ['absentes', null],
+    ['reprises du téléphone', { ...previsions(), enCache: true }],
+  ])('given des prévisions %s, when le réseau revient, then elles sont relues', async (_cas, avant) => {
+    const env = await ouvrir({ lire: vi.fn().mockResolvedValueOnce(avant).mockResolvedValue(previsions()) });
+
+    window.dispatchEvent(new Event('online'));
+    await env.stabiliser();
+
+    expect(env.lire).toHaveBeenCalledTimes(2);
+    expect(env.texte()).toContain('Prévisions du 24/10 à 14 h');
+  });
+
+  it('given des prévisions fraîches, when le réseau revient, then rien n’est relu', async () => {
+    const env = await ouvrir();
+
+    window.dispatchEvent(new Event('online'));
+    await env.stabiliser();
+
+    expect(env.lire).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('MomentIdealPage : annonce et puce cochée (US 125)', () => {
+  it('given le créneau affiché, when l’espèce change, then la même zone « status » porte le nouveau créneau', async () => {
+    const env = await ouvrir();
+    const zone = env.racine.querySelector<HTMLElement>('.annonce[role="status"]')!;
+    expect(zone.textContent).toContain('17 h – 19 h 28');
+
+    [...env.racine.querySelectorAll<HTMLElement>('[role="radio"]')].find((r) => r.textContent!.trim() === 'Perche')!.click();
+    await env.stabiliser();
+
+    expect(env.racine.querySelector('.annonce[role="status"]')).toBe(zone);
+    expect(zone.textContent).toContain('14 h 20 – 17 h');
+  });
+
+  it('given une espèce cochée, when l’écran s’ouvre, then sa puce est amenée dans la vue sans défilement vertical forcé', async () => {
+    const amener = vi.fn();
+    const prototype = HTMLElement.prototype as { scrollIntoView?: unknown };
+    const original = prototype.scrollIntoView;
+    prototype.scrollIntoView = amener;
+    try {
+      await ouvrir();
+
+      expect(amener).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+      expect((amener.mock.contexts[0] as HTMLElement).textContent!.trim()).toBe('Sandre');
+    } finally {
+      prototype.scrollIntoView = original;
+    }
   });
 });
 

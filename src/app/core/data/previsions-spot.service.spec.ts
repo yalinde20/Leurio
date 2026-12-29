@@ -121,6 +121,30 @@ describe('PrevisionsSpotService (US 125)', () => {
     expect((await service.lire(PONT, A_7H))!.heures[0].nuages).toBe(nuages);
   });
 
+  it.each([
+    ['va au-delà d’aujourd’hui, when la sortie d’un voisin est plus récente, then les données du spot servent', 0, 20],
+    ['s’arrête aujourd’hui, when la sortie d’un voisin est plus récente, then la sortie du voisin sert', 44, 90],
+  ])('given une lecture du spot qui %s', async (_cas, heuresPlusTard, nuages) => {
+    const maintenant = new Date(A_7H.getTime() + heuresPlusTard * HEURE_MS);
+    const voisin = { latitude: PONT.latitude + 0.005, longitude: PONT.longitude };
+    const { service } = preparer(new IDBFactory(), { ...sortiePreparee(new Date(maintenant.getTime() - HEURE_MS / 2)), lieu: voisin });
+    await service.lire(PONT, A_7H);
+    horsLigne();
+
+    expect((await service.lire(PONT, maintenant))!.heures[0].nuages).toBe(nuages);
+  });
+
+  it('given une météo en panne et une température de l’eau qui ne répond pas, when on lit, then le cache sert sans l’attendre', async () => {
+    const { service, previsions48h } = preparer();
+    await service.lire(PONT, A_7H);
+    previsions48h.mockImplementation(async () => {
+      throw new Error('panne');
+    });
+    vi.spyOn(TestBed.inject(TemperatureEauService), 'temperatureEauProche').mockReturnValue(new Promise(() => undefined));
+
+    expect(await service.lire(PONT, A_7H)).toMatchObject({ enCache: true, obtenuesA: A_7H });
+  });
+
   it('given ni réseau ni rien sur le téléphone, when on lit, then `null`', async () => {
     const { service } = preparer();
     horsLigne();

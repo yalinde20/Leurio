@@ -1,6 +1,7 @@
 import { inject, Injectable, Injector } from '@angular/core';
 import type { HeurePrevue } from '../engine/moment-ideal';
 import { avecDelai, INDEXED_DB, MAGASIN_PREVISIONS, ouvrirBase } from './conditions-cache';
+import { jourParis } from './date-paris';
 import { ouNull } from './ou-null';
 import { SortieService } from './sortie.service';
 import { ResultatTempEau, TemperatureEauService } from './temperature-eau.service';
@@ -48,7 +49,7 @@ const temperatureDe = (eau: ResultatTempEau | null): number | null => (eau?.stat
 
 /**
  * Les prévisions d'un spot pour le « moment idéal » (US 125, PLAN §4) : lues en ligne et gardées par lieu dans IndexedDB ;
- * hors ligne ou en cas de panne, les plus récentes entre celles-ci et la sortie préparée du lieu. Ne rejette jamais.
+ * hors ligne ou en cas de panne, reprises de celles-ci ou de la sortie préparée. Ne rejette jamais.
  */
 @Injectable({ providedIn: 'root' })
 export class PrevisionsSpotService {
@@ -58,17 +59,16 @@ export class PrevisionsSpotService {
 
   /** `null` quand il n'y a rien, ni en ligne ni sur le téléphone. */
   async lire(lieu: Lieu, maintenant: Date): Promise<PrevisionsSpot | null> {
-    return (await this.enLigne(lieu, maintenant)) ?? (await this.depuisLeTelephone(lieu));
+    return (await this.enLigne(lieu, maintenant)) ?? (await this.depuisLeTelephone(lieu, maintenant));
   }
 
   private async enLigne(lieu: Lieu, maintenant: Date): Promise<PrevisionsSpot | null> {
     if (navigator.onLine === false) return null;
     const weather = this.injector.get(WeatherProvider);
     const temperatureEau = this.injector.get(TemperatureEauService);
-    const [previsions, eau] = await Promise.all([
-      ouNull(weather.previsions48h(lieu)),
-      ouNull(temperatureEau.temperatureEauProche(lieu, maintenant)),
-    ]);
+    // Demandées ensemble ; sans météo, on passe au téléphone sans attendre la température de l'eau.
+    const eau = ouNull(temperatureEau.temperatureEauProche(lieu, maintenant));
+    const previsions = await ouNull(weather.previsions48h(lieu));
     if (!previsions?.disponible || previsions.heures.length === 0) return null;
     const heures: HeurePrevue[] = previsions.heures.map((h) => ({
       heure: h.heure,
@@ -76,7 +76,7 @@ export class PrevisionsSpotService {
       vent: h.ventKmh,
       pressionTendance48h: h.pressionTendance48h.disponible ? h.pressionTendance48h.ecartHpa : null,
     }));
-    const tempEau = temperatureDe(eau);
+    const tempEau = temperatureDe(await eau);
     await avecDelai(
       this.ecrire(lieu, { obtenuesA: maintenant.toISOString(), tempEau, heures: heures.map((h) => ({ ...h, heure: h.heure.toISOString() })) }, maintenant),
       undefined,
@@ -84,11 +84,16 @@ export class PrevisionsSpotService {
     return { heures, tempEau, obtenuesA: maintenant, enCache: false };
   }
 
-  private async depuisLeTelephone(lieu: Lieu): Promise<PrevisionsSpot | null> {
+  /**
+   * Les données du lieu lui-même (dernière lecture, ou sortie préparée ici) passent avant la sortie d'un voisin (moins de 1 km),
+   * qui ne sert que si aucune d'elles ne va au-delà d'aujourd'hui.
+   */
+  private async depuisLeTelephone(lieu: Lieu, maintenant: Date): Promise<PrevisionsSpot | null> {
     const [entree, sortie] = await Promise.all([avecDelai(this.lireEntree(lieu), null), this.sortie.pour(lieu)]);
-    const candidats: PrevisionsSpot[] = [];
+    const exactes: PrevisionsSpot[] = [];
+    const voisines: PrevisionsSpot[] = [];
     if (entree) {
-      candidats.push({
+      exactes.push({
         heures: entree.heures.map((h) => ({ ...h, heure: new Date(h.heure) })),
         tempEau: entree.tempEau,
         obtenuesA: new Date(entree.obtenuesA),
@@ -96,13 +101,16 @@ export class PrevisionsSpotService {
       });
     }
     if (sortie) {
-      candidats.push({
+      (cleDuLieu(sortie.lieu) === cleDuLieu(lieu) ? exactes : voisines).push({
         heures: sortie.heures.map(({ heure, nuages, vent, pressionTendance48h }) => ({ heure, nuages, vent, pressionTendance48h })),
         tempEau: temperatureDe(sortie.eau),
         obtenuesA: sortie.prepareeA,
         enCache: true,
       });
     }
+    const aujourdhui = jourParis(maintenant);
+    const auDela = exactes.some((p) => p.heures.some((h) => jourParis(h.heure) > aujourdhui));
+    const candidats = auDela ? exactes : [...exactes, ...voisines];
     candidats.sort((a, b) => b.obtenuesA.getTime() - a.obtenuesA.getTime());
     return candidats[0] ?? null;
   }
