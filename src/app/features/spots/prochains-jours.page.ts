@@ -1,6 +1,7 @@
 import { Component, computed } from '@angular/core';
 import { IonContent, IonHeader, IonToolbar } from '@ionic/angular';
 import { jourParis } from '../../core/data/date-paris';
+import { dateDesHeures } from '../../core/data/previsions-spot.service';
 import { meilleurCreneau } from '../../core/engine/moment-ideal';
 import { JourCompare, joursConsultes, meilleurJour } from '../../core/engine/prochains-jours';
 import { avertissementEspece } from '../../core/regulation/calendar';
@@ -38,7 +39,14 @@ interface Carte {
 type Vue =
   | { type: 'chargement' }
   | { type: 'indisponible' }
-  | { type: 'jours'; maj: string | null; enCache: boolean; cartes: Carte[]; annonce: string | null };
+  | { type: 'jours'; maj: string | null; enCache: boolean; cartes: Carte[]; annonce: string };
+
+/** Ce que disent les cartes quand aucun jour n'est le plus favorable : une fois pour les trois, ou jour par jour. */
+function sansMeilleurJour(cartes: Carte[], jours: string[]): string {
+  const dit = (carte: Carte) => carte.texte.charAt(0).toLocaleLowerCase('fr-FR') + carte.texte.slice(1);
+  if (cartes.every((c) => c.texte === cartes[0].texte)) return `${dit(cartes[0])} sur ces trois jours`;
+  return cartes.map((c) => `${nomDuJour(c.jour, jours)}, ${dit(c)}`).join(' ; ');
+}
 
 /**
  * « Prochains jours » d'un spot (US 126, PLAN §3, §4, §6) : le meilleur créneau d'aujourd'hui et des deux jours suivants pour une
@@ -225,7 +233,7 @@ type Vue =
             }
           }
         }
-        <!-- Toujours en place pour être annoncée : le jour recalculé au changement d'espèce. -->
+        <!-- Toujours en place pour être annoncée : le résultat recalculé au changement d'espèce. -->
         <p class="lecteur-ecran" role="status">{{ annonce() }}</p>
       </div>
     </ion-content>
@@ -283,18 +291,16 @@ export class ProchainsJoursPage extends EcranSpot {
     });
 
     const retenu = meilleurJour(compares);
-    let annonce: string | null = null;
-    if (retenu !== null) {
-      cartes[retenu].meilleur = true;
-      annonce = `${espece.nom} : le plus favorable est ${nomDuJour(jours[retenu], jours)}, ${cartes[retenu].texte}`;
+    if (retenu !== null) cartes[retenu].meilleur = true;
+    const annonce = `${espece.nom} : ${retenu === null ? sansMeilleurJour(cartes, jours) : `le plus favorable est ${nomDuJour(jours[retenu], jours)}, ${cartes[retenu].texte}`}`;
+    let maj: string | null = null;
+    let enCache = false;
+    if (donnees) {
+      const obtenuesA = dateDesHeures(donnees, evaluations.flatMap((e) => (e.type === 'calcul' ? e.resultat.tranches : [])));
+      enCache = donnees.enCache || obtenuesA < donnees.obtenuesA;
+      maj = mentionPrevisions(obtenuesA, enCache, this.horsLigne());
     }
-    return {
-      type: 'jours',
-      maj: donnees ? mentionPrevisions(donnees.obtenuesA, donnees.enCache, this.horsLigne()) : null,
-      enCache: donnees?.enCache ?? false,
-      cartes,
-      annonce,
-    };
+    return { type: 'jours', maj, enCache, cartes, annonce };
   });
 
   protected readonly annonce = computed(() => {

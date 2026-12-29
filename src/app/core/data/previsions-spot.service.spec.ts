@@ -152,3 +152,52 @@ describe('PrevisionsSpotService (US 125)', () => {
     expect(await service.lire(PONT, A_7H)).toBeNull();
   });
 });
+
+describe('PrevisionsSpotService : plusieurs sources, heure par heure (US 126)', () => {
+  const A_8H = new Date(A_7H.getTime() + HEURE_MS);
+  const heureDe = (lues: { heures: { heure: Date }[] } | null, apresH: number) =>
+    lues!.heures.find((h) => h.heure.getTime() === A_7H.getTime() + apresH * HEURE_MS);
+  /** `nombre` heures à partir de `debut`, sans celles de `trous` (comptées depuis `debut`). */
+  const lecture = (debut: Date, nombre: number, trous: number[] = []) => ({
+    disponible: true as const,
+    heures: Array.from({ length: nombre }, (_, i) => i)
+      .filter((i) => !trous.includes(i))
+      .map((i) => ({ ...reponse(debut).heures[0], heure: new Date(debut.getTime() + i * HEURE_MS) })),
+  });
+
+  it('given une lecture de 3 jours puis une sortie préparée plus récente, when on est hors ligne, then la sortie sert et la lecture complète les heures au-delà', async () => {
+    const sortie: SortiePreparee = {
+      ...sortiePreparee(A_8H),
+      heures: Array.from({ length: 49 }, (_, i) => ({ heure: new Date(A_8H.getTime() + i * HEURE_MS), pressionHpa: 1010, pressionTendance48h: -3, nuages: 90, vent: 30 })),
+    };
+    const { service, previsions48h } = preparer(new IDBFactory(), sortie);
+    previsions48h.mockImplementation(async () => lecture(A_7H, 65));
+    await service.lire(PONT, A_7H);
+    horsLigne();
+
+    const lues = await service.lire(PONT, A_8H);
+
+    expect(lues).toMatchObject({ enCache: true, obtenuesA: A_8H });
+    expect(heureDe(lues, 2)).toMatchObject({ nuages: 90 });
+    expect(heureDe(lues, 2)).not.toHaveProperty('obtenuesA');
+    expect(heureDe(lues, 60)).toMatchObject({ nuages: 20, obtenuesA: A_7H });
+  });
+
+  it('given une réponse en ligne avec une heure manquante, when on lit, then le téléphone la complète et la garde', async () => {
+    const { service, previsions48h } = preparer();
+    previsions48h.mockImplementation(async () => lecture(A_7H, 65));
+    await service.lire(PONT, A_7H);
+    previsions48h.mockImplementation(async () => lecture(A_8H, 64, [2]));
+
+    const enLigne = await service.lire(PONT, A_8H);
+    horsLigne();
+    const horsReseau = await service.lire(PONT, A_8H);
+
+    for (const lues of [enLigne, horsReseau]) {
+      expect(lues).toMatchObject({ obtenuesA: A_8H });
+      expect(heureDe(lues, 3)).toMatchObject({ obtenuesA: A_7H });
+      expect(heureDe(lues, 4)).not.toHaveProperty('obtenuesA');
+    }
+    expect(enLigne!.enCache).toBe(false);
+  });
+});

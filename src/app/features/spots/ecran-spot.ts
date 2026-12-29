@@ -1,6 +1,8 @@
+import { Location } from '@angular/common';
 import { computed, DestroyRef, Directive, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, ParamMap, Router } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, ParamMap, Router } from '@angular/router';
+import { filter, take } from 'rxjs';
 import { AstroService } from '../../core/data/astro.service';
 import { CatalogService } from '../../core/data/catalog.service';
 import type { Espece, ReglagesMomentIdeal } from '../../core/data/catalog.types';
@@ -33,7 +35,8 @@ export abstract class EcranSpot {
   private readonly conseilChoix = inject(ConseilChoixStore);
   private readonly onboarding = inject(OnboardingStore);
   private readonly route = inject(ActivatedRoute);
-  protected readonly router = inject(Router);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
   protected readonly astro = inject(AstroService);
 
   protected readonly maintenant = signal(new Date());
@@ -41,7 +44,7 @@ export abstract class EcranSpot {
   protected readonly especes = signal<Espece[]>([]);
   protected readonly especesAbsentes = signal(false);
   /** L'espèce cochée ici : « Conseil » n'en est pas changé. `null` tant que le choix par défaut vaut. */
-  private readonly code = signal<string | null>(this.route.snapshot?.queryParamMap.get('espece') ?? null);
+  private readonly code = signal<string | null>(null);
   /** Les réglages du calcul et les seuils du moteur ; `null` quand le contenu ne se charge pas. */
   protected readonly reglages = signal<{ reglages: ReglagesMomentIdeal; seuils: PoidsMoteur } | null | undefined>(undefined);
   /** `undefined` pendant la lecture, `null` quand il n'y a aucune prévision. */
@@ -73,6 +76,8 @@ export abstract class EcranSpot {
     });
     void this.chargerEspeces();
     void this.chargerReglages();
+    // L'adresse change sans recréer l'écran : choix d'une puce, ou retour d'un écran qui a changé d'espèce.
+    this.route.queryParamMap?.pipe(takeUntilDestroyed()).subscribe((parametres) => this.code.set(parametres.get('espece')));
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((parametres: ParamMap) => {
       this.jourDemande.set(parametres.get('jour'));
       void this.ouvrir(parametres.get('id'));
@@ -85,22 +90,45 @@ export abstract class EcranSpot {
     return `/spots/${this.spot()?.id}/${suite}${code ? `?espece=${encodeURIComponent(code)}` : ''}`;
   }
 
-  /** Un vrai lien, sans recharger la page. */
+  /** Un vrai lien, sans recharger la page. L'entrée d'historique retient l'écran d'où l'on vient. */
   protected suivre(evenement: Event, adresse: string): void {
     evenement.preventDefault();
-    void this.router.navigateByUrl(adresse);
+    void this.router.navigateByUrl(adresse, { state: { parent: this.router.url } });
   }
 
   protected choisirEspece(code: string): void {
     this.code.set(code);
     const url = this.router.parseUrl(this.router.url);
     url.queryParams = { ...url.queryParams, espece: code };
-    void this.router.navigateByUrl(url, { replaceUrl: true });
+    void this.router.navigateByUrl(url, { replaceUrl: true, state: { parent: this.parent() } });
   }
 
-  /** Sans entrée en plus dans l'historique : le retour d'Android ne rouvre pas l'écran quitté. */
+  /**
+   * Le retour affiché à l'écran : on recule dans l'historique quand l'entrée précédente est l'écran voulu, pour que le geste retour
+   * du système ne rouvre aucun écran quitté.
+   */
   protected revenirA(adresse: string): void {
-    void this.router.navigateByUrl(adresse, { replaceUrl: true });
+    const chemin = (url: string | undefined) => url?.split('?')[0];
+    if (chemin(this.parent()) !== chemin(adresse)) return this.remplacerPar(adresse);
+    // L'entrée retrouvée peut porter une autre espèce : elle prend celle d'ici.
+    this.router.events
+      .pipe(
+        filter((e) => e instanceof NavigationEnd),
+        take(1),
+      )
+      .subscribe(() => {
+        if (this.router.url !== adresse) this.remplacerPar(adresse);
+      });
+    this.location.back();
+  }
+
+  /** Sans entrée en plus dans l'historique. */
+  protected remplacerPar(adresse: string): void {
+    void this.router.navigateByUrl(adresse, { replaceUrl: true, state: { parent: this.parent() } });
+  }
+
+  private parent(): string | undefined {
+    return (this.location.getState() as { parent?: string } | null)?.parent;
   }
 
   /** iOS suspend les minuteurs en arrière-plan : l'heure est relue au retour au premier plan. */
@@ -148,7 +176,7 @@ export abstract class EcranSpot {
       spot = undefined;
     }
     if (this.detruit || numero !== this.lecture) return;
-    if (!spot) return this.revenirA('/spots');
+    if (!spot) return this.remplacerPar('/spots');
     this.spot.set(spot);
     void this.chargerFederation(spot.departement);
     await this.lirePrevisions();

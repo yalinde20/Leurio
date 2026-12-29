@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject } from '@angular/core';
 import { IonContent, IonHeader, IonToolbar } from '@ionic/angular';
 import { jourParis } from '../../core/data/date-paris';
+import { dateDesHeures } from '../../core/data/previsions-spot.service';
 import { meilleurCreneau } from '../../core/engine/moment-ideal';
 import { joursConsultes } from '../../core/engine/prochains-jours';
 import { UnitesService } from '../../shared/unites.service';
@@ -368,6 +369,8 @@ export class MomentIdealPage extends EcranSpot {
     const moyen = classe?.niveau === 'moyen';
     const meilleure = resultat.tranches.reduce((retenue, t) => (t.score > retenue.score ? t : retenue));
     const nom = moyen ? 'créneau moyen' : 'créneau';
+    const obtenuesA = dateDesHeures(donnees!, resultat.tranches);
+    const enCache = donnees!.enCache || obtenuesA < donnees!.obtenuesA;
     let attente = '';
     if (creneau && !autreJour) attente = attenteCreneau(creneau, minute, legales.fin);
     else if (creneau && creneau.fin.getTime() === legales.fin.getTime()) attente = 'jusqu’à la fin des heures légales';
@@ -390,8 +393,8 @@ export class MomentIdealPage extends EcranSpot {
             texte: `Aucune des heures ${autreJour ? 'de la journée' : 'qui restent'} n’est favorable ${auNom(espece)}.`,
             pourquoi: resultat.statut === 'aucun' ? phraseFrein(resultat.frein, meilleure, contexte) : '',
           },
-      maj: mentionPrevisions(donnees!.obtenuesA, donnees!.enCache, this.horsLigne()),
-      enCache: donnees!.enCache,
+      maj: mentionPrevisions(obtenuesA, enCache, this.horsLigne()),
+      enCache,
       manquantes: resultat.manquantes.map((m) => mentionManquante(m, creneau !== null)),
       raisons: creneau ? raisonsDe(creneau.pointe, contexte) : [],
       titreHeures: autreJour ? 'Les heures de la journée' : 'Les heures à venir',
@@ -420,7 +423,7 @@ export class MomentIdealPage extends EcranSpot {
     super();
     // Un jour invalide, passé ou trop loin dans l'adresse : la liste des jours.
     effect(() => {
-      if (this.spot() && this.jour() === null) this.revenirA(this.adresse('jours'));
+      if (this.spot() && this.jour() === null) this.remplacerPar(this.adresse('jours'));
     });
   }
 

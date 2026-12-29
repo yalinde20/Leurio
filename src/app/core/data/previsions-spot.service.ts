@@ -10,9 +10,38 @@ import { Lieu, WeatherProvider } from './weather-provider';
 
 const HEURE_MS = 3_600_000;
 
+export type HeureLue = HeurePrevue & { obtenuesA?: Date };
+
+/** La date à afficher pour ce qu'une vue montre : celle de la plus ancienne des heures de ses tranches. */
+export function dateDesHeures(donnees: PrevisionsSpot, tranches: { debut: Date }[]): Date {
+  const parHeure = new Map(donnees.heures.map((h) => [h.heure.getTime(), h.obtenuesA ?? donnees.obtenuesA]));
+  const dates = tranches.map((t) => parHeure.get(Math.floor(t.debut.getTime() / HEURE_MS) * HEURE_MS) ?? donnees.obtenuesA);
+  return dates.length === 0 ? donnees.obtenuesA : new Date(Math.min(...dates.map((d) => d.getTime())));
+}
+
+/**
+ * Réunit des lectures, de la plus récente à la plus ancienne : pour chaque heure la plus récente l'emporte, les autres comblent
+ * les heures qui lui manquent. Le reste (eau, date) vient de la première.
+ */
+function reunir(lectures: PrevisionsSpot[]): PrevisionsSpot {
+  const [recente] = lectures;
+  const retenues = new Map<number, { heure: HeurePrevue; date: Date }>();
+  for (const lecture of lectures) {
+    for (const { obtenuesA = lecture.obtenuesA, ...heure } of lecture.heures) {
+      const retenue = retenues.get(heure.heure.getTime());
+      if (!retenue || obtenuesA > retenue.date) retenues.set(heure.heure.getTime(), { heure, date: obtenuesA });
+    }
+  }
+  const heures = [...retenues.values()].map(({ heure, date }) =>
+    date.getTime() === recente.obtenuesA.getTime() ? heure : { ...heure, obtenuesA: date },
+  );
+  return { ...recente, heures };
+}
+
 /** Les prévisions d'un lieu, fraîches ou reprises du téléphone. */
 export interface PrevisionsSpot {
-  heures: HeurePrevue[];
+  /** `obtenuesA` n'est donné que pour une heure reprise d'une lecture plus ancienne que les prévisions. */
+  heures: HeureLue[];
   tempEau: number | null;
   obtenuesA: Date;
   enCache: boolean;
@@ -22,7 +51,7 @@ export interface PrevisionsSpot {
 interface Entree {
   obtenuesA: string;
   tempEau: number | null;
-  heures: { heure: string; nuages: number; vent: number; pressionTendance48h: number | null }[];
+  heures: { heure: string; nuages: number; vent: number; pressionTendance48h: number | null; obtenuesA?: string }[];
 }
 
 const estUnNombre = (valeur: unknown): valeur is number => typeof valeur === 'number' && Number.isFinite(valeur);
@@ -40,7 +69,8 @@ function estEntree(valeur: unknown): valeur is Entree {
         estUneDate(h?.['heure']) &&
         estUnNombre(h?.['nuages']) &&
         estUnNombre(h?.['vent']) &&
-        (h?.['pressionTendance48h'] === null || estUnNombre(h?.['pressionTendance48h'])),
+        (h?.['pressionTendance48h'] === null || estUnNombre(h?.['pressionTendance48h'])) &&
+        (h?.['obtenuesA'] === undefined || estUneDate(h['obtenuesA'])),
     )
   );
 }
@@ -69,19 +99,25 @@ export class PrevisionsSpotService {
     const temperatureEau = this.injector.get(TemperatureEauService);
     // Demandées ensemble ; sans météo, on passe au téléphone sans attendre la température de l'eau.
     const eau = ouNull(temperatureEau.temperatureEauProche(lieu, maintenant));
-    const previsions = await ouNull(weather.previsions48h(lieu, finDesPrevisions(maintenant)));
+    const fin = finDesPrevisions(maintenant);
+    const previsions = await ouNull(weather.previsions48h(lieu, fin));
     if (!previsions?.disponible || previsions.heures.length === 0) return null;
-    const heures: HeurePrevue[] = previsions.heures.map((h) => ({
+    let heures: HeureLue[] = previsions.heures.map((h) => ({
       heure: h.heure,
       nuages: h.couvertureNuageusePct,
       vent: h.ventKmh,
       pressionTendance48h: h.pressionTendance48h.disponible ? h.pressionTendance48h.ecartHpa : null,
     }));
     const tempEau = temperatureDe(await eau);
-    await avecDelai(
-      this.ecrire(lieu, { obtenuesA: maintenant.toISOString(), tempEau, heures: heures.map((h) => ({ ...h, heure: h.heure.toISOString() })) }, maintenant),
-      undefined,
-    );
+    const enCours = Math.floor(maintenant.getTime() / HEURE_MS) * HEURE_MS;
+    // Une réponse partielle ne fait rien perdre : le téléphone comble les heures qui lui manquent, puis garde le tout.
+    if (heures.length < (fin.getTime() - enCours) / HEURE_MS + 1) {
+      const { exactes } = await this.lecturesDuTelephone(lieu);
+      const anciennes = exactes.map((l) => ({ ...l, heures: l.heures.filter((h) => h.heure.getTime() >= enCours) }));
+      ({ heures } = reunir([{ heures, tempEau, obtenuesA: maintenant, enCache: false }, ...anciennes]));
+    }
+    const gardees = heures.map(({ heure, obtenuesA, ...h }) => ({ ...h, heure: heure.toISOString(), ...(obtenuesA && { obtenuesA: obtenuesA.toISOString() }) }));
+    await avecDelai(this.ecrire(lieu, { obtenuesA: maintenant.toISOString(), tempEau, heures: gardees }, maintenant), undefined);
     return { heures, tempEau, obtenuesA: maintenant, enCache: false };
   }
 
@@ -90,12 +126,21 @@ export class PrevisionsSpotService {
    * qui ne sert que si aucune d'elles ne va au-delà d'aujourd'hui.
    */
   private async depuisLeTelephone(lieu: Lieu, maintenant: Date): Promise<PrevisionsSpot | null> {
+    const { exactes, voisines } = await this.lecturesDuTelephone(lieu);
+    const aujourdhui = jourParis(maintenant);
+    const auDela = exactes.some((p) => p.heures.some((h) => jourParis(h.heure) > aujourdhui));
+    const candidats = auDela ? exactes : [...exactes, ...voisines];
+    candidats.sort((a, b) => b.obtenuesA.getTime() - a.obtenuesA.getTime());
+    return candidats.length === 0 ? null : reunir(candidats);
+  }
+
+  private async lecturesDuTelephone(lieu: Lieu): Promise<{ exactes: PrevisionsSpot[]; voisines: PrevisionsSpot[] }> {
     const [entree, sortie] = await Promise.all([avecDelai(this.lireEntree(lieu), null), this.sortie.pour(lieu)]);
     const exactes: PrevisionsSpot[] = [];
     const voisines: PrevisionsSpot[] = [];
     if (entree) {
       exactes.push({
-        heures: entree.heures.map((h) => ({ ...h, heure: new Date(h.heure) })),
+        heures: entree.heures.map(({ obtenuesA, ...h }) => ({ ...h, heure: new Date(h.heure), ...(obtenuesA && { obtenuesA: new Date(obtenuesA) }) })),
         tempEau: entree.tempEau,
         obtenuesA: new Date(entree.obtenuesA),
         enCache: true,
@@ -109,11 +154,7 @@ export class PrevisionsSpotService {
         enCache: true,
       });
     }
-    const aujourdhui = jourParis(maintenant);
-    const auDela = exactes.some((p) => p.heures.some((h) => jourParis(h.heure) > aujourdhui));
-    const candidats = auDela ? exactes : [...exactes, ...voisines];
-    candidats.sort((a, b) => b.obtenuesA.getTime() - a.obtenuesA.getTime());
-    return candidats[0] ?? null;
+    return { exactes, voisines };
   }
 
   private async lireEntree(lieu: Lieu): Promise<Entree | null> {
