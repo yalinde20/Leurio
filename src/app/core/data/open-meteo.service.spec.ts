@@ -681,3 +681,71 @@ describe('WeatherProvider (Open-Meteo) : prévisions des 48 h à venir (US 14)',
     expect(await resultat).toStrictEqual({ disponible: false });
   });
 });
+
+// US 126 : les prévisions jusqu'à la fin du 3e jour. Sans `jusqua`, rien ne change (tests de l'US 14 ci-dessus).
+describe('WeatherProvider (Open-Meteo) : prévisions jusqu’à un moment choisi (US 126)', () => {
+  const HEURE_MS = 3_600_000;
+  const DEBUT = new Date('2026-10-24T12:00:00Z');
+  const JUSQUA = new Date('2026-10-26T22:00:00Z');
+  /** De l'heure en cours à `JUSQUA`, l'une et l'autre comprises. */
+  const NOMBRE = (JUSQUA.getTime() - DEBUT.getTime()) / HEURE_MS + 1;
+  const enTexte = (h: Date) => h.toISOString().slice(0, 13) + ':00';
+
+  /** Heures GMT de DEBUT − 48 h à JUSQUA ; `manque` retire la valeur du vent de ces heures (comptées depuis DEBUT). */
+  const serie = (manque: number[] = []) => {
+    const heures = Array.from({ length: 48 + NOMBRE }, (_, i) => new Date(DEBUT.getTime() + (i - 48) * HEURE_MS));
+    return {
+      hourly: {
+        time: heures.map(enTexte),
+        temperature_2m: heures.map(() => 8),
+        cloud_cover: heures.map(() => 20),
+        wind_speed_10m: heures.map((_, i) => (manque.includes(i - 48) ? null : 9)),
+        pressure_msl: heures.map(() => 1010),
+      },
+    };
+  };
+
+  /** La signature attendue, sans laquelle ce fichier ne compilerait pas avant la fonctionnalité. */
+  function demander(reponse: object) {
+    const { fournisseur, http } = miseEnPlacePrevue('2026-10-24T12:20:00Z');
+    const previsions = (fournisseur.previsions48h as (lieu: Lieu, jusqua?: Date) => ReturnType<WeatherProvider['previsions48h']>).call(fournisseur, LIEU, JUSQUA);
+    const req = http.expectOne((r) => r.url === URL_PREVISION);
+    req.flush(reponse);
+    return { previsions, params: req.request.params };
+  }
+
+  afterEach(() => vi.useRealTimers());
+
+  it('critère 1 : given un moment au-delà de 48 h, when on demande les prévisions jusqu’à lui, then chaque heure de l’heure en cours à ce moment est rendue', async () => {
+    const { previsions, params } = demander(serie());
+
+    expect(params.get('start_hour')).toBe('2026-10-22T12:00');
+    expect(params.get('end_hour')).toBe('2026-10-26T22:00');
+    const r = await previsions;
+    expect(r.disponible).toBe(true);
+    if (!r.disponible) return;
+    expect(r.heures).toHaveLength(NOMBRE);
+    expect(r.heures[0].heure).toEqual(DEBUT);
+    expect(r.heures.at(-1)!.heure).toEqual(JUSQUA);
+  });
+
+  it('critère 5 : given une heure incomplète, when on demande les prévisions jusqu’à un moment, then elle seule est omise, sans valeur inventée', async () => {
+    const { previsions } = demander(serie([30]));
+
+    const r = await previsions;
+    expect(r.disponible).toBe(true);
+    if (!r.disponible) return;
+    expect(r.heures).toHaveLength(NOMBRE - 1);
+    expect(r.heures.map((h) => h.heure.getTime())).not.toContain(DEBUT.getTime() + 30 * HEURE_MS);
+  });
+
+  it('critère 5 : given une réponse qui s’arrête avant le moment demandé, when on demande les prévisions, then les heures reçues sont rendues', async () => {
+    const reponse = serie();
+    for (const colonne of Object.values(reponse.hourly)) colonne.length = 48 + 40;
+    const { previsions } = demander(reponse);
+
+    const r = await previsions;
+    expect(r.disponible).toBe(true);
+    if (r.disponible) expect(r.heures).toHaveLength(40);
+  });
+});

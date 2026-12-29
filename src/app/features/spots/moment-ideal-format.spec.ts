@@ -106,3 +106,10 @@ describe('raison « Lumière » (US 125)', () => {
     expect(lumiere('SAN', heure)).toBe(`${constat} le sandre chasse surtout quand il fait sombre.`);
   });
 });
+
+describe('raison « Lumière » d’un créneau « Moyen » (US 126)', () => {
+  // 10:00Z = midi à Paris : la première tranche est en plein jour, la lumière la moins bonne pour le sandre.
+  it('given le plein jour et une espèce qui le fuit, when on donne la raison, then elle s’oppose à son habitude', () => {
+    expect(lumiere('SAN', '10:00', { depuis: 'debut' })).toBe('il fait bien jour, mais le sandre chasse surtout quand il fait sombre.');
+  });
+});

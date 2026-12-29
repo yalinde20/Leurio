@@ -40,7 +40,7 @@ export interface MeteoPrevue extends MeteoActuelle {
 
 export type ResultatMeteoPrevue = MeteoPrevue | MeteoIndisponible | DemandeRefusee;
 
-/** Prévisions de chaque heure pleine, de l'heure en cours à + 48 h inclus (49 heures), chacune avec sa tendance de pression. */
+/** Prévisions des heures pleines à partir de l'heure en cours, chacune avec sa tendance de pression. */
 export interface Previsions48h {
   disponible: true;
   heures: MeteoPrevue[];
@@ -141,10 +141,12 @@ export abstract class WeatherProvider {
   abstract meteoPrevue(lieu: Lieu, moment: Date): Promise<ResultatMeteoPrevue>;
 
   /**
-   * Prévisions de toutes les heures pleines de l'heure en cours à + 48 h inclus, pour garder une sortie hors ligne (PLAN §4).
-   * Ne rejette jamais ; toute panne ou heure incomplète donne `{ disponible: false }` pour l'ensemble, jamais une valeur inventée.
+   * Sans `jusqua` : toutes les heures pleines de l'heure en cours à + 48 h inclus (49 heures), pour garder une sortie hors ligne
+   * (PLAN §4) ; toute heure incomplète donne `{ disponible: false }` pour l'ensemble.
+   * Avec `jusqua` : les heures de l'heure en cours à ce moment ; une heure incomplète est omise (US 126).
+   * Ne rejette jamais ; toute panne donne `{ disponible: false }`, jamais une valeur inventée.
    */
-  abstract previsions48h(lieu: Lieu): Promise<Previsions48h | MeteoIndisponible>;
+  abstract previsions48h(lieu: Lieu, jusqua?: Date): Promise<Previsions48h | MeteoIndisponible>;
 
   /**
    * Moyenne de la température de l'air des 7 jours qui précèdent le jour du moment choisi (au moins 5 jours valides).

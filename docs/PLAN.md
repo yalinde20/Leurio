@@ -51,6 +51,7 @@ Leurio répond à la question « **quel leurre, quelle animation, maintenant, ic
 2. **Fiche animation** : le geste en 2 ou 3 phrases, la vitesse, l'erreur à éviter, et une vidéo qui se lit **dans l'application**, calée au bon moment (voir §9 bis).
 3. **Boîte à leurres** : ajouter un leurre (type, taille, poids, couleur, photo facultative, marque libre). Un « kit de départ conseillé » montre au débutant les 5 leurres à acheter en premier.
 4. **Spots** : une carte, des spots privés par défaut, avec le nom, la catégorie (1re ou 2e), le type d'eau (rivière, lac, canal) et le département (détecté depuis les coordonnées). Un lien vers la fédération du département aide à trouver la catégorie.
+   - **Prochains jours** (amendement du 29/12/2026, US 126) : depuis le « Moment idéal » d'un spot, comparer le meilleur créneau d'aujourd'hui et des deux jours suivants pour une espèce. La réglementation est évaluée à la date de chaque jour, et l'écran dit que la fiabilité baisse avec l'éloignement. Le conseil de leurre reste limité aux 48 h à venir.
 5. **Compte** : connexion Google ou e-mail, ou mode anonyme converti plus tard en compte. Suppression du compte et export des données depuis l'app.
 
 **Hors MVP, dans l'ordre conseillé** :
@@ -122,6 +123,7 @@ Leurio répond à la question « **quel leurre, quelle animation, maintenant, ic
 **Hors ligne :**
 - La base JSON de leurres et d'animations est embarquée dans le bundle.
 - « Préparer ma sortie » télécharge les conditions sur 48 h et les met en cache (IndexedDB). Le moteur tourne ensuite en local.
+- Le « Moment idéal » d'un spot garde les prévisions lues jusqu'à la fin du 3e jour, soit 72 h au plus (IndexedDB, amendement du 29/12/2026, US 126). Hors ligne, un jour n'a de créneau que si ces prévisions le couvrent en entier.
 - La boîte, les spots et les prises passent par le cache Firestore et se synchronisent au retour du réseau (« En attente de synchronisation »). La photo d'une prise notée hors ligne attend sur l'appareil et part vers Storage au retour du réseau.
 - Les enregistrements anonymes (`feedback`, `prisesAnonymes`) ne partent qu'avec le consentement au partage anonyme et le réseau.
 - Les boucles vidéo courtes (voir §9 bis) sont embarquées ou téléchargées à l'avance : elles marchent sans réseau. Les vidéos complètes de YouTube et des autres plateformes demandent du réseau.

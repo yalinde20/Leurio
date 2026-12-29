@@ -134,11 +134,12 @@ export class OpenMeteoService extends WeatherProvider {
     return { disponible: false };
   }
 
-  async previsions48h(lieu: Lieu): Promise<Previsions48h | MeteoIndisponible> {
-    // Même format GMT « AAAA-MM-JJTHH:00 » que meteoPrevue ; la fenêtre va de 48 h avant l'heure en cours à 48 h après,
+  async previsions48h(lieu: Lieu, jusqua?: Date): Promise<Previsions48h | MeteoIndisponible> {
+    // Même format GMT « AAAA-MM-JJTHH:00 » que meteoPrevue ; la fenêtre commence 48 h avant l'heure en cours,
     // pour calculer la tendance de chaque heure.
     const enTexte = (h: Date) => h.toISOString().slice(0, 13) + ':00';
     const debut = Math.floor(Date.now() / HEURE_MS) * HEURE_MS;
+    const fin = jusqua ? jusqua.getTime() : debut + 48 * HEURE_MS;
     try {
       const reponse = await firstValueFrom(
         this.http.get<ReponsePrevision>(URL_PREVISION, {
@@ -148,7 +149,7 @@ export class OpenMeteoService extends WeatherProvider {
             hourly: VALEURS,
             timezone: 'GMT',
             start_hour: enTexte(new Date(debut - 48 * HEURE_MS)),
-            end_hour: enTexte(new Date(debut + 48 * HEURE_MS)),
+            end_hour: enTexte(new Date(fin)),
             temperature_unit: 'celsius',
             wind_speed_unit: 'kmh',
           },
@@ -158,16 +159,17 @@ export class OpenMeteoService extends WeatherProvider {
       const temps: unknown = horaire?.time;
       if (horaire && Array.isArray(temps)) {
         const heures: MeteoPrevue[] = [];
-        for (let i = 0; i <= 48; i++) {
-          const heure = new Date(debut + i * HEURE_MS);
+        for (let t = debut; t <= fin; t += HEURE_MS) {
+          const heure = new Date(t);
           const index = temps.indexOf(enTexte(heure));
           const indexAvant = temps.indexOf(enTexte(new Date(heure.getTime() - 48 * HEURE_MS)));
           const pression = valeurA(horaire.pressure_msl, index);
           const nuages = valeurA(horaire.cloud_cover, index);
           const vent = valeurA(horaire.wind_speed_10m, index);
           const temperature = valeurA(horaire.temperature_2m, index);
-          // Une heure incomplète rend les prévisions indisponibles en entier : on n'invente rien.
+          // Une heure incomplète est omise jusqu'à un moment choisi, et rend tout indisponible sinon : on n'invente rien.
           if (index < 0 || !estUnNombre(pression) || !estUnNombre(nuages) || !estUnNombre(vent) || !estUnNombre(temperature)) {
+            if (jusqua) continue;
             return { disponible: false };
           }
           heures.push({
