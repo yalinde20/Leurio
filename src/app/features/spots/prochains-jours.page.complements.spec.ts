@@ -132,6 +132,22 @@ describe('retours à l’écran et historique (US 126)', () => {
     expect(env.router.url).toBe('/spots');
   });
 
+  it('given un jour ouvert, when je touche deux fois de suite le retour, then je ne recule que d’un écran', async () => {
+    const env = await ouvrir({ url: '/spots' });
+    await env.aller('/spots/s1/moment');
+    await env.toucher('a.entree');
+    await env.toucher('a.jour', 'Demain');
+    const reculer = vi.spyOn(TestBed.inject(Location), 'back');
+
+    const bouton = env.racine.querySelector<HTMLElement>(retour('Prochains jours'))!;
+    bouton.click();
+    bouton.click();
+    await env.stabiliser();
+
+    expect(reculer).toHaveBeenCalledTimes(1);
+    expect(env.router.url).toBe('/spots/s1/jours');
+  });
+
   it('given une autre espèce choisie sur le jour, when je reviens à la liste, then elle me suit', async () => {
     const env = await ouvrir();
     await env.toucher('a.jour', 'Demain');

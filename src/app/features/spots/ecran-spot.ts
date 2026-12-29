@@ -39,6 +39,8 @@ export abstract class EcranSpot {
   private readonly location = inject(Location);
   protected readonly astro = inject(AstroService);
 
+  /** `location.back()` est asynchrone : un second appui rapide reculerait de deux écrans. */
+  private enRetour = false;
   protected readonly maintenant = signal(new Date());
   protected readonly spot = signal<SpotEnregistre | null>(null);
   protected readonly especes = signal<Espece[]>([]);
@@ -109,7 +111,9 @@ export abstract class EcranSpot {
    */
   protected revenirA(adresse: string): void {
     const chemin = (url: string | undefined) => url?.split('?')[0];
+    if (this.enRetour) return;
     if (chemin(this.parent()) !== chemin(adresse)) return this.remplacerPar(adresse);
+    this.enRetour = true;
     // L'entrée retrouvée peut porter une autre espèce : elle prend celle d'ici.
     this.router.events
       .pipe(
@@ -117,6 +121,7 @@ export abstract class EcranSpot {
         take(1),
       )
       .subscribe(() => {
+        this.enRetour = false;
         if (this.router.url !== adresse) this.remplacerPar(adresse);
       });
     this.location.back();
