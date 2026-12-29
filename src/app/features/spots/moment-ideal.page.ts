@@ -47,7 +47,7 @@ interface LigneHeure {
 
 interface Calcul {
   type: 'calcul';
-  creneau: { heures: string; attente: string } | null;
+  creneau: { heures: string; attente: string; annonce: string } | null;
   aucun: { texte: string; pourquoi: string } | null;
   maj: string;
   enCache: boolean;
@@ -183,9 +183,17 @@ type Vue =
       display: block;
       color: var(--lr-attention);
     }
-    /* Vide, la zone reste dans la page (sinon elle ne serait pas annoncée) sans ajouter d'espace. */
-    .annonce:empty {
+    /* Sans message visible, la zone reste dans la page (sinon elle ne serait pas annoncée) sans ajouter d'espace. */
+    .annonce:not(:has(.message)) {
       margin-bottom: -16px;
+    }
+    .lecteur-ecran {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
     .creneau {
       padding: 16px 18px;
@@ -363,15 +371,10 @@ type Vue =
         @if (alerte(); as a) {
           <p class="alerte" role="note"><b>{{ a }}</b>Regarde l’arrêté de ton département avant d’y aller.</p>
         }
-        <!-- Zone annoncée toujours en place : le créneau recalculé au changement d'espèce est lu (VoiceOver, TalkBack). -->
+        <!-- Zone annoncée toujours en place : le créneau recalculé au changement d'espèce est lu (VoiceOver, TalkBack), pas les minutes qui passent. -->
         <div class="annonce" role="status">
-          @if (calcul()?.creneau; as c) {
-            <section class="creneau">
-              <p class="lbl">Meilleur créneau aujourd’hui</p>
-              <p class="heures">{{ c.heures }}</p>
-              <!-- Le compte à rebours change chaque minute : il n'est pas annoncé à lui seul. -->
-              <p aria-live="off"><b>Bon</b> · {{ c.attente }}</p>
-            </section>
+          @if (annonce(); as a) {
+            <p class="lecteur-ecran">{{ a }}</p>
           }
           @if (calcul()?.aucun; as a) {
             <section class="message">
@@ -380,6 +383,13 @@ type Vue =
             </section>
           }
         </div>
+        @if (calcul()?.creneau; as c) {
+          <section class="creneau">
+            <p class="lbl">Meilleur créneau aujourd’hui</p>
+            <p class="heures">{{ c.heures }}</p>
+            <p><b>Bon</b> · {{ c.attente }}</p>
+          </section>
+        }
         @if (vue(); as v) {
           @switch (v.type) {
             @case ('chargement') {
@@ -587,6 +597,10 @@ export class MomentIdealPage {
       creneau: creneau && {
         heures: `${heureParis(creneau.debut)} – ${heureParis(creneau.fin)}`,
         attente: attenteCreneau(creneau, minute, legales.fin),
+        annonce:
+          creneau.debut <= minute
+            ? `bon créneau en ce moment, jusqu’à ${heureParis(creneau.fin)}`
+            : `créneau de ${heureParis(creneau.debut)} à ${heureParis(creneau.fin)}`,
       },
       aucun:
         resultat.statut === 'aucun'
@@ -612,6 +626,12 @@ export class MomentIdealPage {
   protected readonly calcul = computed(() => {
     const vue = this.vue();
     return vue.type === 'calcul' ? vue : null;
+  });
+
+  /** Ce que le lecteur d'écran entend du créneau : le même texte d'une minute à l'autre, même quand le créneau est en cours. */
+  protected readonly annonce = computed(() => {
+    const creneau = this.calcul()?.creneau;
+    return creneau ? `${this.espece()?.nom} : ${creneau.annonce}` : null;
   });
 
   constructor() {

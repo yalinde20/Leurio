@@ -135,16 +135,31 @@ describe('MomentIdealPage : réseau retrouvé (US 125)', () => {
 });
 
 describe('MomentIdealPage : annonce et puce cochée (US 125)', () => {
+  it('given un créneau en cours, when une minute passe, then la zone annoncée ne change pas', async () => {
+    const env = await ouvrir();
+    [...env.racine.querySelectorAll<HTMLElement>('[role="radio"]')].find((p) => p.textContent?.trim() === 'Perche')!.click();
+    await env.stabiliser();
+    const zone = env.racine.querySelector<HTMLElement>('.annonce[role="status"]')!;
+    expect(zone.textContent).toContain('Perche : bon créneau en ce moment, jusqu’à 17 h');
+    const avant = zone.textContent;
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    await env.stabiliser();
+
+    expect(env.racine.querySelector('.heures')?.textContent).toContain('14 h 21');
+    expect(zone.textContent).toBe(avant);
+  });
+
   it('given le créneau affiché, when l’espèce change, then la même zone « status » porte le nouveau créneau', async () => {
     const env = await ouvrir();
     const zone = env.racine.querySelector<HTMLElement>('.annonce[role="status"]')!;
-    expect(zone.textContent).toContain('17 h – 19 h 28');
+    expect(zone.textContent).toContain('Sandre : créneau de 17 h à 19 h 28');
 
     [...env.racine.querySelectorAll<HTMLElement>('[role="radio"]')].find((r) => r.textContent!.trim() === 'Perche')!.click();
     await env.stabiliser();
 
     expect(env.racine.querySelector('.annonce[role="status"]')).toBe(zone);
-    expect(zone.textContent).toContain('14 h 20 – 17 h');
+    expect(zone.textContent).toContain('Perche : bon créneau en ce moment, jusqu’à 17 h');
   });
 
   it('given une espèce cochée, when l’écran s’ouvre, then sa puce est amenée dans la vue sans défilement vertical forcé', async () => {
