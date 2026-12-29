@@ -51,19 +51,27 @@ async function afficher() {
   };
 }
 
+/** US 124 : la tuile ouvre la fiche du leurre, et le formulaire s'ouvre par « Modifier ». */
+async function ouvrirModification(env: Awaited<ReturnType<typeof afficher>>): Promise<void> {
+  env.page.querySelector<HTMLElement>('button.tuile')!.click();
+  await env.stabiliser();
+  const modifier = [...env.page.querySelectorAll<HTMLElement>('app-fiche-leurre button')].find((b) => b.textContent?.trim() === 'Modifier');
+  if (!modifier) throw new Error('Aucun bouton « Modifier » dans la fiche');
+  modifier.click();
+  await env.stabiliser();
+}
+
 describe('BoitePage : revue de l\'US 101', () => {
   it('given un leurre de 7,5 cm et 12,5 g, when je le modifie, then les nombres sont préremplis avec une virgule', async () => {
     const env = await afficher();
-    env.page.querySelector<HTMLElement>('button.tuile')!.click();
-    await env.stabiliser();
+    await ouvrirModification(env);
     expect(env.page.querySelector<HTMLInputElement>('#leurre-taille')!.value).toBe('7,5');
     expect(env.page.querySelector<HTMLInputElement>('#leurre-poids')!.value).toBe('12,5');
   });
 
   it('given son formulaire ouvert, when le leurre est supprimé ailleurs, then le formulaire se ferme et le focus va sur « Ajouter un leurre »', async () => {
     const env = await afficher();
-    env.page.querySelector<HTMLElement>('button.tuile')!.click();
-    await env.stabiliser();
+    await ouvrirModification(env);
     env.supprimerAilleurs();
     await env.stabiliser();
     expect(env.page.querySelector('[role="dialog"]')).toBeNull();

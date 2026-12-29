@@ -184,6 +184,13 @@ beforeEach(() => {
 });
 afterEach(() => document.querySelectorAll('ion-alert, ion-action-sheet').forEach((a) => a.remove()));
 
+/** US 124 : la tuile ouvre la fiche du leurre, et le formulaire s'ouvre par « Modifier ». */
+async function ouvrirModification(env: Env): Promise<void> {
+  await cliquer(env, tuiles(env.page)[0], 'tuile');
+  const fiche = env.page.querySelector('app-fiche-leurre');
+  await cliquer(env, [...(fiche?.querySelectorAll<HTMLElement>('button') ?? [])].find((b) => b.textContent?.trim() === 'Modifier'), 'Modifier');
+}
+
 describe('BoitePage : photo d\'un leurre (US 102)', () => {
   it('critère 1 : given le formulaire d\'un leurre est ouvert, when je touche « Ajouter une photo », then je peux prendre une photo ou en choisir une dans la galerie (ou annuler)', async () => {
     const env = await afficher();
@@ -304,7 +311,7 @@ describe('BoitePage : photo d\'un leurre (US 102)', () => {
 
   it('critère 2 : given un leurre avec photo, when j\'ouvre son formulaire, then la photo actuelle s\'affiche avec « Changer la photo » et « Retirer la photo »', async () => {
     const env = await afficher({ initiaux: [doc('a', 1000, { photoUrl: URL_ANCIENNE })] });
-    await cliquer(env, tuiles(env.page)[0], 'tuile');
+    await ouvrirModification(env);
     expect(apercu(env.page)?.getAttribute('src')).toBe(URL_ANCIENNE);
     expect(boutonForm(env.page, 'Changer la photo')).toBeTruthy();
     expect(boutonForm(env.page, 'Retirer la photo')).toBeTruthy();
@@ -313,7 +320,7 @@ describe('BoitePage : photo d\'un leurre (US 102)', () => {
 
   it('critère 5 : given un leurre avec photo, when je retire la photo et j\'enregistre, then l\'ancien fichier est supprimé du stockage et sa tuile n\'a plus de photo', async () => {
     const env = await afficher({ initiaux: [doc('a', 1000, { photoUrl: URL_ANCIENNE })] });
-    await cliquer(env, tuiles(env.page)[0], 'tuile');
+    await ouvrirModification(env);
     await cliquer(env, boutonForm(env.page, 'Retirer la photo'), 'Retirer la photo');
     await cliquer(env, boutonForm(env.page, 'Enregistrer'), 'Enregistrer');
 
