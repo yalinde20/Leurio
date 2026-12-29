@@ -16,13 +16,15 @@ export const INDEXED_DB = new InjectionToken<IDBFactory | undefined>('INDEXED_DB
 });
 
 const BASE = 'leurio';
-/** Version 3 : ajout du magasin des espèces observées (US 72) ; les magasins « conditions » et « sortie » sont conservés. */
-const VERSION_BASE = 3;
+/** Version 4 : ajout du magasin des prévisions par lieu (US 125) ; les magasins déjà là sont conservés. */
+const VERSION_BASE = 4;
 const MAGASIN = 'conditions';
 /** Magasin de la sortie préparée, lu et écrit par `SortieService`. */
 export const MAGASIN_SORTIE = 'sortie';
 /** Magasin des dernières espèces observées par lieu, lu et écrit par le service de présence des espèces (US 72). */
 export const MAGASIN_PRESENCE = 'presence';
+/** Magasin des dernières prévisions par lieu, lu et écrit par `PrevisionsSpotService` (US 125). */
+export const MAGASIN_PREVISIONS = 'previsions';
 const CLE = 'dernieres';
 
 /** Délai maximal d'une opération IndexedDB : certains Safari iOS laissent `open()` sans réponse. */
@@ -151,7 +153,7 @@ export function ouvrirBase(fabrique: IDBFactory | undefined): Promise<IDBDatabas
       const requete = fabrique.open(BASE, VERSION_BASE);
       requete.onupgradeneeded = () => {
         const base = requete.result;
-        for (const magasin of [MAGASIN, MAGASIN_SORTIE, MAGASIN_PRESENCE]) {
+        for (const magasin of [MAGASIN, MAGASIN_SORTIE, MAGASIN_PRESENCE, MAGASIN_PREVISIONS]) {
           if (!base.objectStoreNames.contains(magasin)) base.createObjectStore(magasin);
         }
       };

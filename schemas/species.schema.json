@@ -110,6 +110,54 @@
           "pattern": "\\S"
         }
       },
+      "genre": {
+        "enum": [
+          "m",
+          "f"
+        ],
+        "description": "Genre grammatical du nom, pour les phrases de l'app (le sandre, la perche)."
+      },
+      "lumiere": {
+        "type": "object",
+        "description": "Préférence de lumière du « moment idéal » (US 125) : des points de 0 à 1 par niveau de lumière, et l'habitude dite dans la raison.",
+        "required": [
+          "points",
+          "habitude"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "points": {
+            "type": "object",
+            "required": [
+              "forte",
+              "moyenne",
+              "faible"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "forte": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "moyenne": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "faible": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "habitude": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
       "sources": {
         "type": "array",
         "minItems": 1,

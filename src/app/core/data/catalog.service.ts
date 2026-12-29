@@ -10,6 +10,7 @@ import type {
   Federation,
   TypeLeurre,
   FamilleLeurre,
+  ReglagesMomentIdeal,
 } from './catalog.types';
 
 export type * from './catalog.types';
@@ -61,6 +62,11 @@ export class CatalogService {
   /** Poids du moteur (engine-weights.json, un objet et non une liste). */
   poidsMoteur(): Promise<PoidsMoteur> {
     return this.chargerFichier<PoidsMoteur>('engine-weights');
+  }
+
+  /** Réglages du « moment idéal » (moment-ideal.json, un objet). */
+  reglagesMomentIdeal(): Promise<ReglagesMomentIdeal> {
+    return this.chargerFichier<ReglagesMomentIdeal>('moment-ideal');
   }
 
   kitDeDepart(): Promise<ElementKit[]> {

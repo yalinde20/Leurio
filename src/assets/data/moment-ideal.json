@@ -1,0 +1,47 @@
+{
+  "poids": {
+    "lumiere": 3,
+    "vent": 1,
+    "pression": 1
+  },
+  "vent": {
+    "modereMinKmh": 10,
+    "modereMaxKmh": 20,
+    "fortKmh": 30,
+    "points": {
+      "modere": 1,
+      "neutre": 0.5,
+      "fort": 0.2
+    }
+  },
+  "pression": {
+    "points": {
+      "baisse": 1,
+      "stable": 0.5,
+      "hausse": 0.2
+    }
+  },
+  "temperature": {
+    "facteurs": {
+      "active": 1,
+      "ralentie": 0.85,
+      "quasiNulle": 0.3,
+      "tropChaude": 0.85
+    }
+  },
+  "lumiere": {
+    "faibleMinutes": 120,
+    "moyenneMinutes": 180
+  },
+  "niveaux": {
+    "bon": 0.75,
+    "moyen": 0.5
+  },
+  "sources": [
+    "Vent : meteohorizon.com/weather-indices/fishing-conditions (10 à 20 km/h favorable, plus de 30 km/h défavorable), lu par résumé de recherche web le 2026-12-29",
+    "Lumière, aube et crépuscule : conseilsport.decathlon.fr/black-bass-ou-et-quand-le-pecher, peche.com/article/41022 et peche.com/article/31369, lus par résumé de recherche web le 2026-12-29",
+    "docs/PLAN.md §8 : la pression compte peu, ce n'est qu'un indice",
+    "Les poids, les points de 0 à 1, les facteurs de température, les durées de lumière et les seuils des niveaux sont des choix de l'app, à affiner sur le terrain"
+  ],
+  "dateVerif": "2026-12-29"
+}
