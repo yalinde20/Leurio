@@ -57,14 +57,20 @@ async function ouvrir() {
     b.click();
     await stabiliser();
   };
+  // US 124 : la tuile ouvre la fiche du leurre, et le formulaire s'ouvre par « Modifier ».
+  const ouvrirModification = async () => {
+    page.querySelector<HTMLElement>('button.tuile')!.click();
+    await stabiliser();
+    await cliquer('Modifier');
+  };
   const apercu = () => page.querySelector('[role="dialog"] img[alt="Photo du leurre"]')?.getAttribute('src');
-  return { page, cliquer, apercu, modifications, envois, suppressions, stabiliser };
+  return { page, cliquer, ouvrirModification, apercu, modifications, envois, suppressions, stabiliser };
 }
 
 describe('BoitePage : retirer une photo pas encore enregistrée (US 102)', () => {
   it('given un leurre avec photo et une nouvelle photo choisie, when je touche « Retirer la photo », then l\'ancienne photo revient, et enregistrer ne la supprime pas', async () => {
     const env = await ouvrir();
-    await env.cliquer('Shad');
+    await env.ouvrirModification();
     expect(env.apercu()).toBe(URL_ANCIENNE);
 
     await env.cliquer('Changer la photo');
@@ -83,7 +89,7 @@ describe('BoitePage : retirer une photo pas encore enregistrée (US 102)', () =>
 
   it('given un leurre avec photo, when je touche « Retirer la photo » sur la photo existante, then elle est retirée à l\'enregistrement', async () => {
     const env = await ouvrir();
-    await env.cliquer('Shad');
+    await env.ouvrirModification();
     await env.cliquer('Retirer la photo');
     expect(env.apercu()).toBeUndefined();
     await env.cliquer('Enregistrer');
