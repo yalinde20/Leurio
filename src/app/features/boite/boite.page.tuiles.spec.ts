@@ -9,7 +9,7 @@
  *  - Tuiles : une `button.tuile` par leurre (le plus récent d'abord, comme avant), dans `.grille` (3 par ligne). Dans la tuile :
  *      `.nom` = nom du type, `.fam` = nom de la famille (rien d'autre : ni taille, ni poids, ni couleur, ni marque),
  *      le pictogramme de la famille (`[role="img"]` dont `aria-label` = nom de la famille, voir PictogrammeFamilleComponent) ou, quand le
- *      leurre a une photo, `img[alt="Photo du leurre"]` à sa place (jamais les deux). Un tap ouvre le formulaire « Modifier le leurre ».
+ *      leurre a une photo, `img[alt="Photo du leurre"]` à sa place (jamais les deux). Un tap ouvre la fiche (US 124), dont « Modifier » ouvre le formulaire « Modifier le leurre ».
  *  - Conseils repérés : `.rang` dans la tuile, texte « 01 », « 02 » ou « 03 », `role="img"` et `aria-label="Conseil numéro N"`,
  *    couleur calculée = token `--lr-primaire`. Légende « 01 02 03 : conseillés en ce moment. » seulement s'il y a au moins un
  *    `.rang` dans la boîte entière.
@@ -224,11 +224,17 @@ describe('US 298 : la boîte en tuiles', () => {
       expect(compact(titre(page)?.parentElement?.textContent)).toBe(compact('Ma boîte 1 leurre'));
     });
 
-    it('given une tuile, when on la touche, then le formulaire « Modifier le leurre » de l\'US 101 s\'ouvre, prérempli', async () => {
+    it('given une tuile, when on la touche puis « Modifier », then le formulaire « Modifier le leurre » de l\'US 101 s\'ouvre, prérempli', async () => {
       const env = await afficher();
       expect(dialogue(env.page)).toBeNull();
 
       tuileDe(env.page, 'Shad').click();
+      await env.stabiliser();
+      // US 124 : la tuile ouvre la fiche, le formulaire s'ouvre par « Modifier ».
+      expect(dialogue(env.page)).toBeNull();
+      const modifier = [...env.page.querySelectorAll<HTMLElement>('app-fiche-leurre button')].find((b) => b.textContent?.trim() === 'Modifier');
+      expect(modifier, 'bouton « Modifier » de la fiche').toBeDefined();
+      modifier!.click();
       await env.stabiliser();
 
       const f = dialogue(env.page);

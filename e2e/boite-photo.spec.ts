@@ -95,6 +95,12 @@ async function choisirPhoto(page: Page, option: 'Prendre une photo' | 'Choisir d
   await expect(formulaire(page).locator('img[alt="Photo du leurre"]')).toBeVisible();
 }
 
+/** US 124 : la tuile ouvre la fiche du leurre, et le formulaire s'ouvre par « Modifier ». */
+async function ouvrirModification(page: Page): Promise<void> {
+  await page.locator('button.tuile').first().click();
+  await page.locator('app-fiche-leurre').getByRole('button', { name: 'Modifier', exact: true }).click();
+}
+
 async function enregistrer(page: Page) {
   await formulaire(page).getByRole('button', { name: /^(Enregistrer|Envoi de la photo…)$/ }).click();
   await expect(formulaire(page)).toHaveCount(0, { timeout: 30_000 });
@@ -162,7 +168,7 @@ test('critère 5 : given un leurre a une photo, when je le supprime, then sa pho
   await enregistrer(page);
   await expect.poll(async () => (await photosSurEmulateur(uid)).length, { timeout: 30_000 }).toBe(1);
 
-  await page.locator('button.tuile').first().click();
+  await ouvrirModification(page);
   await formulaire(page).getByRole('button', { name: 'Supprimer', exact: true }).click();
   await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Supprimer', exact: true }).click();
   await expect(page.locator('button.tuile')).toHaveCount(0);
