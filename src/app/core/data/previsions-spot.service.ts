@@ -1,5 +1,6 @@
 import { inject, Injectable, Injector } from '@angular/core';
 import type { HeurePrevue } from '../engine/moment-ideal';
+import { finDesPrevisions } from '../engine/prochains-jours';
 import { avecDelai, INDEXED_DB, MAGASIN_PREVISIONS, ouvrirBase } from './conditions-cache';
 import { jourParis } from './date-paris';
 import { ouNull } from './ou-null';
@@ -48,7 +49,7 @@ const cleDuLieu = (lieu: Lieu): string => `${lieu.latitude.toFixed(4)},${lieu.lo
 const temperatureDe = (eau: ResultatTempEau | null): number | null => (eau?.statut === 'connue' ? eau.tempEauC : null);
 
 /**
- * Les prévisions d'un spot pour le « moment idéal » (US 125, PLAN §4) : lues en ligne et gardées par lieu dans IndexedDB ;
+ * Les prévisions d'un spot pour le « moment idéal » et les « prochains jours » (US 125 et 126, PLAN §4) : lues en ligne et gardées par lieu dans IndexedDB ;
  * hors ligne ou en cas de panne, reprises de celles-ci ou de la sortie préparée. Ne rejette jamais.
  */
 @Injectable({ providedIn: 'root' })
@@ -68,7 +69,7 @@ export class PrevisionsSpotService {
     const temperatureEau = this.injector.get(TemperatureEauService);
     // Demandées ensemble ; sans météo, on passe au téléphone sans attendre la température de l'eau.
     const eau = ouNull(temperatureEau.temperatureEauProche(lieu, maintenant));
-    const previsions = await ouNull(weather.previsions48h(lieu));
+    const previsions = await ouNull(weather.previsions48h(lieu, finDesPrevisions(maintenant)));
     if (!previsions?.disponible || previsions.heures.length === 0) return null;
     const heures: HeurePrevue[] = previsions.heures.map((h) => ({
       heure: h.heure,

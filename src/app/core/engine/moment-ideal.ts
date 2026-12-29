@@ -1,4 +1,4 @@
-// « Moment idéal » d'un spot (US 125, PLAN §6, §8) : le niveau de chaque heure légale qui reste aujourd'hui et le meilleur créneau.
+// « Moment idéal » d'un spot (US 125, PLAN §6, §8) : le niveau de chaque heure légale qui reste dans un jour et le meilleur créneau.
 // TypeScript pur : les prévisions, le soleil, la fiche de l'espèce et les réglages sont reçus en entrée.
 import type { Espece, ReglagesMomentIdeal } from '../data/catalog.types';
 import type { HeuresLegales } from '../regulation/legal-hours';
@@ -137,28 +137,40 @@ function evaluer(debut: number, fin: number, prevue: HeurePrevue, e: EntreeMomen
 const meilleure = <T>(elements: T[], score: (element: T) => number): T =>
   elements.reduce((retenue, element) => (score(element) > score(retenue) + 1e-9 ? element : retenue));
 
+/** Le créneau retenu à un niveau, avec ce qu'il dépasse du seuil (points au-dessus × minutes). */
+export interface CreneauClasse {
+  creneau: Creneau;
+  niveau: 'bon' | 'moyen';
+  surplus: number;
+}
+
 /**
- * Parmi les suites de tranches « bon », celle qui dépasse le plus le seuil (points au-dessus × minutes), puis la plus longue,
- * puis la plus tôt ; `null` sans aucune tranche « bon ».
+ * Parmi les suites de tranches de ce niveau, celle qui dépasse le plus son seuil (points au-dessus × minutes), puis la plus longue,
+ * puis la plus tôt ; `null` sans aucune tranche de ce niveau.
  */
-function choisirCreneau(tranches: TrancheHoraire[], seuilBon: number): Creneau | null {
+function choisirCreneau(tranches: TrancheHoraire[], niveau: CreneauClasse['niveau'], seuil: number): CreneauClasse | null {
   const suites: TrancheHoraire[][] = [];
   tranches.forEach((t, i) => {
-    if (t.niveau !== 'bon') return;
-    if (i > 0 && tranches[i - 1].niveau === 'bon') suites[suites.length - 1].push(t);
+    if (t.niveau !== niveau) return;
+    if (i > 0 && tranches[i - 1].niveau === niveau) suites[suites.length - 1].push(t);
     else suites.push([t]);
   });
   const duree = (t: TrancheHoraire) => (t.fin.getTime() - t.debut.getTime()) / MINUTE_MS;
   const candidats = suites.map((suite) => ({
     suite,
-    valeur: Math.round(suite.reduce((somme, t) => somme + (t.score - seuilBon) * duree(t), 0) * 1e6),
+    valeur: Math.round(suite.reduce((somme, t) => somme + (t.score - seuil) * duree(t), 0) * 1e6),
     longueur: suite.reduce((somme, t) => somme + duree(t), 0),
   }));
   // Le tri est stable : à égalité, la plus tôt reste devant.
   candidats.sort((a, b) => b.valeur - a.valeur || b.longueur - a.longueur);
-  const retenue = candidats[0]?.suite;
-  if (!retenue) return null;
-  return { debut: retenue[0].debut, fin: retenue[retenue.length - 1].fin, pointe: meilleure(retenue, (t) => t.score) };
+  if (!candidats[0]) return null;
+  const { suite, valeur } = candidats[0];
+  return { creneau: { debut: suite[0].debut, fin: suite[suite.length - 1].fin, pointe: meilleure(suite, (t) => t.score) }, niveau, surplus: valeur };
+}
+
+/** Le créneau d'un jour comparé à d'autres (US 126) : le meilleur « bon », sinon le meilleur « moyen », sinon `null`. */
+export function meilleurCreneau(tranches: TrancheHoraire[], niveaux: ReglagesMomentIdeal['niveaux']): CreneauClasse | null {
+  return choisirCreneau(tranches, 'bon', niveaux.bon) ?? choisirCreneau(tranches, 'moyen', niveaux.moyen);
 }
 
 export function calculerMomentIdeal(e: EntreeMomentIdeal): ResultatMomentIdeal {
@@ -184,7 +196,7 @@ export function calculerMomentIdeal(e: EntreeMomentIdeal): ResultatMomentIdeal {
   if (tranches.some((t) => t.pressionTendance48h === null)) manquantes.push('pression');
   if (!e.espece.lumiere) manquantes.push('lumiere');
 
-  const creneau = choisirCreneau(tranches, e.reglages.niveaux.bon);
+  const creneau = choisirCreneau(tranches, 'bon', e.reglages.niveaux.bon)?.creneau;
   if (creneau) return { statut: 'creneau', creneau, tranches, manquantes };
   const { couts } = meilleure(evaluees, (v) => v.tranche.score);
   const frein = meilleure<Frein>(['temperature', 'lumiere', 'vent', 'pression'], (f) => couts[f]);

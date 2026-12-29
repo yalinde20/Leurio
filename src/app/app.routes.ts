@@ -28,8 +28,13 @@ export const routes: Routes = [
       {
         path: 'spots',
         loadComponent: () => import('./features/spots/spots.page').then((m) => m.SpotsPage),
-        // Le « moment idéal » d'un spot s'ouvre dans l'écran « Mes spots », qui reste vivant : le spot reste choisi au retour.
-        children: [{ path: ':id/moment', loadComponent: () => import('./features/spots/moment-ideal.page').then((m) => m.MomentIdealPage) }],
+        // Le « moment idéal » d'un spot et ses « prochains jours » s'ouvrent dans l'écran « Mes spots », qui reste vivant : le spot reste choisi au retour.
+        children: [
+          { path: ':id/moment', loadComponent: () => import('./features/spots/moment-ideal.page').then((m) => m.MomentIdealPage) },
+          { path: ':id/jours', loadComponent: () => import('./features/spots/prochains-jours.page').then((m) => m.ProchainsJoursPage) },
+          // Un jour ouvert depuis la liste : le même écran, à cette date.
+          { path: ':id/jours/:jour', loadComponent: () => import('./features/spots/moment-ideal.page').then((m) => m.MomentIdealPage) },
+        ],
       },
       {
         path: 'compte',
