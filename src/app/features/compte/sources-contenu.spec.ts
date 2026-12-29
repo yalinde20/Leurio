@@ -1,4 +1,12 @@
-import { collecterSources, morceauxDeSource } from './sources-contenu';
+import reglagesMomentIdeal from '../../../assets/data/moment-ideal.json';
+import { collecterSources, FICHIERS_CONTENU, morceauxDeSource } from './sources-contenu';
+
+describe('FICHIERS_CONTENU', () => {
+  it('liste les réglages du « moment idéal », qui ont des sources (US 125)', () => {
+    expect(FICHIERS_CONTENU).toContainEqual({ fichier: 'moment-ideal', libelle: 'Moment idéal' });
+    expect(collecterSources(reglagesMomentIdeal).length).toBeGreaterThan(0);
+  });
+});
 
 describe('collecterSources', () => {
   it('trouve les sources partout, sans doublon, dans l\'ordre du fichier', () => {

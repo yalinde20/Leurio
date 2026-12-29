@@ -30,6 +30,7 @@ const FICHIERS: Fichier[] = [
   { nom: 'couleurs', element: 'couleur', identifiants: ['id', 'nom'] },
   { nom: 'engine-weights' },
   { nom: 'departements', facultatif: true },
+  { nom: 'moment-ideal', facultatif: true },
 ];
 
 const racine = join(dirname(fileURLToPath(import.meta.url)), '..');

@@ -17,6 +17,12 @@ test.beforeEach(async ({ page }) => {
 
 const formulaire = (page: Page) => page.locator('[role="dialog"]').filter({ has: page.getByLabel('Couleur') });
 
+/** US 124 : la tuile ouvre la fiche du leurre, et le formulaire s'ouvre par « Modifier ». */
+async function ouvrirModification(page: Page): Promise<void> {
+  await page.locator('button.tuile').first().click();
+  await page.locator('app-fiche-leurre').getByRole('button', { name: 'Modifier', exact: true }).click();
+}
+
 async function leurresSurEmulateur(uid: string): Promise<Record<string, any>[]> {
   const r = await fetch(`http://127.0.0.1:${EMULATEURS.firestore}/v1/projects/${PROJET}/databases/(default)/documents/users/${uid}/tackleBox`, {
     headers: { Authorization: 'Bearer owner' },
@@ -55,7 +61,7 @@ test('given je n\'ai pas de réseau, when je supprime un leurre qui a une photo,
   await expect.poll(async () => (await leurresSurEmulateur(uid)).length, { timeout: 20_000 }).toBe(1);
 
   await context.setOffline(true);
-  await page.locator('button.tuile').first().click();
+  await ouvrirModification(page);
   await formulaire(page).getByRole('button', { name: 'Supprimer', exact: true }).click();
   await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Supprimer', exact: true }).click();
   await expect(page.locator('button.tuile')).toHaveCount(0, { timeout: 5_000 });

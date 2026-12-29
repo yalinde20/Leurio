@@ -49,12 +49,24 @@ async function ajouterUnLeurre(page: Page, uid: string) {
 
 const tuile = (page: Page) => page.locator('button.tuile').first();
 
+/** US 124 : la tuile ouvre la fiche du leurre, et le formulaire s'ouvre par « Modifier ». */
+async function ouvrirModification(page: Page): Promise<void> {
+  await page.locator('button.tuile').first().click();
+  await page.locator('app-fiche-leurre').getByRole('button', { name: 'Modifier', exact: true }).click();
+}
+
+/** US 124 : après le formulaire, on est sur la fiche : retour à la boîte. */
+async function revenirALaBoite(page: Page): Promise<void> {
+  await page.locator('app-fiche-leurre').getByRole('button', { name: 'Retour à ma boîte', exact: true }).click();
+  await expect(page.locator('app-fiche-leurre')).toHaveCount(0);
+}
+
 test('critères 1 et 2 : given un leurre dans ma boîte, when je le touche, change sa taille et touche « Enregistrer », then le formulaire rouvert montre la nouvelle taille et le document est mis à jour', async ({ page }) => {
   const uid = await ouvrirBoite(page);
   await ajouterUnLeurre(page, uid);
   const avant = (await leurresSurEmulateur(uid))[0];
 
-  await tuile(page).click();
+  await ouvrirModification(page);
   await expect(formulaire(page)).toContainText('Modifier le leurre');
   await expect(formulaire(page).getByLabel('Taille (cm)')).toHaveValue('10');
   await expect(formulaire(page).getByLabel('Couleur')).toHaveValue('gardon');
@@ -64,8 +76,9 @@ test('critères 1 et 2 : given un leurre dans ma boîte, when je le touche, chan
   await formulaire(page).getByRole('button', { name: 'Enregistrer', exact: true }).click();
 
   await expect(formulaire(page)).toHaveCount(0);
+  await revenirALaBoite(page);
   await expect(tuile(page)).toContainText('Shad');
-  await tuile(page).click();
+  await ouvrirModification(page);
   await expect(formulaire(page).getByLabel('Taille (cm)')).toHaveValue('12');
   await formulaire(page).getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(formulaire(page)).toHaveCount(0);
@@ -80,7 +93,7 @@ test('critères 3, 4 et 5 : given le formulaire d\'un leurre, when je touche « 
   const uid = await ouvrirBoite(page);
   await ajouterUnLeurre(page, uid);
 
-  await tuile(page).click();
+  await ouvrirModification(page);
   await formulaire(page).getByRole('button', { name: 'Supprimer', exact: true }).click();
   const confirmation = page.locator('[role="alertdialog"]');
   await expect(confirmation).toContainText('Supprimer ce leurre ?');
@@ -103,9 +116,10 @@ test('critère 6 : given je n\'ai pas de réseau, when je modifie un leurre, the
   await ajouterUnLeurre(page, uid);
 
   await context.setOffline(true);
-  await tuile(page).click();
+  await ouvrirModification(page);
   await formulaire(page).getByLabel('Taille (cm)').fill('12');
   await formulaire(page).getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await revenirALaBoite(page);
   await expect(tuile(page)).toHaveClass(/\bsync\b/);
   await expect(page.getByText('Pas encore synchronisé : il le sera au retour du réseau.')).toBeVisible();
 
@@ -126,7 +140,7 @@ test('critère 6 : given je n\'ai pas de réseau, when je supprime un leurre, th
   await ajouterUnLeurre(page, uid);
 
   await context.setOffline(true);
-  await tuile(page).click();
+  await ouvrirModification(page);
   await formulaire(page).getByRole('button', { name: 'Supprimer', exact: true }).click();
   await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Supprimer', exact: true }).click();
   await expect(page.locator('button.tuile')).toHaveCount(0);

@@ -1,5 +1,7 @@
-import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
-import { Router } from '@angular/router';
+import { Location } from '@angular/common';
+import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, OnInit, signal, untracked, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
 import { IonContent, IonFooter, IonHeader, IonToolbar } from '@ionic/angular';
 import { CatalogService, ElementKit, FamilleLeurre, TypeLeurre } from '../../core/data/catalog.service';
 import { EchecEnvoiPhoto } from '../../core/data/photo-leurre';
@@ -7,16 +9,20 @@ import { Leurre, SaisieLeurre, TackleBoxService } from '../../core/data/tackle-b
 import { trouverDansLaBoite } from '../../core/engine/matcher';
 import { PictogrammeFamilleComponent } from '../../shared/pictogramme-famille/pictogramme-famille.component';
 import { ConseilDetailStore } from '../conseil/conseil-detail.store';
+import { FicheLeurreComponent } from './fiche-leurre.component';
 import { KitDepartComponent } from './kit-depart.component';
 import { LeurreFormulaireComponent } from './leurre-formulaire.component';
 
 /**
  * La boîte en tuiles (US 298, restyle des US 99 à 105) : une tuile par leurre, les coups n°1 à n°3 du moment repérés,
  * la ligne du kit de départ fixée en bas. Maquette : docs/maquettes/us-298-la-boite-en-tuiles.html.
+ * Toucher une tuile ouvre la fiche du leurre (US 124, docs/maquettes/us-124-videos-animations-leurre.html), d'où s'ouvre le formulaire.
+ * La fiche est un état d'URL (`?leurre=<id>`) : le retour du navigateur, d'Android ou le glissement d'iOS la ferme. Elle recouvre la boîte,
+ * qui reste dans le DOM, inerte : son filtre et son défilement sont gardés.
  */
 @Component({
   selector: 'app-boite',
-  imports: [IonHeader, IonToolbar, IonContent, IonFooter, LeurreFormulaireComponent, KitDepartComponent, PictogrammeFamilleComponent],
+  imports: [IonHeader, IonToolbar, IonContent, IonFooter, LeurreFormulaireComponent, KitDepartComponent, FicheLeurreComponent, PictogrammeFamilleComponent],
   host: { class: 'ion-page' },
   styles: `
     ion-toolbar {
@@ -313,7 +319,8 @@ import { LeurreFormulaireComponent } from './leurre-formulaire.component';
   `,
   template: `
     @let leurres = lues();
-    <ion-header class="ion-no-border" [attr.inert]="feuilleOuverte() ? '' : null">
+    @let fiche = ficheLeurre();
+    <ion-header class="ion-no-border" [attr.inert]="fondInerte() ? '' : null">
       <ion-toolbar>
         <div class="bar">
           <button type="button" class="rond" aria-label="Conseil" (click)="retour()">
@@ -349,7 +356,7 @@ import { LeurreFormulaireComponent } from './leurre-formulaire.component';
         }
       </ion-toolbar>
     </ion-header>
-    <ion-content [attr.inert]="feuilleOuverte() ? '' : null">
+    <ion-content [attr.inert]="fondInerte() ? '' : null">
       <div class="defile" [class.plein]="leurres?.length === 0">
         @if (boite.erreur()) {
           <p class="erreur-lecture" role="alert">Impossible de lire ta boîte. Réessaie plus tard.</p>
@@ -372,7 +379,7 @@ import { LeurreFormulaireComponent } from './leurre-formulaire.component';
             @if (affiches.length > 0) {
               <div class="grille">
                 @for (leurre of affiches; track leurre.id) {
-                  <button type="button" class="tuile" [class.sync]="leurre.enAttente" (click)="modifier(leurre)">
+                  <button type="button" class="tuile" [attr.data-leurre]="leurre.id" [class.sync]="leurre.enAttente" (click)="ouvrirFiche(leurre)">
                     @if (rangs().get(leurre.id); as rang) {
                       <span class="rang" role="img" [attr.aria-label]="'Conseil numéro ' + rang">{{ rang < 10 ? '0' + rang : rang }}</span>
                     }
@@ -415,7 +422,7 @@ import { LeurreFormulaireComponent } from './leurre-formulaire.component';
       </div>
     </ion-content>
     @if (leurres && leurres.length > 0) {
-      <ion-footer class="ion-no-border" [attr.inert]="feuilleOuverte() ? '' : null">
+      <ion-footer class="ion-no-border" [attr.inert]="fondInerte() ? '' : null">
         <ion-toolbar>
           <div class="pied">
             <button type="button" class="kit" (click)="ouvrirKit($event)">
@@ -434,6 +441,16 @@ import { LeurreFormulaireComponent } from './leurre-formulaire.component';
           </div>
         </ion-toolbar>
       </ion-footer>
+    }
+    @if (fiche) {
+      <app-fiche-leurre
+        [leurre]="fiche"
+        [nom]="nomDuType(fiche.typeId)"
+        [famille]="familleDe(fiche.typeId)"
+        [attr.inert]="formulaireOuvert() ? '' : null"
+        (retour)="quitterFiche()"
+        (modifier)="modifier(fiche, $event)"
+      />
     }
     @if (formulaireOuvert()) {
       <app-leurre-formulaire
@@ -458,6 +475,8 @@ export class BoitePage implements OnInit {
   private readonly catalogue = inject(CatalogService);
   private readonly conseils = inject(ConseilDetailStore);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly typesDuContenu = signal<TypeLeurre[]>([]);
   protected readonly types = computed(() => this.typesDuContenu().map(({ id, nom }) => ({ id, nom })));
@@ -479,6 +498,8 @@ export class BoitePage implements OnInit {
   /** Le leurre dont le formulaire est ouvert ; null = formulaire d'ajout. */
   protected readonly leurreModifie = signal<Leurre | null>(null);
   private declencheur: Element | null = null;
+  /** Numéro de l'ouverture du formulaire : une écriture qui finit après sa fermeture ne touche pas au formulaire ouvert ensuite. */
+  private ouverture = 0;
   protected readonly kitOuvert = signal(false);
   private declencheurKit: HTMLElement | null = null;
   private readonly injector = inject(Injector);
@@ -486,8 +507,15 @@ export class BoitePage implements OnInit {
 
   /** La boîte lue ; null au chargement et en cas d'erreur de lecture. */
   protected readonly lues = computed(() => (this.boite.erreur() ? null : this.boite.leurres()));
-  /** Une feuille (formulaire ou kit) est ouverte : le fond de la page n'est plus atteignable. */
-  protected readonly feuilleOuverte = computed(() => this.formulaireOuvert() || this.kitOuvert());
+  /** L'identifiant de la fiche demandée par l'adresse (`?leurre=`), null sur la boîte seule. */
+  private readonly ficheDemandee = signal<string | null>(null);
+  /** Le leurre dont la fiche est affichée ; null sans fiche, tant que la boîte n'est pas lue ou si l'identifiant est inconnu. */
+  protected readonly ficheLeurre = computed(() => this.lues()?.find((l) => l.id === this.ficheDemandee()) ?? null);
+  /** La fiche ou une feuille (formulaire, kit) recouvre la boîte : elle n'est plus atteignable. */
+  protected readonly fondInerte = computed(() => this.ficheLeurre() !== null || this.formulaireOuvert() || this.kitOuvert());
+  /** La fiche a été ouverte en touchant une tuile de cette page : l'entrée précédente de l'historique est la boîte. */
+  private ficheOuverteIci = false;
+  private retourDemande = false;
 
   /** « 6 leurres » : le total de la boîte, même sous un filtre. Rien tant que la boîte n'est pas lue. */
   protected readonly nombre = computed(() => {
@@ -529,6 +557,62 @@ export class BoitePage implements OnInit {
       const leurres = this.boite.leurres();
       if (this.formulaireOuvert() && leurre && leurres && !leurres.some((l) => l.id === leurre.id)) this.fermerApresSuppression();
     });
+
+    this.lireAdresse();
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((evenement) => {
+      if (evenement instanceof NavigationEnd) this.lireAdresse();
+    });
+    // La boîte est lue et ne contient pas (ou plus) le leurre de l'adresse : retour à la boîte.
+    effect(() => {
+      if (this.ficheDemandee() !== null && this.lues() !== null && this.ficheLeurre() === null) untracked(() => this.quitterFiche());
+    });
+    let affichee: string | null = null;
+    effect(() => {
+      const id = this.ficheLeurre()?.id ?? null;
+      const precedente = affichee;
+      affichee = id;
+      if (precedente !== null && id === null) untracked(() => this.apresLaFiche(precedente));
+    });
+  }
+
+  private lireAdresse(): void {
+    const id = this.router.parseUrl(this.router.url).queryParamMap.get('leurre');
+    if (id === null) {
+      this.ficheOuverteIci = false;
+      this.retourDemande = false;
+      // Le retour du navigateur quitte la fiche et le formulaire ouvert par-dessus ; le formulaire d'ajout, lui, n'a pas de fiche.
+      if (this.formulaireOuvert() && this.leurreModifie()) {
+        this.formulaireOuvert.set(false);
+        this.declencheur = null;
+      }
+    }
+    this.ficheDemandee.set(id);
+  }
+
+  protected ouvrirFiche(leurre: Leurre): void {
+    this.ficheOuverteIci = true;
+    void this.router.navigate([], { queryParams: { leurre: leurre.id } });
+  }
+
+  /** Une seule fois par fiche : un double tap sur « Ma boîte » ne doit pas faire quitter la boîte. */
+  protected quitterFiche(): void {
+    if (this.retourDemande) return;
+    this.retourDemande = true;
+    if (this.ficheOuverteIci) this.location.back();
+    else void this.router.navigate([], { queryParams: {}, replaceUrl: true });
+  }
+
+  /** La fiche s'est fermée : le focus revient sur la tuile du leurre, ou sur « Ajouter » s'il n'existe plus. */
+  private apresLaFiche(id: string): void {
+    // La boîte n'est plus lisible pendant une modification : le formulaire et sa saisie restent.
+    if (this.formulaireOuvert()) return;
+    afterNextRender(
+      () => {
+        const tuile = [...this.hote.nativeElement.querySelectorAll<HTMLElement>('button.tuile')].find((t) => t.dataset['leurre'] === id);
+        (tuile ?? this.boutonAjouter()?.nativeElement)?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
   }
 
   async ngOnInit(): Promise<void> {
@@ -582,7 +666,7 @@ export class BoitePage implements OnInit {
 
   protected ouvrir(): void {
     this.leurreModifie.set(null);
-    this.ouvrirFormulaire();
+    this.ouvrirFormulaire(document.activeElement);
   }
 
   protected ouvrirKit(evenement: Event): void {
@@ -596,16 +680,18 @@ export class BoitePage implements OnInit {
     this.declencheurKit = null;
   }
 
-  protected modifier(leurre: Leurre): void {
+  /** `declencheur` est passé par la fiche : Safari ne donne pas le focus à un bouton touché. */
+  protected modifier(leurre: Leurre, declencheur: HTMLElement): void {
     this.leurreModifie.set(leurre);
-    this.ouvrirFormulaire();
+    this.ouvrirFormulaire(declencheur);
   }
 
-  private ouvrirFormulaire(): void {
+  private ouvrirFormulaire(declencheur: Element | null): void {
     this.echec.set(false);
     this.echecPhoto.set(false);
     this.echecSuppression.set(false);
-    this.declencheur = document.activeElement;
+    this.declencheur = declencheur;
+    this.ouverture++;
     this.formulaireOuvert.set(true);
   }
 
@@ -636,6 +722,7 @@ export class BoitePage implements OnInit {
 
   protected async enregistrer(saisie: SaisieLeurre): Promise<void> {
     if (this.enCours()) return;
+    const ouverture = this.ouverture;
     this.enCours.set(true);
     this.echec.set(false);
     this.echecPhoto.set(false);
@@ -643,9 +730,9 @@ export class BoitePage implements OnInit {
     try {
       const leurre = this.leurreModifie();
       await (leurre ? this.boite.modifier(leurre.id, saisie) : this.boite.ajouter(saisie));
-      this.fermer();
+      if (ouverture === this.ouverture && this.formulaireOuvert()) this.fermer();
     } catch (erreur) {
-      (erreur instanceof EchecEnvoiPhoto ? this.echecPhoto : this.echec).set(true);
+      if (ouverture === this.ouverture) (erreur instanceof EchecEnvoiPhoto ? this.echecPhoto : this.echec).set(true);
     } finally {
       this.enCours.set(false);
     }
@@ -654,14 +741,15 @@ export class BoitePage implements OnInit {
   protected async supprimer(): Promise<void> {
     const leurre = this.leurreModifie();
     if (!leurre || this.enCours()) return;
+    const ouverture = this.ouverture;
     this.enCours.set(true);
     this.echec.set(false);
     this.echecSuppression.set(false);
     try {
       await this.boite.supprimer(leurre.id);
-      this.fermerApresSuppression();
+      if (ouverture === this.ouverture) this.fermerApresSuppression();
     } catch {
-      this.echecSuppression.set(true);
+      if (ouverture === this.ouverture) this.echecSuppression.set(true);
     } finally {
       this.enCours.set(false);
     }

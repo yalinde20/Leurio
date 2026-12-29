@@ -59,8 +59,13 @@ const VIEWBOX_PAR_DEFAUT = '0 0 350 132';
       letter-spacing: 0.1em;
       text-transform: uppercase;
     }
+    app-trajectoire.decor svg [data-role='repere'],
+    app-trajectoire.decor svg text {
+      display: none;
+    }
   `,
-  template: `<svg #svg viewBox="0 0 350 132" preserveAspectRatio="none" role="img" [attr.aria-label]="libelle()"></svg>`,
+  host: { '[class.decor]': 'decor()' },
+  template: `<svg #svg viewBox="0 0 350 132" [attr.preserveAspectRatio]="decor() ? 'xMidYMid slice' : 'none'" role="img" [attr.aria-label]="libelle()"></svg>`,
 })
 export class TrajectoireComponent {
   private readonly catalogue = inject(CatalogService);
@@ -68,6 +73,8 @@ export class TrajectoireComponent {
   readonly chemin = input.required<string>();
   /** Nom accessible de la trajectoire. */
   readonly libelle = input.required<string>();
+  /** En décor d'un aperçu vidéo (US 124) : recadrée pour remplir son cadre sans déformation, sans repères, numéros ni légendes. */
+  readonly decor = input(false);
   private readonly svg = viewChild.required<ElementRef<SVGSVGElement>>('svg');
   private chargement = 0;
 

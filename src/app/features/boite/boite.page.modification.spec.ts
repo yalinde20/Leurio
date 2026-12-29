@@ -4,7 +4,7 @@
  * src/app/core/data/tackle-box.service.modification.spec.ts.
  *
  * Contrat du DOM ajouté par l'US 101 :
- *  - Chaque leurre est une `button.tuile` (US 298 : elle remplace la ligne `li` de l'US 99) ; le toucher ouvre le formulaire de l'US 99
+ *  - Chaque leurre est une `button.tuile` (US 298 : elle remplace la ligne `li` de l'US 99) ; le toucher ouvre la fiche (US 124), dont « Modifier » ouvre le formulaire de l'US 99
  *    (`[role="dialog"]`) titré « Modifier le leurre », prérempli (Type, Taille (cm), Poids (g), Couleur, Marque (facultatif)),
  *    avec les boutons « Annuler », « Enregistrer » et « Supprimer » (ce dernier dans le dialogue). Les libellés du bouton
  *    ne contiennent pas « Ajouter un leurre ».
@@ -15,6 +15,7 @@
  * Doubles : SOURCE_TACKLE_BOX (modifier(uid, id, data) fusionne data dans le document ; supprimer(uid, id) le retire) et CatalogService.
  */
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { provideIonicAngular } from '@ionic/angular';
 import { CatalogService, TypeLeurre } from '../../core/data/catalog.service';
 import { DocumentLeurre, SOURCE_TACKLE_BOX } from '../../core/data/tackle-box.service';
@@ -69,6 +70,8 @@ async function afficher({ initiaux = [], hors_ligne = false, echec }: Options = 
       { provide: CatalogService, useValue: { typesDeLeurres: async () => TYPES } },
     ],
   }).compileComponents();
+  // US 124 : le routeur écoute l'historique, pour que « Retour à ma boîte » de la fiche fonctionne comme dans l'app.
+  TestBed.inject(Router).initialNavigation();
   const fixture = TestBed.createComponent(BoitePage);
   const stabiliser = async () => {
     for (let i = 0; i < 4; i++) {
@@ -142,11 +145,18 @@ const DEUX = () => [
   doc('vieux', 1000, { typeId: 'cuiller', tailleCm: 4, poidsG: 5, couleur: 'argent', marque: '' }),
 ];
 
+/** US 124 : la tuile ouvre la fiche du leurre, et le formulaire s'ouvre par « Modifier ». Une fiche déjà ouverte est d'abord quittée. */
 async function toucherTuile(env: Env, index: number): Promise<void> {
+  const retour = env.page.querySelector<HTMLElement>('app-fiche-leurre [aria-label="Retour à ma boîte"]');
+  if (retour) {
+    retour.click();
+    await env.stabiliser();
+  }
   const cible = tuiles(env.page)[index];
   if (!cible) throw new Error(`La tuile ${index} n'existe pas`);
   cible.click();
   await env.stabiliser();
+  await cliquer(env, boutons(env.page.querySelector('app-fiche-leurre') ?? document.createElement('div')).find((b) => compact(b.textContent) === 'Modifier'), 'Modifier');
 }
 async function cliquer(env: Env, b: HTMLElement | undefined, nom: string): Promise<void> {
   if (!b) throw new Error(`Aucun bouton « ${nom} »`);
@@ -157,7 +167,7 @@ async function cliquer(env: Env, b: HTMLElement | undefined, nom: string): Promi
 afterEach(() => document.querySelectorAll('ion-alert').forEach((a) => a.remove()));
 
 describe('BoitePage : modifier ou supprimer un leurre (US 101)', () => {
-  it('given ma boîte contient un leurre, when je touche sa tuile, then le formulaire s\'ouvre prérempli avec ses valeurs, avec les boutons « Enregistrer » et « Supprimer »', async () => {
+  it('given ma boîte contient un leurre, when je touche sa tuile puis « Modifier », then le formulaire s\'ouvre prérempli avec ses valeurs, avec les boutons « Enregistrer » et « Supprimer »', async () => {
     const env = await afficher({ initiaux: DEUX() });
     await toucherTuile(env, 0);
 

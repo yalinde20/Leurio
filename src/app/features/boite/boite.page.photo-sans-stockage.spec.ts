@@ -80,6 +80,8 @@ const ouvrirAjout = (env: Env) =>
 async function ouvrirModification(env: Env, id: 'a' | 'b'): Promise<void> {
   const tuiles = [...env.page.querySelectorAll<HTMLElement>('button.tuile')];
   await cliquer(env, tuiles[id === 'a' ? 0 : tuiles.length - 1], 'tuile du leurre');
+  // US 124 : la tuile ouvre la fiche, le formulaire s'ouvre par « Modifier ».
+  await cliquer(env, boutonDans(env.page.querySelector('app-fiche-leurre') ?? document.createElement('div'), 'Modifier'), 'Modifier');
 }
 function saisir(page: HTMLElement, libelle: string, valeur: string): void {
   const f = formulaire(page);
