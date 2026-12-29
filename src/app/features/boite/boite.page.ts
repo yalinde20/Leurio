@@ -498,6 +498,8 @@ export class BoitePage implements OnInit {
   /** Le leurre dont le formulaire est ouvert ; null = formulaire d'ajout. */
   protected readonly leurreModifie = signal<Leurre | null>(null);
   private declencheur: Element | null = null;
+  /** Numéro de l'ouverture du formulaire : une écriture qui finit après sa fermeture ne touche pas au formulaire ouvert ensuite. */
+  private ouverture = 0;
   protected readonly kitOuvert = signal(false);
   private declencheurKit: HTMLElement | null = null;
   private readonly injector = inject(Injector);
@@ -578,6 +580,11 @@ export class BoitePage implements OnInit {
     if (id === null) {
       this.ficheOuverteIci = false;
       this.retourDemande = false;
+      // Le retour du navigateur quitte la fiche et le formulaire ouvert par-dessus ; le formulaire d'ajout, lui, n'a pas de fiche.
+      if (this.formulaireOuvert() && this.leurreModifie()) {
+        this.formulaireOuvert.set(false);
+        this.declencheur = null;
+      }
     }
     this.ficheDemandee.set(id);
   }
@@ -595,12 +602,10 @@ export class BoitePage implements OnInit {
     else void this.router.navigate([], { queryParams: {}, replaceUrl: true });
   }
 
-  /** La fiche s'est fermée : son formulaire aussi, et le focus revient sur la tuile du leurre, ou sur « Ajouter » s'il n'existe plus. */
+  /** La fiche s'est fermée : le focus revient sur la tuile du leurre, ou sur « Ajouter » s'il n'existe plus. */
   private apresLaFiche(id: string): void {
-    if (this.formulaireOuvert() && this.leurreModifie()) {
-      this.formulaireOuvert.set(false);
-      this.declencheur = null;
-    }
+    // La boîte n'est plus lisible pendant une modification : le formulaire et sa saisie restent.
+    if (this.formulaireOuvert()) return;
     afterNextRender(
       () => {
         const tuile = [...this.hote.nativeElement.querySelectorAll<HTMLElement>('button.tuile')].find((t) => t.dataset['leurre'] === id);
@@ -686,6 +691,7 @@ export class BoitePage implements OnInit {
     this.echecPhoto.set(false);
     this.echecSuppression.set(false);
     this.declencheur = declencheur;
+    this.ouverture++;
     this.formulaireOuvert.set(true);
   }
 
@@ -716,6 +722,7 @@ export class BoitePage implements OnInit {
 
   protected async enregistrer(saisie: SaisieLeurre): Promise<void> {
     if (this.enCours()) return;
+    const ouverture = this.ouverture;
     this.enCours.set(true);
     this.echec.set(false);
     this.echecPhoto.set(false);
@@ -723,9 +730,9 @@ export class BoitePage implements OnInit {
     try {
       const leurre = this.leurreModifie();
       await (leurre ? this.boite.modifier(leurre.id, saisie) : this.boite.ajouter(saisie));
-      this.fermer();
+      if (ouverture === this.ouverture && this.formulaireOuvert()) this.fermer();
     } catch (erreur) {
-      (erreur instanceof EchecEnvoiPhoto ? this.echecPhoto : this.echec).set(true);
+      if (ouverture === this.ouverture) (erreur instanceof EchecEnvoiPhoto ? this.echecPhoto : this.echec).set(true);
     } finally {
       this.enCours.set(false);
     }
@@ -734,14 +741,15 @@ export class BoitePage implements OnInit {
   protected async supprimer(): Promise<void> {
     const leurre = this.leurreModifie();
     if (!leurre || this.enCours()) return;
+    const ouverture = this.ouverture;
     this.enCours.set(true);
     this.echec.set(false);
     this.echecSuppression.set(false);
     try {
       await this.boite.supprimer(leurre.id);
-      this.fermerApresSuppression();
+      if (ouverture === this.ouverture) this.fermerApresSuppression();
     } catch {
-      this.echecSuppression.set(true);
+      if (ouverture === this.ouverture) this.echecSuppression.set(true);
     } finally {
       this.enCours.set(false);
     }

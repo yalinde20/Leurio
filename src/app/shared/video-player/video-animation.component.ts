@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { Animation, VideoHebergee, VideoPropre } from '../../core/data/catalog.types';
 import { ConsentementsService } from '../../core/data/consentements.service';
@@ -20,9 +20,11 @@ type Etat = 'a-venir' | 'hors-ligne' | 'attente' | 'refusee' | 'apercu' | 'quest
   selector: 'app-video-animation',
   imports: [TrajectoireComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { tabindex: '-1' },
   styles: `
     :host {
       display: block;
+      outline: none;
     }
     p {
       margin: 0;
@@ -210,7 +212,7 @@ type Etat = 'a-venir' | 'hors-ligne' | 'attente' | 'refusee' | 'apercu' | 'quest
             <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l9.5 17h-19zM12 10v5M12 18v.2" /></svg>
             La vidéo ne se charge pas.
           </p>
-          <button type="button" class="bs" (click)="panne.set(false)">Réessayer</button>
+          <button type="button" class="bs" (click)="reessayer()">Réessayer</button>
         </div>
       }
       @case ('boucle') {
@@ -232,6 +234,7 @@ type Etat = 'a-venir' | 'hors-ligne' | 'attente' | 'refusee' | 'apercu' | 'quest
 })
 export class VideoAnimationComponent {
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly consentements = inject(ConsentementsService);
 
   readonly animation = input.required<Animation>();
@@ -314,7 +317,10 @@ export class VideoAnimationComponent {
       const abandon = new AbortController();
       let perime = false;
       const echec = () => {
-        if (!perime) this.panne.set(true);
+        if (perime) return;
+        // Le lecteur va disparaître : s'il avait le focus, la zone vidéo le garde.
+        if (this.hote.contains(document.activeElement)) this.garderLeFocus();
+        this.panne.set(true);
       };
       const delai = setTimeout(echec, DELAI_PANNE_MS);
       this.finDuDelai = () => clearTimeout(delai);
@@ -331,12 +337,24 @@ export class VideoAnimationComponent {
     });
   }
 
+  /** Le bouton touché va quitter la page : le focus (clavier, VoiceOver) reste sur la zone vidéo, dont le contenu change. */
+  private garderLeFocus(): void {
+    this.hote.focus({ preventScroll: true });
+  }
+
+  protected reessayer(): void {
+    this.garderLeFocus();
+    this.panne.set(false);
+  }
+
   protected toucher(): void {
+    this.garderLeFocus();
     if (this.quoi() === 'la vidéo' && this.consentements.reponseVideo() !== true) this.question.set(true);
     else this.lancer.emit();
   }
 
   protected repondre(accepte: boolean): void {
+    this.garderLeFocus();
     this.question.set(false);
     // Le choix s'applique tout de suite ; l'écriture dans users/{uid} part au retour du serveur (ou du réseau).
     this.consentements.modifier('video', accepte).catch((erreur) => console.warn("Le consentement n'a pas pu être envoyé au profil.", erreur));

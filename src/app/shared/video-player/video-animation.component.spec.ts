@@ -65,4 +65,17 @@ describe('app-video-animation : la sonde de l\'hôte vidéo', () => {
     expect(env.page.querySelector('.panne')).toBeNull();
     expect(env.page.querySelector('iframe')).not.toBeNull();
   });
+
+  it('given le focus sur « Réessayer », when je le touche, then le focus reste sur la zone vidéo', async () => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 504 }));
+    const env = afficher();
+    document.body.appendChild(env.page);
+    await env.stabiliser(true);
+    const reessayer = env.page.querySelector<HTMLElement>('.panne button')!;
+    reessayer.focus();
+    reessayer.click();
+    await env.stabiliser(true);
+
+    expect(document.activeElement).toBe(env.page);
+  });
 });
