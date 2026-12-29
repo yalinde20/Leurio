@@ -215,6 +215,9 @@ type Vue =
                 <p>Impossible de calculer un créneau sans elles. Vérifie ta connexion, puis réessaie.</p>
                 <button type="button" class="reessayer" (click)="reessayer()">Réessayer</button>
               </section>
+              @if (!jourDemande()) {
+                <ng-container [ngTemplateOutlet]="prochainsJours" />
+              }
             }
             @case ('fermeture') {
               <section class="message ferme" role="status">
@@ -223,6 +226,9 @@ type Vue =
                 <p class="mention">À vérifier dans l’arrêté de ton département.</p>
                 <app-lien-federation [url]="urlFederation()" />
               </section>
+              @if (!jourDemande()) {
+                <ng-container [ngTemplateOutlet]="prochainsJours" />
+              }
             }
             @case ('termine') {
               <section class="message" role="status">
@@ -231,6 +237,9 @@ type Vue =
                 <p class="mention">À vérifier dans l’arrêté de ton département.</p>
                 <app-lien-federation [url]="urlFederation()" />
               </section>
+              @if (!jourDemande()) {
+                <ng-container [ngTemplateOutlet]="prochainsJours" />
+              }
             }
             @case ('calcul') {
               <p class="maj" [class.attention]="v.enCache">{{ v.maj }}</p>
