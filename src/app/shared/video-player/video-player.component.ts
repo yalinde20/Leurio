@@ -3,7 +3,7 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Video, VideoHebergee, VideoPropre } from '../../core/data/catalog.types';
 import { ConsentementsService } from '../../core/data/consentements.service';
 
-const PLATEFORMES: Record<VideoHebergee['provider'], string> = { youtube: 'YouTube', vimeo: 'Vimeo', dailymotion: 'Dailymotion' };
+export const PLATEFORMES: Record<VideoHebergee['provider'], string> = { youtube: 'YouTube', vimeo: 'Vimeo', dailymotion: 'Dailymotion' };
 
 /**
  * L'adresse du lecteur officiel de la plateforme (PLAN §9 bis), démarrant à `start` secondes. L'identifiant vient du contenu : il est encodé,
