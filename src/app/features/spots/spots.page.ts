@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, HostListener, inject, Injector, signal, untracked, viewChild } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterOutlet } from '@angular/router';
 import { IonContent, IonHeader, IonToolbar } from '@ionic/angular';
 import * as L from 'leaflet';
 import { CatalogService } from '../../core/data/catalog.service';
@@ -67,9 +67,14 @@ interface EauAffichee {
  */
 @Component({
   selector: 'app-spots',
-  imports: [NgTemplateOutlet, IonHeader, IonToolbar, IonContent, SpotFormulaireComponent],
+  imports: [NgTemplateOutlet, IonHeader, IonToolbar, IonContent, RouterOutlet, SpotFormulaireComponent],
   host: { class: 'ion-page' },
   styles: `
+    /* Dès que la page enfant est dans le DOM, l'écran « Mes spots » lui laisse la place (il reste vivant : carte et spot choisi). */
+    :host:has(> router-outlet + *) > ion-header,
+    :host:has(> router-outlet + *) > ion-content {
+      display: none;
+    }
     ion-toolbar {
       --background: var(--lr-fond);
       --border-width: 0;
@@ -300,6 +305,23 @@ interface EauAffichee {
       height: 16px;
       stroke-width: 1.6;
     }
+    .moment {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 52px;
+      margin-bottom: 8px;
+      border-block: 1px solid var(--lr-bordure);
+      color: var(--lr-texte);
+      font: 700 16px var(--lr-police-texte);
+      text-decoration: none;
+    }
+    .moment span {
+      flex: 1;
+    }
+    .moment .ic {
+      color: var(--lr-primaire);
+    }
     .actions {
       display: grid;
       grid-template-columns: 1.2fr 1fr;
@@ -439,6 +461,11 @@ interface EauAffichee {
                 } @else if (choisi.reouverture && federations()[choisi.spot.departement] === null) {
                   <p class="sans-lien">Pas de lien pour ce département : cherche ta fédération départementale de pêche</p>
                 }
+                <a class="moment" href="/spots/{{ choisi.spot.id }}/moment" (click)="ouvrirMoment($event, choisi.spot)">
+                  <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></svg>
+                  <span>Moment idéal aujourd’hui</span>
+                  <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                </a>
                 <div class="actions">
                   <button type="button" class="btn pri" (click)="pecherIci(choisi.spot)">
                     <svg class="ic plein" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
@@ -473,6 +500,7 @@ interface EauAffichee {
     @if (formulaireOuvert()) {
       <app-spot-formulaire [echec]="echec()" [enCours]="enCours()" (valide)="enregistrer($event)" (annuler)="fermerFormulaire()" />
     }
+    <router-outlet />
   `,
 })
 export class SpotsPage {
@@ -630,6 +658,12 @@ export class SpotsPage {
   protected pecherIci(spot: SpotEnregistre): void {
     this.lieuDemande.demander(spot);
     void this.router.navigateByUrl('/conseil');
+  }
+
+  /** « Moment idéal aujourd’hui » : la navigation reste dans l'app (un vrai lien, sans recharger la page). */
+  protected ouvrirMoment(evenement: Event, spot: SpotEnregistre): void {
+    evenement.preventDefault();
+    void this.router.navigate(['/spots', spot.id, 'moment']);
   }
 
   /** « Ma sortie » : garde les conditions des 48 h à venir du spot pour le conseil sans réseau (US 14). */

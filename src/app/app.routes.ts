@@ -25,7 +25,12 @@ export const routes: Routes = [
         ],
       },
       { path: 'boite', loadComponent: () => import('./features/boite/boite.page').then((m) => m.BoitePage) },
-      { path: 'spots', loadComponent: () => import('./features/spots/spots.page').then((m) => m.SpotsPage) },
+      {
+        path: 'spots',
+        loadComponent: () => import('./features/spots/spots.page').then((m) => m.SpotsPage),
+        // Le « moment idéal » d'un spot s'ouvre dans l'écran « Mes spots », qui reste vivant : le spot reste choisi au retour.
+        children: [{ path: ':id/moment', loadComponent: () => import('./features/spots/moment-ideal.page').then((m) => m.MomentIdealPage) }],
+      },
       {
         path: 'compte',
         loadComponent: () => import('./features/compte/compte.page').then((m) => m.ComptePage),

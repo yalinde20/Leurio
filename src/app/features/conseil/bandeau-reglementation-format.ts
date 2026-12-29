@@ -53,7 +53,7 @@ type EspeceReglementee = Pick<Espece, 'nom' | 'tailleMinCm' | 'fermetureAvecBroc
   Partial<Pick<Espece, 'fermetureNationale2e'>>;
 
 /** « Sandre probablement fermé, vérifie » ou « Black-bass : vérifie ton département » ; `null` sans avertissement. */
-function alerteEspece(espece: EspeceReglementee, date: Date): LigneReglementation | null {
+export function alerteEspece(espece: EspeceReglementee, date: Date): LigneReglementation | null {
   const avertissement = avertissementEspece(espece, date);
   // Une espèce dont la fermeture est la règle nationale de 2e catégorie est déjà couverte par la ligne de fermeture.
   if (!avertissement || (espece.fermetureNationale2e && avertissement === 'probablement-ferme')) return null;

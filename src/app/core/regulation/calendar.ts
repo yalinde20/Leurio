@@ -158,3 +158,18 @@ export function prochaineOuverture1reCategorie(date: Date): Date {
   const { debut } = periodeOuverture1reCategorie(date.getFullYear());
   return jour <= debut ? debut : periodeOuverture1reCategorie(date.getFullYear() + 1).debut;
 }
+
+/** Ce qui ferme la pêche d'une espèce pour toute la journée : la 1re catégorie hors saison, ou la fermeture nationale de 2e catégorie. */
+export type FermetureDuJour = { type: 'categorie'; reouverture: Date } | { type: 'espece'; fin: Date };
+
+/**
+ * Fermeture certaine d'une espèce à une date, ou `null` (PLAN §6). Une espèce seulement « probablement fermée » n'en a pas :
+ * voir `avertissementEspece`. `fin` est le dernier jour fermé, `reouverture` le premier jour ouvert.
+ */
+export function fermetureDuJour(espece: Pick<Espece, 'fermetureNationale2e'>, categorie: Categorie, date: Date): FermetureDuJour | null {
+  if (etatOuverture(categorie, date) === 'ferme') return { type: 'categorie', reouverture: prochaineOuverture1reCategorie(date) };
+  if (espece.fermetureNationale2e && etatBrochet(categorie, date) === 'ferme') {
+    return { type: 'espece', fin: periodeFermetureBrochet(date.getFullYear()).fin };
+  }
+  return null;
+}

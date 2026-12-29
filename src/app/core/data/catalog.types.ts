@@ -25,6 +25,10 @@ export interface Espece extends Fiche {
   fermetureNationale2e?: boolean;
   /** Codes du référentiel Sandre de l'espèce, tels que Hub'Eau les donne aux observations (US 72). */
   codesSandre?: string[];
+  /** Genre grammatical du nom : « le sandre », « la perche » (US 125). */
+  genre?: 'm' | 'f';
+  /** Préférence de lumière du « moment idéal » : des points de 0 à 1 par niveau, et l'habitude dite dans la raison (US 125). */
+  lumiere?: { points: { forte: number; moyenne: number; faible: number }; habitude: string };
 }
 
 /** Le schéma des types de leurres est ouvert : d'autres champs de contenu sont permis. */
@@ -116,6 +120,17 @@ export interface Couleur extends Fiche {
 export interface ElementKit extends Fiche {
   typeId: string;
   raison: string;
+}
+
+/** Réglages du « moment idéal » (moment-ideal.json, US 125). Les points et les facteurs vont de 0 à 1. */
+export interface ReglagesMomentIdeal extends Fiche {
+  poids: { lumiere: number; vent: number; pression: number };
+  vent: { modereMinKmh: number; modereMaxKmh: number; fortKmh: number; points: { modere: number; neutre: number; fort: number } };
+  pression: { points: { baisse: number; stable: number; hausse: number } };
+  temperature: { facteurs: { active: number; ralentie: number; quasiNulle: number; tropChaude: number } };
+  /** Écart au lever ou au coucher du soleil jusqu'auquel la lumière est faible, puis moyenne. */
+  lumiere: { faibleMinutes: number; moyenneMinutes: number };
+  niveaux: { bon: number; moyen: number };
 }
 
 export interface Federation extends Fiche {

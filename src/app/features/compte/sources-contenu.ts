@@ -8,6 +8,7 @@ export const FICHIERS_CONTENU: readonly { fichier: string; libelle: string }[] =
   { fichier: 'starter-kit', libelle: 'Kit de départ' },
   { fichier: 'federations', libelle: 'Fédérations de pêche' },
   { fichier: 'departements', libelle: 'Départements' },
+  { fichier: 'moment-ideal', libelle: 'Moment idéal' },
 ];
 
 /** Les champs `sources` (listes de textes) trouvés partout dans le contenu, dédoublonnés, dans l'ordre du fichier. */
